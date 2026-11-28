@@ -620,7 +620,9 @@ test("reports iterator cleanup warning when reading the return method throws", a
           },
           get return() {
             calls.push("iterator-return-getter-throws");
-            throw new Error("iterator return getter failed");
+            return async () => {
+              throw new Error("iterator return getter failed");
+            };
           },
         };
         return iterator;
