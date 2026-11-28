@@ -35,6 +35,7 @@ on:
       - feature/mruneel-sandbox-create-deadline-phase1
       - feature/mruneel-sandbox-job-policy-phase1
       - feature/mruneel-render-sandbox-adapter-phase1
+      - feature/mruneel-self-development-sandbox-plan-phase1
   pull_request:
     branches:
       - feature/mruneel-safe-launchers-phase1
@@ -53,6 +54,7 @@ on:
       - feature/mruneel-sandbox-timeout-stalled-cleanup-phase1
       - feature/mruneel-sandbox-termination-deadline-test-phase1
       - feature/mruneel-late-sandbox-create-cleanup-phase1
+      - feature/mruneel-self-development-policy-phase1
   workflow_dispatch:
 
 jobs:
