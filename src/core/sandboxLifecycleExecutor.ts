@@ -202,9 +202,15 @@ export async function runApprovedSandboxPlan(
   }
 
   const failed = primaryError !== undefined || cleanup === "unconfirmed";
-  const message = primaryError instanceof Error
+  const primaryMessage = primaryError instanceof Error
     ? primaryError.message
     : primaryError === undefined ? undefined : "Sandbox execution failed.";
+  const cleanupWarning = cleanup === "unconfirmed"
+    ? "Sandbox termination could not be confirmed; retain the Sandbox ID for recovery."
+    : undefined;
+  const message = primaryMessage && cleanupWarning
+    ? primaryMessage + " " + cleanupWarning
+    : primaryMessage ?? cleanupWarning;
   return {
     status: failed ? "failed" : "completed",
     sandboxId,
@@ -213,8 +219,6 @@ export async function runApprovedSandboxPlan(
     stderr,
     outputTruncated,
     cleanup,
-    ...(message ? { error: message } : cleanup === "unconfirmed"
-      ? { error: "Sandbox termination could not be confirmed; retain the Sandbox ID for recovery." }
-      : {}),
+    ...(message ? { error: message } : {}),
   };
 }

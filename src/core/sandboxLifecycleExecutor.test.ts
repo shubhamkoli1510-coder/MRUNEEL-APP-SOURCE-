@@ -448,3 +448,23 @@ test("reports termination as unconfirmed when terminate call stalls beyond clean
   assert.match(result.error ?? "", /termination could not be confirmed/i);
   assert.ok(calls.includes("terminate"));
 });
+
+
+test("preserves the primary failure and unconfirmed cleanup recovery warning", async () => {
+  const { plan, policy: originalPolicy } = approvedPlan();
+  const policy = {
+    ...originalPolicy,
+    limits: { ...originalPolicy.limits, cleanupTimeoutSeconds: 1 },
+  };
+  const { driver, calls } = mockDriver({
+    exec: async () => (async function* () { yield { type: "invalid" } as any; })(),
+    terminate: async () => { calls.push("terminate"); return new Promise<unknown>(() => {}); },
+  });
+  const result = await runApprovedSandboxPlan({ plan, policy, driver });
+  assert.equal(result.status, "failed");
+  assert.equal(result.cleanup, "unconfirmed");
+  assert.match(result.error ?? "", /unknown event type/i);
+  assert.match(result.error ?? "", /termination could not be confirmed/i);
+  assert.match(result.error ?? "", /retain the Sandbox ID for recovery/i);
+  assert.ok(calls.includes("terminate"));
+});
