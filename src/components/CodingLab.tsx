@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createMultiFileProposalReviewSnapshot, isMultiFileProposalReviewApproved, type CodingLabSourceFile } from '../core/codingLabApproval';
-import { initialCodingLoopState, transitionCodingLoop, canCodingLoopExport, type CodingLoopState } from '../core/autonomousCodingLoop';
+import { initialCodingLoopState, transitionCodingLoop, canCodingLoopExport, isSafeAutonomousCodingTask, type CodingLoopState } from '../core/autonomousCodingLoop';
 import { validateCodingProposalDiff } from '../core/codingProposalDiffPolicy';
 import { Code2, X, Loader2, ShieldCheck, Copy, Download, ClipboardCheck } from 'lucide-react';
 
@@ -43,6 +43,7 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
   const generatePlan = async () => {
     setError(''); setNotice(''); setResult(null); setApprovedSnapshot(null); setLoopState(initialCodingLoopState);
     if (!task.trim()) { setError('काय coding करायचं ते लिही.'); return; }
+    if (!isSafeAutonomousCodingTask(task)) { setError('हा task autonomous sandbox policy मध्ये परवानगीचा नाही. Sensitive/external कामासाठी explicit approval आणि वेगळा workflow आवश्यक.'); setLoopState(transitionCodingLoop(initialCodingLoopState, { type: 'start', task, autonomousMode: true })); return; }
     if (!files.length || files.some(f => !f.path.trim() || !f.content.trim())) { setError('आधी repo मधून source files fetch कर.'); return; }
     if (files.length > 5 || files.some(f => f.content.length > 20000) || files.reduce((sum, f) => sum + f.content.length, 0) > 50000) { setError('Files limit: 5 files, 20k/file, 50k total.'); return; }
     setLoopState(transitionCodingLoop(initialCodingLoopState, { type: 'start', task, autonomousMode: true }));
