@@ -92,8 +92,8 @@ test("rejects malformed Sandbox IDs before any SDK operation", async () => {
   const driver = createRenderSandboxDriver(fake);
   await assert.rejects(driver.waitUntilRunning("../bad", { timeoutMs: 10 }), /malformed/);
   await assert.rejects(driver.upload("bad id", "/workspace/x.ts", new Uint8Array()), /malformed/);
-  await assert.rejects(driver.exec("bad", "npm run test"), /malformed/);
-  await assert.rejects(driver.terminate("bad"), /malformed/);
+  await assert.rejects(driver.exec("bad id", "npm run test"), /malformed/);
+  await assert.rejects(driver.terminate("bad id"), /malformed/);
   assert.deepEqual(calls, []);
 });
 
@@ -123,4 +123,10 @@ test("rejects oversized or empty commands", async () => {
   await assert.rejects(driver.exec("sbx-mock", ""), /malformed/);
   await assert.rejects(driver.exec("sbx-mock", "x".repeat(513)), /malformed/);
   assert.equal(calls, 0);
+});
+
+test("rejects malformed Sandbox ID returned by create", async () => {
+  const fake = { sandboxes: { create: async () => ({ id: "bad id" }) } } as unknown as Render;
+  const driver = createRenderSandboxDriver(fake);
+  await assert.rejects(driver.create({ timeoutSeconds: 30, networkPolicy: { type: "deny-all" } }), /malformed/);
 });
