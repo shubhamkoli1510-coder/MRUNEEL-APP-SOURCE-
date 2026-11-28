@@ -126,7 +126,7 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
     const updated = MemoryManager.getReminders();
     setReminders(updated);
     const reminder = updated.find(item => item.id === id);
-    if (!reminder) return;
+    if (!reminder || !Capacitor.isNativePlatform()) return;
     try {
       if (reminder.completed) await NativeReminder.cancel({ id });
       else await scheduleNativeReminder(reminder);
@@ -137,7 +137,9 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
 
   const handleDeleteReminder = async (id: string) => {
     soundFx.playKeyClick();
-    try { await NativeReminder.cancel({ id }); } catch { /* Continue deleting the local reminder. */ }
+    if (Capacitor.isNativePlatform()) {
+      try { await NativeReminder.cancel({ id }); } catch { /* Continue deleting the local reminder. */ }
+    }
     MemoryManager.deleteReminder(id);
     setReminders(MemoryManager.getReminders());
   };
