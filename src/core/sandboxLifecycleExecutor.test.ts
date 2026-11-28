@@ -469,3 +469,38 @@ test("preserves the primary failure and unconfirmed cleanup recovery warning", a
   assert.match(result.error ?? "", /retain the Sandbox ID for recovery/i);
   assert.ok(calls.includes("terminate"));
 });
+
+
+test("preserves primary failure and both cleanup recovery warnings", async () => {
+  const { plan, policy: originalPolicy } = approvedPlan();
+  const policy = {
+    ...originalPolicy,
+    limits: { ...originalPolicy.limits, cleanupTimeoutSeconds: 1 },
+  };
+  const { driver, calls } = mockDriver({
+    exec: async () => ({
+      [Symbol.asyncIterator]() {
+        return {
+          next: async () => ({ done: false, value: { type: "invalid" } as any }),
+          return: async () => {
+            calls.push("iterator-return-throws");
+            throw new Error("iterator cleanup broke");
+          },
+        };
+      },
+    }),
+    terminate: async () => {
+      calls.push("terminate-stalls");
+      return new Promise<unknown>(() => {});
+    },
+  });
+  const result = await runApprovedSandboxPlan({ plan, policy, driver });
+  assert.equal(result.status, "failed");
+  assert.equal(result.cleanup, "unconfirmed");
+  assert.match(result.error ?? "", /unknown event type/i);
+  assert.match(result.error ?? "", /iterator cleanup could not be confirmed/i);
+  assert.match(result.error ?? "", /termination could not be confirmed/i);
+  assert.match(result.error ?? "", /retain the Sandbox ID for recovery/i);
+  assert.ok(calls.includes("iterator-return-throws"));
+  assert.ok(calls.includes("terminate-stalls"));
+});
