@@ -574,3 +574,33 @@ test("fails status when successful command has iterator and sandbox cleanup unco
   assert.ok(calls.includes("iterator-return-throws-after-success"));
   assert.ok(calls.includes("terminate-stalls-after-success"));
 });
+
+
+test("flags iterator return that resolves without confirming completion", async () => {
+  const { plan, policy } = approvedPlan();
+  const { driver, calls } = mockDriver({
+    exec: async () => ({
+      [Symbol.asyncIterator]() {
+        let emitted = false;
+        return {
+          next: async () => {
+            if (emitted) return { done: true, value: undefined };
+            emitted = true;
+            return { done: false, value: { type: "exit", exit_code: 0 } as const };
+          },
+          return: async () => {
+            calls.push("iterator-return-incomplete");
+            return { done: false, value: undefined };
+          },
+        };
+      },
+    }),
+  });
+  const result = await runApprovedSandboxPlan({ plan, policy, driver });
+  assert.equal(result.status, "completed");
+  assert.deepEqual(result.exitCodes, [0]);
+  assert.equal(result.cleanup, "terminated");
+  assert.match(result.error ?? "", /iterator cleanup could not be confirmed/i);
+  assert.ok(calls.includes("iterator-return-incomplete"));
+  assert.ok(calls.includes("terminate"));
+});
