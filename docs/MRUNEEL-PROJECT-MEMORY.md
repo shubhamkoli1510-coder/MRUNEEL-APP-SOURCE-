@@ -97,3 +97,9 @@ When the user says “save everything”, record the important goals, explicit d
 - PR #62 branch `feature/mruneel-audit-export-phase1` stacked on #61.
 - Added versioned JSON serialization of validated audit records; validates allowed fields to reject accidental output/source/secret fields.
 - Export is in-memory only; no file writing, upload, or persistence. CI pending.
+
+
+## Checkpoint — exact sandbox test-command allowlist (2026-11-29)
+- PR #63 branch `feature/mruneel-sandbox-test-command-allowlist-phase1`, stacked on #62.
+- Replaced permissive test-script regex with an explicit set of known test scripts. This blocks arbitrary `npm run test:<name>` scripts from passing policy validation.
+- Added tests for unknown script names and command suffix injection. CI pending.
