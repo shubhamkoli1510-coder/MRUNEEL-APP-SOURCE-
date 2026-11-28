@@ -17,7 +17,7 @@ const MAX_COMMANDS = 8;
 const MAX_INPUT_FILES = 40;
 const MAX_TIMEOUT_SECONDS = 600;
 const SAFE_COMMANDS = new Set(["npm run test", "npm run lint", "npm run build"]);
-const SAFE_TEST_SCRIPT = /^npm run test:[a-z0-9-]+$/;
+const SAFE_TEST_SCRIPTS = new Set(["npm run test:decision","npm run test:device-intents","npm run test:registry","npm run test:router","npm run test:memory","npm run test:memory-store","npm run test:memory-commands","npm run test:research-grounding","npm run test:jarvis-parity","npm run test:agent-kernel","npm run test:task-executor","npm run test:android-adapter","npm run test:android-adapter-integration","npm run test:offline-truthfulness","npm run test:security-truthfulness","npm run test:memory-privacy","npm run test:coding-lab-approval","npm run test:coding-agent-policy","npm run test:autonomous-coding-loop","npm run test:coding-proposal-diff","npm run test:sandbox-policy","npm run test:render-sandbox-adapter","npm run test:sandbox-execution-plan","npm run test:sandbox-lifecycle-policy","npm run test:sandbox-lifecycle-executor","npm run test:self-development-policy","npm run test:self-development-sandbox-plan","npm run test:self-development-execution-gate","npm run test:self-development-repair-loop","npm run test:self-development-audit","npm run test:self-development-audit-ledger","npm run test:self-development-audit-export"]);
 
 function isSafeInputPath(raw: string): boolean {
   if (typeof raw !== "string" || !raw.trim()) return false;
@@ -30,7 +30,7 @@ function isSafeInputPath(raw: string): boolean {
 }
 
 function isSafeCommand(command: string): boolean {
-  return SAFE_COMMANDS.has(command) || SAFE_TEST_SCRIPT.test(command);
+  return SAFE_COMMANDS.has(command) || SAFE_TEST_SCRIPTS.has(command);
 }
 
 /**
