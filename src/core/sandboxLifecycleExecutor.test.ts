@@ -504,3 +504,33 @@ test("preserves primary failure and both cleanup recovery warnings", async () =>
   assert.ok(calls.includes("iterator-return-throws"));
   assert.ok(calls.includes("terminate-stalls"));
 });
+
+
+test("reports iterator cleanup warning after verified command success and confirmed sandbox termination", async () => {
+  const { plan, policy } = approvedPlan();
+  const { driver, calls } = mockDriver({
+    exec: async () => ({
+      [Symbol.asyncIterator]() {
+        let emitted = false;
+        return {
+          next: async () => {
+            if (emitted) return { done: true, value: undefined };
+            emitted = true;
+            return { done: false, value: { type: "exit", exit_code: 0 } as const };
+          },
+          return: async () => {
+            calls.push("iterator-return-throws-after-exit");
+            throw new Error("iterator cleanup failed after exit");
+          },
+        };
+      },
+    }),
+  });
+  const result = await runApprovedSandboxPlan({ plan, policy, driver });
+  assert.equal(result.status, "completed");
+  assert.deepEqual(result.exitCodes, [0]);
+  assert.equal(result.cleanup, "terminated");
+  assert.match(result.error ?? "", /iterator cleanup could not be confirmed/i);
+  assert.ok(calls.includes("iterator-return-throws-after-exit"));
+  assert.ok(calls.includes("terminate"));
+});
