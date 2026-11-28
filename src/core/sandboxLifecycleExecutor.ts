@@ -82,14 +82,38 @@ export async function runApprovedSandboxPlan(
   let cleanup: SandboxLifecycleRunResult["cleanup"] = "not-needed";
 
   try {
-    const sandbox = await withDeadline(
-      driver.create({
-        timeoutSeconds: plan.request.timeoutSeconds,
-        networkPolicy: { type: "deny-all" },
-      }),
-      policy.limits.startupTimeoutSeconds * 1000,
-      "Sandbox creation",
-    );
+    const createAttempt = driver.create({
+      timeoutSeconds: plan.request.timeoutSeconds,
+      networkPolicy: { type: "deny-all" },
+    });
+    let sandbox: { id: string };
+    try {
+      sandbox = await withDeadline(
+        createAttempt,
+        policy.limits.startupTimeoutSeconds * 1000,
+        "Sandbox creation",
+      );
+    } catch (error) {
+      if (error instanceof Error && /Sandbox creation timed out/i.test(error.message)) {
+        // Creation may complete after our deadline. If a late ID arrives, make a
+        // bounded best-effort termination attempt rather than silently orphaning it.
+        void createAttempt.then(async (lateSandbox) => {
+          if (!lateSandbox || typeof lateSandbox.id !== "string" || !lateSandbox.id.trim()) return;
+          try {
+            await withDeadline(
+              driver.terminate(lateSandbox.id),
+              policy.limits.cleanupTimeoutSeconds * 1000,
+              "Late sandbox termination",
+            );
+          } catch {
+            // The original result already reports cleanup as unconfirmed.
+          }
+        }).catch(() => {});
+        cleanup = "unconfirmed";
+        throw new Error("Sandbox creation timed out; late sandbox cleanup is unconfirmed.");
+      }
+      throw error;
+    }
     if (!sandbox || typeof sandbox.id !== "string" || !sandbox.id.trim()) {
       throw new Error("Render did not return a usable Sandbox ID.");
     }
