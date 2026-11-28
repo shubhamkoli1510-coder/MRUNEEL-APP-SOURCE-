@@ -310,7 +310,8 @@ test("bounds stalled sandbox creation before an ID is available", async () => {
   assert.equal(result.status, "failed");
   assert.match(result.error ?? "", /sandbox creation timed out/i);
   assert.equal(result.sandboxId, null);
-  assert.equal(result.cleanup, "not-needed");
+  assert.equal(result.cleanup, "unconfirmed");
+  assert.match(result.error ?? "", /late sandbox cleanup is unconfirmed/i);
   assert.ok(!calls.includes("waitUntilRunning"));
   assert.ok(!calls.includes("terminate"));
 });
