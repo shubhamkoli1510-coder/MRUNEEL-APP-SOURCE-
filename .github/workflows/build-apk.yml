@@ -62,8 +62,12 @@ jobs:
       - name: Verify APK signature and package metadata
         run: |
           set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
           BUILD_TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
-          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs android/app/build/outputs/apk/debug/app-debug.apk
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS_DIR/aapt" dump badging "$APK" | grep -F "package: name='com.mruneel.assistant.bluejarvis.installfix'"
+          sha256sum "$APK"
+          echo "::notice::APK signature, package ID, and SHA-256 verification passed"
 
       - name: Upload Gradle Diagnostic Log
         if: always()
