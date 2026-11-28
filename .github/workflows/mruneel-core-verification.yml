@@ -43,6 +43,7 @@ on:
       - feature/mruneel-audit-export-phase1
       - feature/mruneel-sandbox-test-command-allowlist-phase1
       - feature/mruneel-audit-gate-integration-phase1
+      - feature/mruneel-audit-consistency-validator-phase1
   pull_request:
     branches:
       - feature/mruneel-safe-launchers-phase1
@@ -68,6 +69,7 @@ on:
       - feature/mruneel-audit-export-phase1
       - feature/mruneel-sandbox-test-command-allowlist-phase1
       - feature/mruneel-audit-gate-integration-phase1
+      - feature/mruneel-audit-consistency-validator-phase1
   workflow_dispatch:
 
 jobs:

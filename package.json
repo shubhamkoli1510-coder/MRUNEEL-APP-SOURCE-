@@ -12,7 +12,7 @@
     "lint": "tsc --noEmit",
     "test:decision": "tsx --test src/core/decisionEngine.test.ts",
     "test:device-intents": "tsx --test src/utils/offlineEngine.device-intents.test.ts",
-    "test": "npm run test:decision && npm run test:device-intents && npm run test:registry && npm run test:router && npm run test:memory && npm run test:memory-store && npm run test:memory-commands && npm run test:research-grounding && npm run test:jarvis-parity && npm run test:agent-kernel && npm run test:task-executor && npm run test:android-adapter && npm run test:android-adapter-integration && npm run test:offline-truthfulness && npm run test:security-truthfulness && npm run test:memory-privacy && npm run test:coding-agent-policy && npm run test:coding-lab-approval && npm run test:autonomous-coding-loop && npm run test:coding-proposal-diff && npm run test:sandbox-policy && npm run test:render-sandbox-adapter && npm run test:sandbox-execution-plan && npm run test:sandbox-lifecycle-policy && npm run test:sandbox-lifecycle-executor && npm run test:self-development-policy && npm run test:self-development-sandbox-plan && npm run test:self-development-execution-gate && npm run test:self-development-repair-loop && npm run test:self-development-audit && npm run test:self-development-audit-ledger && npm run test:self-development-audit-export",
+    "test": "npm run test:decision && npm run test:device-intents && npm run test:registry && npm run test:router && npm run test:memory && npm run test:memory-store && npm run test:memory-commands && npm run test:research-grounding && npm run test:jarvis-parity && npm run test:agent-kernel && npm run test:task-executor && npm run test:android-adapter && npm run test:android-adapter-integration && npm run test:offline-truthfulness && npm run test:security-truthfulness && npm run test:memory-privacy && npm run test:coding-agent-policy && npm run test:coding-lab-approval && npm run test:autonomous-coding-loop && npm run test:coding-proposal-diff && npm run test:sandbox-policy && npm run test:render-sandbox-adapter && npm run test:sandbox-execution-plan && npm run test:sandbox-lifecycle-policy && npm run test:sandbox-lifecycle-executor && npm run test:self-development-policy && npm run test:self-development-sandbox-plan && npm run test:self-development-execution-gate && npm run test:self-development-repair-loop && npm run test:self-development-audit && npm run test:self-development-audit-ledger && npm run test:self-development-audit-export && npm run test:self-development-audit-integrity",
     "test:registry": "tsx --test src/core/toolsRegistry.test.ts",
     "test:router": "tsx --test src/core/brainRouter.test.ts",
     "test:memory": "tsx --test src/core/memoryPolicy.test.ts",
@@ -42,7 +42,8 @@
     "test:self-development-repair-loop": "tsx --test src/core/selfDevelopmentRepairLoop.test.ts",
     "test:self-development-audit": "tsx --test src/core/selfDevelopmentAudit.test.ts",
     "test:self-development-audit-ledger": "tsx --test src/core/selfDevelopmentAuditLedger.test.ts",
-    "test:self-development-audit-export": "tsx --test src/core/selfDevelopmentAuditExport.test.ts"
+    "test:self-development-audit-export": "tsx --test src/core/selfDevelopmentAuditExport.test.ts",
+    "test:self-development-audit-integrity": "tsx --test src/core/selfDevelopmentAuditIntegrity.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
