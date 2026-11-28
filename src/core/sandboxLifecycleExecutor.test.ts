@@ -618,11 +618,9 @@ test("reports iterator cleanup warning when reading the return method throws", a
             emitted = true;
             return { done: false, value: { type: "exit", exit_code: 0 } as const };
           },
-          get return() {
+          get return(): (value?: any) => Promise<IteratorResult<{ readonly type: "exit"; readonly exit_code: 0 }, any>> {
             calls.push("iterator-return-getter-throws");
-            return async () => {
-              throw new Error("iterator return getter failed");
-            };
+            throw new Error("iterator return getter failed");
           },
         };
         return iterator;
