@@ -102,7 +102,7 @@ test("rejects non-deny-all policy and invalid timeout before SDK create", async 
   const fake = { sandboxes: { create: async () => { calls++; return { id: "sbx-mock" }; } } } as unknown as Render;
   const driver = createRenderSandboxDriver(fake);
   await assert.rejects(driver.create({ timeoutSeconds: 601, networkPolicy: { type: "deny-all" } }), /timeout/);
-  await assert.rejects(driver.create({ timeoutSeconds: 30, networkPolicy: { type: "allow-all" } as { type: "deny-all" } }), /deny-all/);
+  await assert.rejects(driver.create({ timeoutSeconds: 30, networkPolicy: { type: "allow-all" } as unknown as { type: "deny-all" } }), /deny-all/);
   assert.equal(calls, 0);
 });
 
