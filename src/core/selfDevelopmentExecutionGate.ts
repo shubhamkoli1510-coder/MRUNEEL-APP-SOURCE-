@@ -25,11 +25,8 @@ export interface SelfDevelopmentExecutionGateResult {
   reason: string;
 }
 
-function buildAudit(planHash?: string) {
+function buildAudit() {
   return new SelfDevelopmentAuditLedger({ maxRecords: 20 });
-}
-function auditStatus(status: SelfDevelopmentExecutionGateResult["status"]): "plan-only" | "blocked" | "executed" | "failed" {
-  return status === "executed" ? "executed" : status;
 }
 
 /**
@@ -53,7 +50,7 @@ export async function runSelfDevelopmentSandboxGate(
   }
 
   const suppliedApproval = typeof input.approvedPlanHash === "string" && input.approvedPlanHash.length > 0;
-  ledger.append({ event: "approval-checked", status: plan.approved ? "executed" : suppliedApproval ? "blocked" : "plan-only", planHash: plan.planHash, reason: plan.approved ? "Exact plan hash matched" : suppliedApproval ? "Plan hash mismatch" : "Approval not supplied" });
+  ledger.append({ event: "approval-checked", status: plan.approved ? "plan-only" : suppliedApproval ? "blocked" : "plan-only", planHash: plan.planHash, reason: plan.approved ? "Exact plan hash matched" : suppliedApproval ? "Plan hash mismatch" : "Approval not supplied" });
 
   if (!plan.approved) {
     const status = suppliedApproval ? "blocked" : "plan-only";
