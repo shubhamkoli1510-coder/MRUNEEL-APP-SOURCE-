@@ -80,6 +80,7 @@ export async function runApprovedSandboxPlan(
   let outputBytes = 0;
   let outputTruncated = false;
   let cleanup: SandboxLifecycleRunResult["cleanup"] = "not-needed";
+  let iteratorCleanupUnconfirmed = false;
 
   try {
     const sandbox = await withDeadline(
@@ -179,7 +180,8 @@ export async function runApprovedSandboxPlan(
               "Sandbox event iterator cleanup",
             );
           } catch {
-            // Iterator cleanup is best-effort; sandbox termination remains the final cleanup gate.
+            iteratorCleanupUnconfirmed = true;
+            // Sandbox termination remains the final cleanup gate.
           }
         }
       }
@@ -208,9 +210,11 @@ export async function runApprovedSandboxPlan(
   const cleanupWarning = cleanup === "unconfirmed"
     ? "Sandbox termination could not be confirmed; retain the Sandbox ID for recovery."
     : undefined;
-  const message = primaryMessage && cleanupWarning
-    ? primaryMessage + " " + cleanupWarning
-    : primaryMessage ?? cleanupWarning;
+  const iteratorCleanupWarning = iteratorCleanupUnconfirmed
+    ? "Sandbox event iterator cleanup could not be confirmed."
+    : undefined;
+  const warnings = [cleanupWarning, iteratorCleanupWarning].filter(Boolean).join(" ");
+  const message = [primaryMessage, warnings || undefined].filter(Boolean).join(" ") || undefined;
   return {
     status: failed ? "failed" : "completed",
     sandboxId,

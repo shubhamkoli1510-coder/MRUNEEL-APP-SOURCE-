@@ -428,6 +428,7 @@ test("bounds stalled iterator cleanup after event-stream timeout and terminates 
   const result = await runApprovedSandboxPlan({ plan, policy, driver });
   assert.equal(result.status, "failed");
   assert.match(result.error ?? "", /event stream timed out/i);
+  assert.match(result.error ?? "", /iterator cleanup could not be confirmed/i);
   assert.equal(result.cleanup, "terminated");
   assert.ok(calls.includes("terminate"));
 });
