@@ -26,10 +26,12 @@ on:
       - feature/mruneel-sandbox-termination-deadline-test-phase1
       - feature/mruneel-unconfirmed-cleanup-error-preservation-phase1
       - feature/mruneel-iterator-cleanup-warning-phase1
+      - feature/mruneel-iterator-return-completion-guard-phase1
       - feature/mruneel-combined-cleanup-recovery-warnings-phase1
       - feature/mruneel-successful-run-cleanup-warning-test-phase1
       - feature/mruneel-success-cleanup-unconfirmed-recovery-phase1
       - feature/mruneel-iterator-return-completion-guard-phase1
+      - feature/mruneel-iterator-return-getter-guard-phase1
       - feature/mruneel-sandbox-job-policy-phase1
       - feature/mruneel-render-sandbox-adapter-phase1
   pull_request:

@@ -172,20 +172,21 @@ export async function runApprovedSandboxPlan(
         }
         if (!sawExit) throw new Error("Sandbox command ended without a verified exit event.");
       } finally {
-        if (typeof iterator.return === "function") {
-          try {
+        try {
+          const iteratorReturn = iterator.return;
+          if (typeof iteratorReturn === "function") {
             const iteratorResult = await withDeadline(
-              Promise.resolve(iterator.return()),
+              Promise.resolve(iteratorReturn.call(iterator)),
               1_000,
               "Sandbox event iterator cleanup",
             );
             if (!iteratorResult || typeof iteratorResult !== "object" || iteratorResult.done !== true) {
               throw new Error("Sandbox event iterator did not confirm completion.");
             }
-          } catch {
-            iteratorCleanupUnconfirmed = true;
-            // Sandbox termination remains the final cleanup gate.
           }
+        } catch {
+          iteratorCleanupUnconfirmed = true;
+          // Sandbox termination remains the final cleanup gate.
         }
       }
     }
