@@ -79,3 +79,48 @@ test("maps lifecycle driver operations to Render SDK v1.9.0 without eager calls"
     wait: false,
   });
 });
+
+test("rejects malformed Sandbox IDs before any SDK operation", async () => {
+  const calls: string[] = [];
+  const fake = { sandboxes: {
+    create: async () => ({ id: "sbx-mock" }),
+    waitUntilRunning: async () => { calls.push("wait"); },
+    upload: async () => { calls.push("upload"); },
+    exec: async () => { calls.push("exec"); return (async function*(){})(); },
+    terminate: async () => { calls.push("terminate"); },
+  }} as unknown as Render;
+  const driver = createRenderSandboxDriver(fake);
+  await assert.rejects(driver.waitUntilRunning("../bad", { timeoutMs: 10 }), /malformed/);
+  await assert.rejects(driver.upload("bad id", "/workspace/x.ts", new Uint8Array()), /malformed/);
+  await assert.rejects(driver.exec("bad", "npm run test"), /malformed/);
+  await assert.rejects(driver.terminate("bad"), /malformed/);
+  assert.deepEqual(calls, []);
+});
+
+test("rejects non-deny-all policy and invalid timeout before SDK create", async () => {
+  let calls = 0;
+  const fake = { sandboxes: { create: async () => { calls++; return { id: "sbx-mock" }; } } } as unknown as Render;
+  const driver = createRenderSandboxDriver(fake);
+  await assert.rejects(driver.create({ timeoutSeconds: 601, networkPolicy: { type: "deny-all" } }), /timeout/);
+  await assert.rejects(driver.create({ timeoutSeconds: 30, networkPolicy: { type: "allow-all" } as { type: "deny-all" } }), /deny-all/);
+  assert.equal(calls, 0);
+});
+
+test("rejects unsafe upload paths and oversized payloads before SDK upload", async () => {
+  let calls = 0;
+  const fake = { sandboxes: { upload: async () => { calls++; } } } as unknown as Render;
+  const driver = createRenderSandboxDriver(fake);
+  await assert.rejects(driver.upload("sbx-mock", "/workspace/../secret", new Uint8Array([1])), /safe absolute path/);
+  await assert.rejects(driver.upload("sbx-mock", "/tmp/file", new Uint8Array([1])), /safe absolute path/);
+  await assert.rejects(driver.upload("sbx-mock", "/workspace/file", new Uint8Array(200_001)), /200 KB/);
+  assert.equal(calls, 0);
+});
+
+test("rejects oversized or empty commands", async () => {
+  let calls = 0;
+  const fake = { sandboxes: { exec: async () => { calls++; return (async function*(){})(); } } } as unknown as Render;
+  const driver = createRenderSandboxDriver(fake);
+  await assert.rejects(driver.exec("sbx-mock", ""), /malformed/);
+  await assert.rejects(driver.exec("sbx-mock", "x".repeat(513)), /malformed/);
+  assert.equal(calls, 0);
+});
