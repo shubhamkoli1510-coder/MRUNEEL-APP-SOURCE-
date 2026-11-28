@@ -68,7 +68,7 @@ export function buildSelfImprovementPlan(evidence: ImprovementEvidence[], genera
     const score = Math.round((impact * 0.35 + frequency * 0.25 + confidence * 0.25 + (6 - effort) * 0.1 + (6 - risk) * 0.05) * 100) / 100;
     const detail = summarizeEvidence(area, items);
     const title = `Improve ${area}: evidence-backed gap`;
-    const task = `Investigate and address the ${area} gap supported by: ${detail}. Add focused tests and document limitations; do not change external actions, permissions, secrets, deployment or production behavior.`;
+    const task = `Investigate and address the ${area} gap supported by: ${detail}. Add focused tests and document limitations. Keep the scope local, reversible, and limited to source and test files.`;
     const autonomousEligible = !unsafe.test(task) && risk <= 2 && items.every(item => item.kind !== "metric" || item.confidence !== undefined);
     return { id: `${area}-${slug(detail)}`, area, title, task, rationale: detail, evidenceIds: items.map((item, index) => `${area}-evidence-${index + 1}`), impact, confidence, effort, risk, score, acceptanceCriteria: ["Add or update targeted tests.", "Run available checks and report exact results.", "Preserve existing behavior outside the scoped fix.", "Keep the change reviewable and reversible."], autonomousEligible };
   }).sort((a, b) => b.score - a.score || a.area.localeCompare(b.area));
