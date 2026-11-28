@@ -42,3 +42,10 @@ test("rejects empty, duplicate and oversized job definitions", () => {
   assert.equal(validateSandboxJobRequest({ ...valid, commands: ["npm run lint", "npm run lint"] }).allowed, false);
   assert.equal(validateSandboxJobRequest({ ...valid, inputPaths: ["src/a.ts", "src/a.ts"] }).allowed, false);
 });
+
+test("rejects unregistered test script names and command suffixes",()=>{
+ const unknown=validateSandboxJobRequest({...valid,commands:["npm run test:arbitrary-script"]});
+ assert.equal(unknown.allowed,false);
+ const suffix=validateSandboxJobRequest({...valid,commands:["npm run test:coding-proposal-diff; echo injected"]});
+ assert.equal(suffix.allowed,false);
+});
