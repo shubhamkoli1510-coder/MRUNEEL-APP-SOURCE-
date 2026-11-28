@@ -174,11 +174,14 @@ export async function runApprovedSandboxPlan(
       } finally {
         if (typeof iterator.return === "function") {
           try {
-            await withDeadline(
+            const iteratorResult = await withDeadline(
               Promise.resolve(iterator.return()),
               1_000,
               "Sandbox event iterator cleanup",
             );
+            if (!iteratorResult || typeof iteratorResult !== "object" || iteratorResult.done !== true) {
+              throw new Error("Sandbox event iterator did not confirm completion.");
+            }
           } catch {
             iteratorCleanupUnconfirmed = true;
             // Sandbox termination remains the final cleanup gate.
