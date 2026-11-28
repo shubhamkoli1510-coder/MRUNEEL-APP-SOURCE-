@@ -38,6 +38,7 @@ on:
       - feature/mruneel-render-sandbox-adapter-phase1
       - feature/mruneel-self-development-sandbox-plan-phase1
       - feature/mruneel-self-development-execution-gate-phase1
+      - feature/mruneel-self-development-audit-phase1
   pull_request:
     branches:
       - feature/mruneel-safe-launchers-phase1
@@ -58,6 +59,8 @@ on:
       - feature/mruneel-late-sandbox-create-cleanup-phase1
       - feature/mruneel-self-development-policy-phase1
       - feature/mruneel-self-development-execution-gate-phase1
+      - feature/mruneel-self-development-audit-phase1
+      - feature/mruneel-audit-ledger-phase1
   workflow_dispatch:
 
 jobs:

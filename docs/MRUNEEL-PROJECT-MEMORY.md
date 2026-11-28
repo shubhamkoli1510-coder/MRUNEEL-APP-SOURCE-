@@ -78,3 +78,10 @@ When the user says “save everything”, record the important goals, explicit d
 - CI rerun pending; verify before claiming pass. Next steps after verification: real isolated sandbox driver integration (not wired yet), failure-repair loop with capped retries, auditable proposal output. No deployment/live apply.
 
 - Added pure `selfDevelopmentRepairLoop.ts` policy and tests. It caps validation attempts at 3 and repair attempts at 2 by default; only continues repair proposal when policy allows and budgets remain; otherwise stops/escalates. Validation success prepares human review, never live apply. Test script added to `npm test`; verification pending.
+
+
+## Checkpoint — Self-development audit records (2026-11-29)
+- PR #60 branch `feature/mruneel-self-development-audit-phase1` stacked on PR #59.
+- Added minimal structured audit records with schema version, event/status, timestamp, optional plan SHA-256, sandbox ID, command index, exit code, and bounded reason.
+- Audit input intentionally excludes command text, source code, stdout/stderr, credentials, and arbitrary payloads. Validation rejects unsafe IDs, malformed hashes, timestamps, and reason text.
+- Tests added; CI pending. No execution wiring, deployment, or live changes.
