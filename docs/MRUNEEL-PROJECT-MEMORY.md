@@ -56,3 +56,15 @@ CI run #368 verified successfully. PR #57 remains a draft and is not merged; no 
 
 ## Conversation continuity
 When the user says “save everything”, record the important goals, explicit decisions, work checkpoints, verification outcomes, and next steps here, updating this document on future project PR branches. ChatGPT cannot promise to archive every message word-for-word; this file preserves the project-relevant record.
+
+## New checkpoint — 2026-11-29 continuation
+
+- CI run #369 for PR #57 / self-development policy passed (core tests, type-check, web build).
+- PR #58 branch: `feature/mruneel-self-development-sandbox-plan-phase1`, stacked on PR #57.
+- PR #58: https://github.com/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/pull/58
+- Added `src/core/selfDevelopmentSandboxPlan.ts` to connect the staged policy with the content-bound sandbox plan builder. Allowlisted tasks get only `npm run test` and `npm run lint`, deny-all network, 300-second plan timeout; exact plan hash required for approval. It does not execute or live-apply.
+- Added tests for plan creation, exact-hash approval, changed-source invalidation, and restricted task denial.
+- Integrated `test:self-development-sandbox-plan` into `npm test`; added workflow triggers.
+- PR #58 Core Verification run #370 (run ID 46185271729) was in progress at this checkpoint. No pass claim yet.
+- PR #58 is open and not merged. This branch is not in an APK.
+- Next: after CI, advance to a controlled isolated sandbox execution capability, with bounded commands, explicit exact-plan approval, no network, cleanup/deadline guarantees, audit record, and no live self-apply.
