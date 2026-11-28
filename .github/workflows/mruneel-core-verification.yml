@@ -66,6 +66,7 @@ on:
       - feature/mruneel-audit-ledger-phase1
       - feature/mruneel-audit-export-phase1
       - feature/mruneel-sandbox-test-command-allowlist-phase1
+      - feature/mruneel-audit-gate-integration-phase1
   workflow_dispatch:
 
 jobs:
