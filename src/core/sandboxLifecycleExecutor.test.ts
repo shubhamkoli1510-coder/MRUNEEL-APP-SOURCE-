@@ -534,3 +534,43 @@ test("reports iterator cleanup warning after verified command success and confir
   assert.ok(calls.includes("iterator-return-throws-after-exit"));
   assert.ok(calls.includes("terminate"));
 });
+
+
+test("fails status when successful command has iterator and sandbox cleanup unconfirmed warnings", async () => {
+  const { plan, policy: originalPolicy } = approvedPlan();
+  const policy = {
+    ...originalPolicy,
+    limits: { ...originalPolicy.limits, cleanupTimeoutSeconds: 1 },
+  };
+  const { driver, calls } = mockDriver({
+    exec: async () => ({
+      [Symbol.asyncIterator]() {
+        let emitted = false;
+        return {
+          next: async () => {
+            if (emitted) return { done: true, value: undefined };
+            emitted = true;
+            return { done: false, value: { type: "exit", exit_code: 0 } as const };
+          },
+          return: async () => {
+            calls.push("iterator-return-throws-after-success");
+            throw new Error("iterator cleanup failed");
+          },
+        };
+      },
+    }),
+    terminate: async () => {
+      calls.push("terminate-stalls-after-success");
+      return new Promise<unknown>(() => {});
+    },
+  });
+  const result = await runApprovedSandboxPlan({ plan, policy, driver });
+  assert.equal(result.status, "failed");
+  assert.deepEqual(result.exitCodes, [0]);
+  assert.equal(result.cleanup, "unconfirmed");
+  assert.match(result.error ?? "", /iterator cleanup could not be confirmed/i);
+  assert.match(result.error ?? "", /termination could not be confirmed/i);
+  assert.match(result.error ?? "", /retain the Sandbox ID for recovery/i);
+  assert.ok(calls.includes("iterator-return-throws-after-success"));
+  assert.ok(calls.includes("terminate-stalls-after-success"));
+});
