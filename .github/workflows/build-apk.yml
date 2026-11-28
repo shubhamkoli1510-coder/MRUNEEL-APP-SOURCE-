@@ -44,15 +44,19 @@ jobs:
       - name: Configure stable APK signing
         env:
           MRUNEEL_KEYSTORE_BASE64: ${{ secrets.MRUNEEL_KEYSTORE_BASE64 }}
+          MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$MRUNEEL_KEYSTORE_BASE64" || { echo "MRUNEEL_KEYSTORE_BASE64 secret is required for a stable installable APK signature"; exit 1; }
+          test -n "$MRUNEEL_KEYSTORE_PASSWORD" || { echo "MRUNEEL_KEYSTORE_PASSWORD secret is required for a stable installable APK signature"; exit 1; }
           mkdir -p android/app/build
           printf '%s' "$MRUNEEL_KEYSTORE_BASE64" | base64 --decode > android/app/build/mruneel-upload.p12
           chmod 600 android/app/build/mruneel-upload.p12
 
       - name: Build Installable Debug APK
         working-directory: android
+        env:
+          MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --stacktrace --info
 
       - name: Upload Gradle Diagnostic Log
