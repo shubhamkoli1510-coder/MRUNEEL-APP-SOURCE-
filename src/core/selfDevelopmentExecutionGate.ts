@@ -37,13 +37,22 @@ export async function runSelfDevelopmentSandboxGate(
     input.approvedPlanHash,
   );
   const plan = planReview.plan;
-  if (!plan || !plan.valid || !plan.approved || !plan.planHash || !plan.request) {
+  if (!plan || !plan.valid || !plan.planHash || !plan.request) {
     return {
       planReview,
       status: "blocked",
       execution: null,
       liveApplyEnabled: false,
-      reason: planReview.reason || "A valid exact-plan approval is required.",
+      reason: planReview.reason || "A valid plan is required.",
+    };
+  }
+  if (!plan.approved) {
+    return {
+      planReview,
+      status: "plan-only",
+      execution: null,
+      liveApplyEnabled: false,
+      reason: "Plan is prepared; exact plan-hash approval is still required before execution.",
     };
   }
   if (input.executionGateEnabled !== true || input.humanApproved !== true || !input.driver) {
