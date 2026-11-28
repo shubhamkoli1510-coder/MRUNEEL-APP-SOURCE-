@@ -35,7 +35,8 @@ android {
         }
 
         debug {
-            applicationIdSuffix ".new"
+            // Keep the production application ID so the debug APK targets MRUNEEL itself.
+            // Android may require uninstalling a differently signed existing build first.
             debuggable true
         }
     }
