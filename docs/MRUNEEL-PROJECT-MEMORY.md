@@ -121,7 +121,7 @@ When the user says “save everything”, record the important goals, explicit d
 
 
 ## Checkpoint — audit consistency validator (2026-11-29)
-- PR #65 branch `feature/mruneel-audit-consistency-validator-phase1`, stacked on PR #64.
+- PR #66 branch `feature/mruneel-audit-consistency-validator-phase1`, stacked on PR #64.
 - Added a read-only audit snapshot validator: bounded-record count, schema/unknown fields, monotonic timestamps, consistent plan hash, event ordering, gate-blocked execution detection, and review-ready prerequisites (successful validation + confirmed cleanup).
 - Added unit tests and wired into `npm test` plus Core Verification workflow triggers.
 - Validator does not execute code, approve plans, persist logs, or change the existing execution gate. CI pending.
