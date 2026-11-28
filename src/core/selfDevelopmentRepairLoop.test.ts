@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateSelfDevelopmentLoop } from "./selfDevelopmentRepairLoop";
+const base={task:"Fix a test in decisionEngine",policyAllowed:true,testsPassed:false,validationAttempts:1,repairAttempts:1,hasUnresolvedErrors:true};
+test("proposes bounded repair only while budgets remain",()=>{const d=evaluateSelfDevelopmentLoop(base);assert.equal(d.status,"continue_repair");assert.equal(d.nextAction,"propose_repair");assert.equal(d.validationAttemptsRemaining,2);assert.equal(d.repairAttemptsRemaining,1);assert.equal(d.liveApplyEnabled,false);});
+test("prepares review when validations pass",()=>{const d=evaluateSelfDevelopmentLoop({...base,testsPassed:true,hasUnresolvedErrors:false});assert.equal(d.status,"ready_for_review");assert.equal(d.nextAction,"prepare_review");});
+test("stops at validation budget",()=>{const d=evaluateSelfDevelopmentLoop({...base,validationAttempts:3});assert.equal(d.status,"stop");});
+test("stops at repair budget",()=>{const d=evaluateSelfDevelopmentLoop({...base,repairAttempts:2});assert.equal(d.status,"stop");});
+test("denied policy always stops",()=>{const d=evaluateSelfDevelopmentLoop({...base,policyAllowed:false});assert.equal(d.status,"stop");});
+test("rejects over-budget or invalid counters",()=>{assert.equal(evaluateSelfDevelopmentLoop({...base,validationAttempts:-1}).status,"stop");assert.equal(evaluateSelfDevelopmentLoop({...base,repairAttempts:3}).status,"stop");});
