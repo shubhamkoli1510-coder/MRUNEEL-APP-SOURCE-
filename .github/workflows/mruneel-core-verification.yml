@@ -27,6 +27,8 @@ on:
       - feature/mruneel-late-sandbox-create-cleanup-phase1
       - feature/mruneel-self-improvement-planner-phase1
       - feature/mruneel-self-improvement-autonomy-handoff-phase1
+      - feature/mruneel-autonomous-proposal-runner-phase1
+      - feature/mruneel-autonomous-proposal-runner-phase1
       - feature/mruneel-autonomous-coding-permission-phase1
       - feature/mruneel-late-sandbox-termination-failure-test-phase1
       - feature/mruneel-autonomous-coding-permission-phase1
