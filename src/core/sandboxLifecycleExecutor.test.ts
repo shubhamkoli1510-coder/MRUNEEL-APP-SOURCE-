@@ -604,3 +604,34 @@ test("flags iterator return that resolves without confirming completion", async 
   assert.ok(calls.includes("iterator-return-incomplete"));
   assert.ok(calls.includes("terminate"));
 });
+
+
+test("reports iterator cleanup warning when reading the return method throws", async () => {
+  const { plan, policy } = approvedPlan();
+  const { driver, calls } = mockDriver({
+    exec: async () => ({
+      [Symbol.asyncIterator]() {
+        let emitted = false;
+        const iterator = {
+          next: async () => {
+            if (emitted) return { done: true, value: undefined };
+            emitted = true;
+            return { done: false, value: { type: "exit", exit_code: 0 } as const };
+          },
+          get return() {
+            calls.push("iterator-return-getter-throws");
+            throw new Error("iterator return getter failed");
+          },
+        };
+        return iterator;
+      },
+    }),
+  });
+  const result = await runApprovedSandboxPlan({ plan, policy, driver });
+  assert.equal(result.status, "completed");
+  assert.deepEqual(result.exitCodes, [0]);
+  assert.equal(result.cleanup, "terminated");
+  assert.match(result.error ?? "", /iterator cleanup could not be confirmed/i);
+  assert.ok(calls.includes("iterator-return-getter-throws"));
+  assert.ok(calls.includes("terminate"));
+});
