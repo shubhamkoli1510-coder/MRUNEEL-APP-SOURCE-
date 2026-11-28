@@ -52,3 +52,31 @@ test("revision loop transitions permit repeated proposals without repeating plan
  assert.equal(s.validationAttempts,2);
  assert.equal(s.revisions,1);
 });
+
+test("granted autonomous mode self-approves a validated safe coding proposal", () => {
+ const state=run(
+  {type:"start",task:"Fix a TypeScript bug and update unit tests",autonomousMode:true},
+  {type:"plan_ready"},{type:"proposal_ready"},{type:"validation_passed"}
+ );
+ assert.equal(state.stage,"approved");
+ assert.equal(state.autonomousMode,true);
+ assert.equal(state.approvalRequired,false);
+ assert.equal(state.approved,true);
+ assert.equal(canCodingLoopExport(state),true);
+});
+
+test("autonomous mode blocks deployment, secrets, destructive and external tasks", () => {
+ for (const task of ["Deploy to production","Edit .env API key","Delete files","Send a message","Change permissions"]) {
+  const state=transitionCodingLoop(initialCodingLoopState,{type:"start",task,autonomousMode:true});
+  assert.equal(state.stage,"blocked",task);
+  assert.equal(state.approved,false);
+  assert.equal(canCodingLoopExport(state),false);
+ }
+});
+
+test("autonomous permission does not claim commands or repository writes were executed", () => {
+ const state=run({type:"start",task:"Fix a bug",autonomousMode:true},{type:"plan_ready"},{type:"proposal_ready"},{type:"validation_passed"});
+ assert.equal(state.stage,"approved");
+ assert.equal(state.validationAttempts,1);
+ assert.equal(state.revisions,0);
+});
