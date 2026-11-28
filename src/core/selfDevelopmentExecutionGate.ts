@@ -47,12 +47,15 @@ export async function runSelfDevelopmentSandboxGate(
     };
   }
   if (!plan.approved) {
+    const suppliedApproval = typeof input.approvedPlanHash === "string" && input.approvedPlanHash.length > 0;
     return {
       planReview,
-      status: "plan-only",
+      status: suppliedApproval ? "blocked" : "plan-only",
       execution: null,
       liveApplyEnabled: false,
-      reason: "Plan is prepared; exact plan-hash approval is still required before execution.",
+      reason: suppliedApproval
+        ? "Provided plan-hash approval does not match the current content-bound plan."
+        : "Plan is prepared; exact plan-hash approval is still required before execution.",
     };
   }
   if (input.executionGateEnabled !== true || input.humanApproved !== true || !input.driver) {
