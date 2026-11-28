@@ -82,7 +82,7 @@ export function transitionCodingLoop(state: CodingLoopState, event: CodingLoopEv
     case "explicit_approval":
       return state.stage === "awaiting_review" ? { ...state, stage: "approved", approved: true } : stop("blocked", "Approval is only valid after review.");
     case "export_completed":
-      return state.stage === "approved" && state.approved ? { ...state, stage: "exported" } : stop("blocked", "Export requires explicit review approval.");
+      return state.stage === "approved" && state.approved ? { ...state, stage: "exported" } : stop("blocked", "Export requires sandbox-policy approval or explicit human review.");
     default:
       return state;
   }
