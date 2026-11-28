@@ -72,3 +72,30 @@ test("restricted task cannot execute even if caller tries to open gates", async 
   assert.equal(result.status, "blocked");
   assert.deepEqual(calls, []);
 });
+
+test("plan-only result includes a bounded audit trail without source or output data", async () => {
+ const result=await runSelfDevelopmentSandboxGate({task,files});
+ assert.equal(result.status,"plan-only");
+ assert.ok(result.audit.some(r=>r.event==="plan-created"));
+ assert.ok(result.audit.some(r=>r.event==="approval-checked"));
+ assert.equal(JSON.stringify(result.audit).includes(files[0].content),false);
+ assert.equal(JSON.stringify(result.audit).includes("stdout"),false);
+});
+test("successful gated execution records review-ready and cleanup events", async () => {
+ const first=await runSelfDevelopmentSandboxGate({task,files});
+ const calls:string[]=[];
+ const result=await runSelfDevelopmentSandboxGate({task,files,approvedPlanHash:first.planReview.plan!.planHash!,executionGateEnabled:true,humanApproved:true,driver:makeDriver(calls)});
+ assert.ok(result.audit.some(r=>r.event==="execution-started"));
+ assert.ok(result.audit.some(r=>r.event==="sandbox-created"));
+ assert.ok(result.audit.some(r=>r.event==="sandbox-terminated"));
+ assert.ok(result.audit.some(r=>r.event==="review-ready"));
+ assert.equal(result.liveApplyEnabled,false);
+});
+test("approval mismatch is recorded as blocked without creating a sandbox",async()=>{
+ const first=await runSelfDevelopmentSandboxGate({task,files});
+ const calls:string[]=[];
+ const result=await runSelfDevelopmentSandboxGate({task,files:[{...files[0],content:"different"}],approvedPlanHash:first.planReview.plan!.planHash!,executionGateEnabled:true,humanApproved:true,driver:makeDriver(calls)});
+ assert.equal(result.status,"blocked");
+ assert.ok(result.audit.some(r=>r.event==="execution-blocked"&&r.status==="blocked"));
+ assert.deepEqual(calls,[]);
+});

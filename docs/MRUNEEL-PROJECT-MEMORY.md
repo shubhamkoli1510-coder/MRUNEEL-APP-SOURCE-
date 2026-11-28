@@ -103,3 +103,18 @@ When the user says “save everything”, record the important goals, explicit d
 - PR #63 branch `feature/mruneel-sandbox-test-command-allowlist-phase1`, stacked on #62.
 - Replaced permissive test-script regex with an explicit set of known test scripts. This blocks arbitrary `npm run test:<name>` scripts from passing policy validation.
 - Added tests for unknown script names and command suffix injection. CI pending.
+
+
+## Checkpoint — gate audit integration (2026-11-29)
+- PR #64 branch `feature/mruneel-audit-gate-integration-phase1`, stacked on #63.
+- Self-development gate now returns bounded audit records for plan creation, approval checks, gate blocking, execution start, sandbox ID, validation outcome, cleanup and review-ready status.
+- Records deliberately exclude source files, command text, stdout/stderr, and secrets. Audit is returned in-memory; no persistent logging or external transmission.
+- CI verification passed (Core tests, type check, web build): runs #396 and #397. Workflow-trigger follow-up run #398 also passed on the allowlist branch.
+
+
+## Verification checkpoint — 2026-11-29 02:05 IST
+- PR #64 audit-gate integration is verified by Core Verification runs #396 and #397: all steps passed (core tests, type check, web build).
+- Workflow follow-up #398 also passed on PR #63 branch after trigger changes.
+- These PRs remain open/draft and unmerged; no deployment or APK was produced.
+- Render Sandbox SDK skill references reviewed: SDK 1.5.0 supports disposable microVMs with explicit `deny-all` egress, lifecycle cleanup, and bounded readiness; requires workspace credentials in the caller. No credentials or sandbox instance were provisioned. Actual Render sandbox driver remains unintegrated; current executor uses an injected/test driver only.
+- Next: implement a separately isolated SDK adapter behind the existing approval/execution gate, with no credential exposure to guest, strict deadlines, bounded output, allowlisted inputs, and guaranteed cleanup/recovery IDs. Verify SDK compatibility and add mock tests before any live sandbox resource is created.
