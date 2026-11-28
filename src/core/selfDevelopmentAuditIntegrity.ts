@@ -22,7 +22,7 @@ const ALLOWED_KEYS = new Set([
   "schemaVersion", "event", "status", "timestamp", "planHash", "sandboxId",
   "commandIndex", "exitCode", "reason",
 ]);
-const EXECUTION_EVENTS = new Set([
+const VALID_EVENTS = new Set([\n  "plan-created", "approval-checked", "execution-started", "sandbox-created",\n  "sandbox-ready", "files-uploaded", "validation-started", "validation-finished",\n  "repair-proposed", "repair-budget-exhausted", "sandbox-terminated",\n  "cleanup-unconfirmed", "review-ready", "execution-blocked",\n]);\nconst VALID_STATUSES = new Set(["plan-only", "blocked", "executed", "failed"]);\nconst EXECUTION_EVENTS = new Set([
   "sandbox-created", "sandbox-ready", "files-uploaded", "validation-started",
   "validation-finished", "repair-proposed", "repair-budget-exhausted",
   "sandbox-terminated", "cleanup-unconfirmed", "review-ready",
@@ -49,7 +49,7 @@ export function validateSelfDevelopmentAuditIntegrity(
   records.forEach((record, index) => {
     const raw = record as unknown as Record<string, unknown>;
     if (!record || record.schemaVersion !== 1 || typeof record.event !== "string" ||
-        typeof record.status !== "string" || typeof record.timestamp !== "string" ||
+        typeof record.status !== "string" || !VALID_STATUSES.has(record.status) ||\n        !VALID_EVENTS.has(record.event) || typeof record.timestamp !== "string" ||
         !Number.isFinite(Date.parse(record.timestamp))) {
       issues.push({ code: "invalid-record", index, message: "Record is malformed or has an unsupported schema." });
       return;
@@ -82,7 +82,7 @@ export function validateSelfDevelopmentAuditIntegrity(
     if (record.event === "validation-finished" && record.status === "executed") validationSucceeded = true;
     if (record.event === "sandbox-terminated" && record.status === "executed") cleanupConfirmed = true;
     if (record.event === "cleanup-unconfirmed" || (record.event === "sandbox-terminated" && record.status === "failed")) cleanupFailed = true;
-    if (record.event === "review-ready") {
+    if (record.event === "review-ready") {\n      if (record.status !== "executed") {\n        issues.push({ code: "invalid-record", index, message: "Review-ready status must be executed." });\n      }
       if (!validationSucceeded) {
         issues.push({ code: "review-ready-before-validation", index, message: "Review-ready is recorded before successful validation." });
       }
