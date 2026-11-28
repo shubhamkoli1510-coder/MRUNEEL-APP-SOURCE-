@@ -36,6 +36,7 @@ android {
 
         debug {
             applicationIdSuffix ".new"
+            signingConfig signingConfigs.release
             debuggable true
         }
     }
