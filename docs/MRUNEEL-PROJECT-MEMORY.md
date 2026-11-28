@@ -68,3 +68,13 @@ When the user says “save everything”, record the important goals, explicit d
 - PR #58 Core Verification run #370 (run ID 46185271729) was in progress at this checkpoint. No pass claim yet.
 - PR #58 is open and not merged. This branch is not in an APK.
 - Next: after CI, advance to a controlled isolated sandbox execution capability, with bounded commands, explicit exact-plan approval, no network, cleanup/deadline guarantees, audit record, and no live self-apply.
+
+
+## Checkpoint — Self-development execution gate (2026-11-29)
+- PR #59: `feature/mruneel-self-development-execution-gate-phase1`, draft/open; stacked on PR #58 sandbox-plan branch. No merge or APK.
+- Added `src/core/selfDevelopmentExecutionGate.ts`: sandbox lifecycle execution requires policy allow, content-bound exact plan hash approval, separate human approval, explicit execution gate and injected driver. Default plan-only; live apply permanently false.
+- Tests cover plan-only default, approvals, successful sandbox cleanup, source/hash invalidation, and restricted tasks.
+- Run #376 failed due test expecting stale hash mismatch to be blocked but gate classified it plan-only. Fixed in commit `9d4447da5d6992279f1773a8eeadcbfddf93a48d`: no approval supplied = plan-only; supplied mismatching approval = blocked before sandbox creation.
+- CI rerun pending; verify before claiming pass. Next steps after verification: real isolated sandbox driver integration (not wired yet), failure-repair loop with capped retries, auditable proposal output. No deployment/live apply.
+
+- Added pure `selfDevelopmentRepairLoop.ts` policy and tests. It caps validation attempts at 3 and repair attempts at 2 by default; only continues repair proposal when policy allows and budgets remain; otherwise stops/escalates. Validation success prepares human review, never live apply. Test script added to `npm test`; verification pending.
