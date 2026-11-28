@@ -448,3 +448,22 @@ test("reports termination as unconfirmed when terminate call stalls beyond clean
   assert.match(result.error ?? "", /termination could not be confirmed/i);
   assert.ok(calls.includes("terminate"));
 });
+
+
+test("attempts bounded termination when sandbox creation returns after startup deadline", async () => {
+  const { plan, policy: originalPolicy } = approvedPlan();
+  const policy = { ...originalPolicy, limits: { ...originalPolicy.limits, startupTimeoutSeconds: 1 } };
+  const { driver, calls } = mockDriver({
+    create: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      return { id: "late-sandbox-id" };
+    },
+  });
+  const result = await runApprovedSandboxPlan({ plan, policy, driver });
+  assert.equal(result.status, "failed");
+  assert.equal(result.sandboxId, null);
+  assert.equal(result.cleanup, "unconfirmed");
+  assert.match(result.error ?? "", /late sandbox cleanup is unconfirmed/i);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.ok(calls.includes("terminate"));
+});
