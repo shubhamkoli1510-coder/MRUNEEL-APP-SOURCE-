@@ -118,3 +118,10 @@ When the user says “save everything”, record the important goals, explicit d
 - These PRs remain open/draft and unmerged; no deployment or APK was produced.
 - Render Sandbox SDK skill references reviewed: SDK 1.5.0 supports disposable microVMs with explicit `deny-all` egress, lifecycle cleanup, and bounded readiness; requires workspace credentials in the caller. No credentials or sandbox instance were provisioned. Actual Render sandbox driver remains unintegrated; current executor uses an injected/test driver only.
 - Next: implement a separately isolated SDK adapter behind the existing approval/execution gate, with no credential exposure to guest, strict deadlines, bounded output, allowlisted inputs, and guaranteed cleanup/recovery IDs. Verify SDK compatibility and add mock tests before any live sandbox resource is created.
+
+
+## Checkpoint — audit consistency validator (2026-11-29)
+- PR #65 branch `feature/mruneel-audit-consistency-validator-phase1`, stacked on PR #64.
+- Added a read-only audit snapshot validator: bounded-record count, schema/unknown fields, monotonic timestamps, consistent plan hash, event ordering, gate-blocked execution detection, and review-ready prerequisites (successful validation + confirmed cleanup).
+- Added unit tests and wired into `npm test` plus Core Verification workflow triggers.
+- Validator does not execute code, approve plans, persist logs, or change the existing execution gate. CI pending.
