@@ -24,6 +24,11 @@ interface LocalReminderPlugin {
 
 const NativeReminder = registerPlugin<LocalReminderPlugin>('LocalReminder');
 
+const toLocalDateTimeInput = (date: Date): string => {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return localDate.toISOString().slice(0, 16);
+};
+
 interface AlarmsRemindersModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -46,7 +51,7 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
   const [alarmTime, setAlarmTime] = useState<string>('07:00');
   const [alarmLabel, setAlarmLabel] = useState<string>('');
   const [reminderTitle, setReminderTitle] = useState<string>('');
-  const [reminderDueTime, setReminderDueTime] = useState<string>(() => new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString().slice(0, 16));
+  const [reminderDueTime, setReminderDueTime] = useState<string>(() => toLocalDateTimeInput(new Date(Date.now() + 2 * 60 * 60 * 1000)));
   const [reminderStatus, setReminderStatus] = useState<string>('');
   const [noteTitle, setNoteTitle] = useState<string>('');
   const [noteContent, setNoteContent] = useState<string>('');
@@ -316,7 +321,7 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
                 <input
                   type="datetime-local"
                   value={reminderDueTime}
-                  min={new Date().toISOString().slice(0, 16)}
+                  min={toLocalDateTimeInput(new Date())}
                   onChange={e => setReminderDueTime(e.target.value)}
                   className="w-full bg-black/80 border border-amber-500/40 rounded-lg px-3 py-2 text-amber-200 text-xs focus:outline-none focus:border-amber-400"
                   required
