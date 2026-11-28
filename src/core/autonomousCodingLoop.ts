@@ -34,6 +34,7 @@ const autonomousBlockedPatterns = [
   /\b(deploy|deployment|release|publish|production|prod|merge|push|commit to main|master branch)\b/i,
   /\b(secret|credential|password|token|api key|\.env|keystore|certificate)\b/i,
   /\b(delete|erase|wipe|remove files|destructive|permission|privilege)\b/i,
+  /\b(change|grant|revoke|modify|elevate)\s+permissions?\b/i,
   /\b(send|message|call|payment|purchase|transfer|share externally)\b/i,
   /प्रोडक्शन|डिप्लॉय|रिलीज|सीक्रेट|पासवर्ड|टोकन|हटव|डिलीट|पाठव|पेमेंट|परवानगी/i,
 ];
