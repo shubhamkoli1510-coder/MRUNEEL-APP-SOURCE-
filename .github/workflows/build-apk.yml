@@ -2,7 +2,7 @@ name: Build Android APK (MRUNEEL)
 
 on:
   push:
-    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/native-wakeword-bridge, feature/autonomous-coding-lab, feature/mruneel-jarvis-parity-foundation-phase1 ]
+    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/native-wakeword-bridge, feature/autonomous-coding-lab, feature/mruneel-jarvis-parity-foundation-phase1, feature/mruneel-native-reminder-scheduler-phase1 ]
   pull_request:
     branches: [ feature/native-wakeword-bridge, feature/mruneel-safe-launchers-phase1 ]
   workflow_dispatch:
@@ -41,9 +41,33 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
+      - name: Configure stable APK signing
+        env:
+          MRUNEEL_KEYSTORE_BASE64: ${{ secrets.MRUNEEL_KEYSTORE_BASE64 }}
+          MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$MRUNEEL_KEYSTORE_BASE64" || { echo "MRUNEEL_KEYSTORE_BASE64 secret is required for a stable installable APK signature"; exit 1; }
+          test -n "$MRUNEEL_KEYSTORE_PASSWORD" || { echo "MRUNEEL_KEYSTORE_PASSWORD secret is required for a stable installable APK signature"; exit 1; }
+          mkdir -p android/app/build
+          printf '%s' "$MRUNEEL_KEYSTORE_BASE64" | base64 --decode > android/app/build/mruneel-upload.p12
+          chmod 600 android/app/build/mruneel-upload.p12
+
       - name: Build Installable Debug APK
         working-directory: android
+        env:
+          MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --stacktrace --info
+
+      - name: Verify APK signature and package metadata
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          BUILD_TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS_DIR/aapt" dump badging "$APK" | grep -F "package: name='com.mruneel.assistant.bluejarvis.installfix'"
+          sha256sum "$APK"
+          echo "::notice::APK signature, package ID, and SHA-256 verification passed"
 
       - name: Upload Gradle Diagnostic Log
         if: always()

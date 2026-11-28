@@ -35,7 +35,8 @@ android {
         }
 
         debug {
-            applicationIdSuffix ".new"
+            applicationIdSuffix ".installfix"
+            signingConfig signingConfigs.release
             debuggable true
         }
     }

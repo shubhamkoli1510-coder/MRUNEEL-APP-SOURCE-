@@ -74,9 +74,10 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
-        <!-- Notification Receiver for Scheduled Alarms -->
+        <!-- Native receiver for scheduled MRUNEEL reminders -->
         <receiver
-            android:name="com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher"
+            android:name=".LocalReminderReceiver"
+            android:enabled="true"
             android:exported="false" />
 
     </application>

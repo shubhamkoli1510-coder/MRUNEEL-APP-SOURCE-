@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/mruneel-jarvis-parity-foundation-phase1
+      - feature/mruneel-native-reminder-scheduler-phase1
   pull_request:
     branches:
       - feature/mruneel-safe-launchers-phase1
