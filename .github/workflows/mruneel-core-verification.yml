@@ -1,4 +1,5 @@
 name: MRUNEEL Core Verification
+# Run full core verification for staged self-development execution-gate changes.
 
 on:
   push:
