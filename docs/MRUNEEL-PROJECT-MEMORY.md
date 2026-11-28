@@ -85,3 +85,9 @@ When the user says “save everything”, record the important goals, explicit d
 - Added minimal structured audit records with schema version, event/status, timestamp, optional plan SHA-256, sandbox ID, command index, exit code, and bounded reason.
 - Audit input intentionally excludes command text, source code, stdout/stderr, credentials, and arbitrary payloads. Validation rejects unsafe IDs, malformed hashes, timestamps, and reason text.
 - Tests added; CI pending. No execution wiring, deployment, or live changes.
+
+
+## Checkpoint — bounded audit ledger (2026-11-29)
+- PR #61 branch `feature/mruneel-audit-ledger-phase1`, stacked on PR #60.
+- Added an in-memory audit ledger with bounded retention (default 200; hard cap 1000), defensive snapshots, and injected clock for deterministic testing.
+- No disk/cloud persistence, UI wiring, or external reporting. CI pending.
