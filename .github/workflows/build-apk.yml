@@ -59,6 +59,12 @@ jobs:
           MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --stacktrace --info
 
+      - name: Verify APK signature and package metadata
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs android/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload Gradle Diagnostic Log
         if: always()
         uses: actions/upload-artifact@v4
