@@ -76,3 +76,5 @@ When the user says “save everything”, record the important goals, explicit d
 - Tests cover plan-only default, approvals, successful sandbox cleanup, source/hash invalidation, and restricted tasks.
 - Run #376 failed due test expecting stale hash mismatch to be blocked but gate classified it plan-only. Fixed in commit `9d4447da5d6992279f1773a8eeadcbfddf93a48d`: no approval supplied = plan-only; supplied mismatching approval = blocked before sandbox creation.
 - CI rerun pending; verify before claiming pass. Next steps after verification: real isolated sandbox driver integration (not wired yet), failure-repair loop with capped retries, auditable proposal output. No deployment/live apply.
+
+- Added pure `selfDevelopmentRepairLoop.ts` policy and tests. It caps validation attempts at 3 and repair attempts at 2 by default; only continues repair proposal when policy allows and budgets remain; otherwise stops/escalates. Validation success prepares human review, never live apply. Test script added to `npm test`; verification pending.
