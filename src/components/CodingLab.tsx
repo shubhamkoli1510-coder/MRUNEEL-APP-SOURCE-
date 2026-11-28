@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createMultiFileProposalReviewSnapshot, isMultiFileProposalReviewApproved, type CodingLabSourceFile } from '../core/codingLabApproval';
-import { initialCodingLoopState, transitionCodingLoop, canCodingLoopExport, type CodingLoopState } from '../core/autonomousCodingLoop';
+import { initialCodingLoopState, transitionCodingLoop, canCodingLoopExport, isSafeAutonomousCodingTask, type CodingLoopState } from '../core/autonomousCodingLoop';
 import { validateCodingProposalDiff } from '../core/codingProposalDiffPolicy';
 import { Code2, X, Loader2, ShieldCheck, Copy, Download, ClipboardCheck } from 'lucide-react';
 
@@ -43,9 +43,10 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
   const generatePlan = async () => {
     setError(''); setNotice(''); setResult(null); setApprovedSnapshot(null); setLoopState(initialCodingLoopState);
     if (!task.trim()) { setError('काय coding करायचं ते लिही.'); return; }
+    if (!isSafeAutonomousCodingTask(task)) { setError('हा task autonomous sandbox policy मध्ये परवानगीचा नाही. Sensitive/external कामासाठी explicit approval आणि वेगळा workflow आवश्यक.'); setLoopState(transitionCodingLoop(initialCodingLoopState, { type: 'start', task, autonomousMode: true })); return; }
     if (!files.length || files.some(f => !f.path.trim() || !f.content.trim())) { setError('आधी repo मधून source files fetch कर.'); return; }
     if (files.length > 5 || files.some(f => f.content.length > 20000) || files.reduce((sum, f) => sum + f.content.length, 0) > 50000) { setError('Files limit: 5 files, 20k/file, 50k total.'); return; }
-    setLoopState(transitionCodingLoop(initialCodingLoopState, { type: 'start', task }));
+    setLoopState(transitionCodingLoop(initialCodingLoopState, { type: 'start', task, autonomousMode: true }));
     setLoading(true);
     try {
       let feedback = '';
@@ -73,6 +74,7 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
         if (attempt < 2) setLoopState(prev => transitionCodingLoop(prev, { type: 'revision_ready' }));
       }
       if (!accepted) throw new Error('3 proposal attempts झाले; valid diff मिळाला नाही. Task/source बदलून पुन्हा प्रयत्न कर.');
+      setApprovedSnapshot(createMultiFileProposalReviewSnapshot(task, files, accepted));
       setResult(accepted);
     } catch (e) { setError((e as Error).message || 'Server शी संपर्क झाला नाही.'); }
     finally { setLoading(false); }
@@ -95,12 +97,12 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
     <div className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-3">
       <section className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-amber-500/40 bg-[#07111f] text-sky-100 shadow-2xl">
         <header className="sticky top-0 z-10 flex items-center justify-between p-4 bg-[#07111f] border-b border-amber-500/20">
-          <div className="flex items-center gap-2"><Code2 className="text-amber-400"/><div><h2 className="font-bold text-amber-300">MRUNEEL CODING LAB</h2><p className="text-[10px] text-sky-300/70">Repository Read • Proposal • Review</p></div></div>
+          <div className="flex items-center gap-2"><Code2 className="text-amber-400"/><div><h2 className="font-bold text-amber-300">MRUNEEL CODING LAB</h2><p className="text-[10px] text-sky-300/70">Autonomous Coding • Bounded Sandbox Proposal</p></div></div>
           <button onClick={onClose} aria-label="Close Coding Lab" className="p-2"><X/></button>
         </header>
         <div className="p-4 space-y-3">
           <div className="rounded-md border border-sky-700/50 px-3 py-2 text-xs"><span className="text-sky-300">Coding lifecycle: </span><strong>{stageLabel[loopState.stage]}</strong><span className="ml-2 text-sky-300/60">({loopState.validationAttempts}/3 checks, {loopState.revisions}/2 revisions)</span></div>
-          <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs text-emerald-200 flex gap-2"><ShieldCheck className="w-5 h-5 shrink-0"/>Repo वाचन read-only आहे. Files बदलणे, shell, commit/push, merge, deploy किंवा release नाही. Patch फक्त review नंतर export.</div>
+          <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs text-emerald-200 flex gap-2"><ShieldCheck className="w-5 h-5 shrink-0"/>स्वायत्त coding परवानगी: safe task साठी proposal व मर्यादित auto-revision स्वतः करू शकतो. सध्या repo read-only; shell/tests प्रत्यक्ष चालत नाहीत, files/commit/push/merge/deploy/release नाही. Validated patch sandbox-policy ने export होऊ शकतो.</div>
           <label className="block text-xs text-amber-200">Coding task</label>
           <textarea value={task} onChange={e => {setTask(e.target.value); setApprovedSnapshot(null); setLoopState(initialCodingLoopState);}} rows={3} maxLength={4000} placeholder="उदा. offline command handling सुधार..." className="w-full rounded-lg bg-black/50 border border-sky-800 p-3 text-sm"/>
           <label className="block text-xs text-amber-200">GitHub repo file paths (प्रत्येक नवीन ओळीवर, max 5)</label>
@@ -116,7 +118,7 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
             {!!result.filesToChange?.length && <div><p className="text-xs text-amber-200">Files प्रस्तावित</p><ul className="text-xs list-disc pl-5">{result.filesToChange.map(p => <li key={p}>{p}</li>)}</ul></div>}
             {!!result.risks?.length && <div><p className="text-xs text-amber-200">Risks</p><ul className="text-xs list-disc pl-5">{result.risks.map((p,i) => <li key={i}>{p}</li>)}</ul></div>}
             {!!result.testsToRun?.length && <div><p className="text-xs text-amber-200">Tests</p><ul className="text-xs list-disc pl-5">{result.testsToRun.map((p,i) => <li key={i}>{p}</li>)}</ul></div>}
-            {result.unifiedDiff && <div><div className="flex flex-wrap justify-between items-center gap-2"><p className="text-xs text-amber-200">Patch preview</p><div className="flex gap-2"><button disabled={!reviewApproved || !canCodingLoopExport(loopState)} onClick={copyPatch} className="text-xs border border-sky-700 rounded px-2 py-1 disabled:opacity-40"><Copy size={13}/> Copy</button><button disabled={!reviewApproved || !canCodingLoopExport(loopState)} onClick={downloadPatch} className="text-xs border border-amber-500/50 rounded px-2 py-1 disabled:opacity-40"><Download size={13}/> Download</button></div></div><pre className="whitespace-pre-wrap break-all text-[11px] bg-black/60 rounded-lg p-3 max-h-72 overflow-auto">{result.unifiedDiff}</pre><div className="rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 mt-2 space-y-2"><p className="text-sm font-semibold text-amber-200">Human approval</p><p className="text-xs">Exact task, fetched file contents, proposal and diff तपासून approve कर. Approval फक्त local patch export साठी आहे. येथे test suite execute होत नाही; proposal structure/diff check एवढंच validation.</p><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={reviewApproved} onChange={e => { setApprovedSnapshot(e.target.checked ? createMultiFileProposalReviewSnapshot(task, files, result) : null); setLoopState(prev => e.target.checked ? transitionCodingLoop(prev, { type: 'explicit_approval' }) : ({ ...prev, stage: 'awaiting_review', approved: false })); }} className="mt-1 accent-amber-400"/><span>मी exact proposal/diff तपासला आणि export मंजूर करतो.</span></label>{reviewApproved && <p className="text-xs text-emerald-300">Approval active; बदलल्यास invalid होईल.</p>}</div></div>}
+            {result.unifiedDiff && <div><div className="flex flex-wrap justify-between items-center gap-2"><p className="text-xs text-amber-200">Patch preview</p><div className="flex gap-2"><button disabled={!reviewApproved || !canCodingLoopExport(loopState)} onClick={copyPatch} className="text-xs border border-sky-700 rounded px-2 py-1 disabled:opacity-40"><Copy size={13}/> Copy</button><button disabled={!reviewApproved || !canCodingLoopExport(loopState)} onClick={downloadPatch} className="text-xs border border-amber-500/50 rounded px-2 py-1 disabled:opacity-40"><Download size={13}/> Download</button></div></div><pre className="whitespace-pre-wrap break-all text-[11px] bg-black/60 rounded-lg p-3 max-h-72 overflow-auto">{result.unifiedDiff}</pre><div className="rounded-lg border border-amber-500/40 bg-amber-950/20 p-3 mt-2 space-y-2">{loopState.approvalRequired ? <><p className="text-sm font-semibold text-amber-200">Human approval</p><p className="text-xs">Exact task, fetched file contents, proposal and diff तपासून approve कर. येथे test suite execute होत नाही; proposal structure/diff check एवढंच validation.</p><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={reviewApproved} onChange={e => { setApprovedSnapshot(e.target.checked ? createMultiFileProposalReviewSnapshot(task, files, result) : null); setLoopState(prev => e.target.checked ? transitionCodingLoop(prev, { type: 'explicit_approval' }) : ({ ...prev, stage: 'awaiting_review', approved: false })); }} className="mt-1 accent-amber-400"/><span>मी exact proposal/diff तपासला आणि export मंजूर करतो.</span></label>{reviewApproved && <p className="text-xs text-emerald-300">Manual approval active; बदलल्यास invalid होईल.</p>}</> : <><p className="text-sm font-semibold text-emerald-200">Sandbox autonomy granted</p><p className="text-xs">Safe coding task आणि structurally validated diff ला स्वयंचलित export permission. Sensitive/external tasks block. हा proposal validation आहे; tests किंवा code execution नाही.</p><p className="text-xs text-emerald-300">Autonomous approval active; source/task/diff बदलल्यास export gate invalid होईल.</p></>}</div></div>}
             <div className="rounded-lg border border-sky-700/40 p-3 text-xs space-y-1"><p className="font-semibold text-sky-200 flex items-center gap-1"><ClipboardCheck size={14}/> Apply safety</p><p>Diff तपास • स्वतंत्र branch • tests/build • CI पास झाल्याशिवाय merge/release नाही.</p></div>
           </div>}
         </div>
