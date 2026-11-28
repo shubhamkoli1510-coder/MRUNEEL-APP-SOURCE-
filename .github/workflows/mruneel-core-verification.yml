@@ -25,6 +25,7 @@ on:
       - feature/mruneel-sandbox-timeout-stalled-cleanup-phase1
       - feature/mruneel-sandbox-termination-deadline-test-phase1
       - feature/mruneel-late-sandbox-create-cleanup-phase1
+      - feature/mruneel-late-sandbox-termination-failure-test-phase1
       - feature/mruneel-approval-path-integrity-phase1
       - feature/mruneel-sandbox-stream-timeout-phase1
       - feature/mruneel-sandbox-event-protocol-guard-phase1
@@ -48,6 +49,7 @@ on:
       - feature/mruneel-render-sandbox-sdk-phase1
       - feature/mruneel-sandbox-timeout-stalled-cleanup-phase1
       - feature/mruneel-sandbox-termination-deadline-test-phase1
+      - feature/mruneel-late-sandbox-create-cleanup-phase1
   workflow_dispatch:
 
 jobs:
