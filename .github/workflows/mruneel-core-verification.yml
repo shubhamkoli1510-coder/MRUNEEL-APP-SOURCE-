@@ -40,6 +40,7 @@ on:
       - feature/mruneel-self-development-execution-gate-phase1
       - feature/mruneel-self-development-audit-phase1
       - feature/mruneel-audit-ledger-phase1
+      - feature/mruneel-audit-export-phase1
   pull_request:
     branches:
       - feature/mruneel-safe-launchers-phase1
@@ -62,6 +63,7 @@ on:
       - feature/mruneel-self-development-execution-gate-phase1
       - feature/mruneel-self-development-audit-phase1
       - feature/mruneel-audit-ledger-phase1
+      - feature/mruneel-audit-export-phase1
   workflow_dispatch:
 
 jobs:

@@ -91,3 +91,9 @@ When the user says “save everything”, record the important goals, explicit d
 - PR #61 branch `feature/mruneel-audit-ledger-phase1`, stacked on PR #60.
 - Added an in-memory audit ledger with bounded retention (default 200; hard cap 1000), defensive snapshots, and injected clock for deterministic testing.
 - No disk/cloud persistence, UI wiring, or external reporting. CI pending.
+
+
+## Checkpoint — Audit export format (2026-11-29)
+- PR #62 branch `feature/mruneel-audit-export-phase1` stacked on #61.
+- Added versioned JSON serialization of validated audit records; validates allowed fields to reject accidental output/source/secret fields.
+- Export is in-memory only; no file writing, upload, or persistence. CI pending.
