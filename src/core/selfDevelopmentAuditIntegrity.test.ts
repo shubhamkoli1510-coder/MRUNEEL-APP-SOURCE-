@@ -58,3 +58,5 @@ test("rejects snapshots exceeding gate retention bound", () => {
   const rows = Array.from({ length: 21 }, (_, i) => record("plan-created", i, "plan-only"));
   assert.ok(validateSelfDevelopmentAuditIntegrity(rows).some((issue) => issue.code === "too-many-records"));
 });
+
+test("rejects unsupported event and status values", () => {\n  const invalid = { ...record("plan-created", 0, "plan-only"), event: "made-up-event", status: "superuser" } as unknown as ReturnType<typeof record>;\n  assert.ok(validateSelfDevelopmentAuditIntegrity([invalid]).some((issue) => issue.code === "invalid-record"));\n});\n
