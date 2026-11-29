@@ -12,7 +12,7 @@
     "lint": "tsc --noEmit",
     "test:decision": "tsx --test src/core/decisionEngine.test.ts",
     "test:device-intents": "tsx --test src/utils/offlineEngine.device-intents.test.ts",
-    "test": "npm run test:autonomous-improvement-proposal && npm run test:autonomous-sandbox-bridge && npm run test:decision && npm run test:device-intents && npm run test:registry && npm run test:router && npm run test:memory && npm run test:memory-store && npm run test:memory-commands && npm run test:research-grounding && npm run test:jarvis-parity && npm run test:agent-kernel && npm run test:task-executor && npm run test:android-adapter && npm run test:android-adapter-integration && npm run test:offline-truthfulness && npm run test:security-truthfulness && npm run test:memory-privacy && npm run test:coding-agent-policy && npm run test:coding-lab-approval && npm run test:autonomous-coding-loop && npm run test:coding-proposal-diff && npm run test:sandbox-policy && npm run test:render-sandbox-adapter && npm run test:sandbox-execution-plan && npm run test:sandbox-lifecycle-policy && npm run test:sandbox-lifecycle-executor && npm run test:self-improvement && npm run test:self-improvement-handoff",
+    "test": "npm run test:autonomous-improvement-proposal && npm run test:autonomous-sandbox-bridge && npm run test:proposal-patch-apply && npm run test:decision && npm run test:device-intents && npm run test:registry && npm run test:router && npm run test:memory && npm run test:memory-store && npm run test:memory-commands && npm run test:research-grounding && npm run test:jarvis-parity && npm run test:agent-kernel && npm run test:task-executor && npm run test:android-adapter && npm run test:android-adapter-integration && npm run test:offline-truthfulness && npm run test:security-truthfulness && npm run test:memory-privacy && npm run test:coding-agent-policy && npm run test:coding-lab-approval && npm run test:autonomous-coding-loop && npm run test:coding-proposal-diff && npm run test:sandbox-policy && npm run test:render-sandbox-adapter && npm run test:sandbox-execution-plan && npm run test:sandbox-lifecycle-policy && npm run test:sandbox-lifecycle-executor && npm run test:self-improvement && npm run test:self-improvement-handoff",
     "test:registry": "tsx --test src/core/toolsRegistry.test.ts",
     "test:router": "tsx --test src/core/brainRouter.test.ts",
     "test:memory": "tsx --test src/core/memoryPolicy.test.ts",
@@ -39,7 +39,8 @@
     "test:self-improvement": "tsx --test src/core/selfImprovementEngine.test.ts",
     "test:self-improvement-handoff": "tsx --test src/core/selfImprovementHandoff.test.ts",
     "test:autonomous-improvement-proposal": "tsx --test src/core/autonomousImprovementProposalRunner.test.ts",
-    "test:autonomous-sandbox-bridge": "tsx --test src/core/autonomousSandboxBridge.test.ts"
+    "test:autonomous-sandbox-bridge": "tsx --test src/core/autonomousSandboxBridge.test.ts",
+    "test:proposal-patch-apply": "tsx --test src/core/proposalPatchApply.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
