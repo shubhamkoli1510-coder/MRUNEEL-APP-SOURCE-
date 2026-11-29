@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildProposalRepairReview } from "./proposalSandboxRepairReview";
 
-const sourceFiles = [{ path: "src/core/example.ts", content: "const value = 1;\\n" }];
-const validProposal = { filesToChange: ["src/core/example.ts"], unifiedDiff: "--- a/src/core/example.ts\\n+++ b/src/core/example.ts\\n@@ -1 +1 @@\\n-const value = 1;\\n+const value = 2;" };
+const sourceFiles = [{ path: "src/core/example.ts", content: "const value = 1;\n" }];
+const validProposal = { filesToChange: ["src/core/example.ts"], unifiedDiff: "--- a/src/core/example.ts\n+++ b/src/core/example.ts\n@@ -1 +1 @@\n-const value = 1;\n+const value = 2;" };
 const commands = ["npm run test:decision"];
 
 test("stops repair loop when validation passed", () => {
@@ -29,7 +29,7 @@ test("creates a review-only plan for a structurally valid candidate", () => {
   assert.equal(result.plan?.valid, true);
   assert.equal(result.plan?.plan.executionEnabled, false);
   assert.equal(result.plan?.plan.approved, false);
-  assert.equal(sourceFiles[0].content, "const value = 1;\\n");
+  assert.equal(sourceFiles[0].content, "const value = 1;\n");
 });
 
 test("rejects malformed repair patch", () => {
