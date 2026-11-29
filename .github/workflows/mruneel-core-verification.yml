@@ -62,6 +62,7 @@ on:
       - feature/mruneel-self-improvement-autonomy-handoff-phase1
       - feature/mruneel-autonomous-proposal-runner-phase1
       - feature/mruneel-autonomous-sandbox-bridge-phase1
+      - feature/mruneel-sandbox-proposal-patch-apply-phase1
   workflow_dispatch:
 
 jobs:
