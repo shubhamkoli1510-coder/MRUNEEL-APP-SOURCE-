@@ -23,6 +23,6 @@ test("rejects path mismatch and unapproved file",()=>{
  assert.equal(r.ok,false);
 });
 test("rejects malformed hunk counts",()=>{
- const r=applyProposalDiffToSnapshot(proposal("--- a/src/core/example.ts\n+++ b/src/core/example.ts\n@@ -1,2 +1,2 @@\n one\n-two\n+TWO"),source);
+ const r=applyProposalDiffToSnapshot(proposal("--- a/src/core/example.ts\n+++ b/src/core/example.ts\n@@ -1,3 +1,3 @@\n one\n-two\n+TWO"),source);
  assert.equal(r.ok,false);
 });
