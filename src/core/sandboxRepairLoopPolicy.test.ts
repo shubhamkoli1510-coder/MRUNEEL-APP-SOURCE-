@@ -18,7 +18,12 @@ test("attempt cap cannot be raised beyond two and stops at the cap", () => {
   assert.equal(evaluateSandboxRepairPolicy({ ...failed, attempt: 2, maxAttempts: 99, humanApprovedRepair: true }).maxAttempts, 2);
   assert.equal(evaluateSandboxRepairPolicy({ ...failed, attempt: 2, maxAttempts: 99, humanApprovedRepair: true }).decision, "stop");
 });
-test("sanitizes non-finite and negative max-attempt requests", () => {\n  assert.equal(evaluateSandboxRepairPolicy({ ...failed, maxAttempts: Number.NaN, humanApprovedRepair: true }).maxAttempts, 2);\n  assert.equal(evaluateSandboxRepairPolicy({ ...failed, maxAttempts: Number.POSITIVE_INFINITY, humanApprovedRepair: true }).maxAttempts, 2);\n  assert.equal(evaluateSandboxRepairPolicy({ ...failed, maxAttempts: -5, humanApprovedRepair: true }).maxAttempts, 0);\n});\ntest("rejects invalid attempt and empty failure details", () => {
+test("sanitizes non-finite and negative max-attempt requests", () => {
+  assert.equal(evaluateSandboxRepairPolicy({ ...failed, maxAttempts: Number.NaN, humanApprovedRepair: true }).maxAttempts, 2);
+  assert.equal(evaluateSandboxRepairPolicy({ ...failed, maxAttempts: Number.POSITIVE_INFINITY, humanApprovedRepair: true }).maxAttempts, 2);
+  assert.equal(evaluateSandboxRepairPolicy({ ...failed, maxAttempts: -5, humanApprovedRepair: true }).maxAttempts, 0);
+});
+test("rejects invalid attempt and empty failure details", () => {
   assert.equal(evaluateSandboxRepairPolicy({ ...failed, attempt: -1, humanApprovedRepair: true }).decision, "stop");
   assert.equal(evaluateSandboxRepairPolicy({ ...failed, failureOutput: "", humanApprovedRepair: true }).decision, "stop");
 });
