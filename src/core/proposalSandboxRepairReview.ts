@@ -48,6 +48,8 @@ export function buildProposalRepairReview(input: ProposalRepairReviewInput): Pro
   const errors: string[] = [];
 
   if (repairRound < 0 || repairRound > maxRepairRounds) errors.push("Repair round is outside the configured bound.");
+  if (typeof input.task !== "string" || !input.task.trim() || input.task.length > 4000) errors.push("Task must be non-empty and no longer than 4000 characters.");
+  if (!input.currentProposal || typeof input.currentProposal.unifiedDiff !== "string") errors.push("Current proposal is missing its diff snapshot.");
   if (!["passed", "failed", "unknown"].includes(input.outcome)) errors.push("Validation outcome is invalid.");
   if (input.outcome === "failed" && !input.failureOutput?.trim()) errors.push("A failed validation must include bounded failure evidence.");
   if (input.outcome !== "failed" && input.repairProposal) errors.push("A repair proposal is only accepted after a failed validation.");
@@ -74,6 +76,12 @@ export function buildProposalRepairReview(input: ProposalRepairReviewInput): Pro
   if (!input.repairProposal) return {
     status: "repair-review-required", repairRound, maxRepairRounds, nextProposalAvailable: false,
     failureContext, plan: null, errors: ["A repair candidate has not been supplied; generate one for review."],
+    executionEnabled: false, liveApplyEnabled: false,
+  };
+
+  if (input.repairProposal.unifiedDiff === input.currentProposal.unifiedDiff) return {
+    status: "invalid", repairRound, maxRepairRounds, nextProposalAvailable: false,
+    failureContext, plan: null, errors: ["Repair candidate must differ from the failed proposal."],
     executionEnabled: false, liveApplyEnabled: false,
   };
 
