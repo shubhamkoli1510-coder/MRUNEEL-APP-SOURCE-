@@ -19,7 +19,7 @@ const MAX_FAILURE_OUTPUT_CHARS = 10_000;
 
 /** Deterministic gate only: never generates code, starts sandboxes, or executes tests. */
 export function evaluateSandboxRepairPolicy(input: SandboxRepairPolicyInput): SandboxRepairPolicyResult {
-  const maxAttempts = Math.min(MAX_REPAIR_ATTEMPTS, Math.max(0, Math.floor(input.maxAttempts ?? MAX_REPAIR_ATTEMPTS)));
+  const requestedMax = typeof input.maxAttempts === "number" && Number.isFinite(input.maxAttempts)\n    ? Math.floor(input.maxAttempts) : MAX_REPAIR_ATTEMPTS;\n  const maxAttempts = Math.min(MAX_REPAIR_ATTEMPTS, Math.max(0, requestedMax));
   const attempt = Number.isInteger(input.attempt) ? input.attempt : -1;
   const raw = typeof input.failureOutput === "string" ? input.failureOutput : "";
   const boundedFailureOutput = raw.slice(0, MAX_FAILURE_OUTPUT_CHARS);
