@@ -32,6 +32,12 @@ test("creates a review-only plan for a structurally valid candidate", () => {
   assert.equal(sourceFiles[0].content, "const value = 1;\n");
 });
 
+test("rejects a repeated repair proposal", () => {
+  const result = buildProposalRepairReview({ task: "fix", currentProposal: validProposal, repairProposal: validProposal, sourceFiles, commands, outcome: "failed", failureOutput: "failure" });
+  assert.equal(result.status, "invalid");
+  assert.match(result.errors[0], /must differ/);
+});
+
 test("rejects malformed repair patch", () => {
   const candidate = { ...validProposal, unifiedDiff: "not a diff" };
   const result = buildProposalRepairReview({ task: "fix", currentProposal: validProposal, repairProposal: candidate, sourceFiles, commands, outcome: "failed", failureOutput: "failure" });
