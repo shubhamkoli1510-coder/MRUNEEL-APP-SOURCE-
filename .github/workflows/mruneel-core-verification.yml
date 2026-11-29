@@ -29,7 +29,9 @@ on:
       - feature/mruneel-self-improvement-autonomy-handoff-phase1
       - feature/mruneel-autonomous-proposal-runner-phase1
       - feature/mruneel-sandbox-proposal-patch-apply-phase1
+      - feature/mruneel-proposal-to-sandbox-plan-phase1
       - feature/mruneel-autonomous-sandbox-bridge-phase1
+      - feature/mruneel-proposal-to-sandbox-plan-phase1
       - feature/mruneel-sandbox-proposal-patch-apply-phase1
       - feature/mruneel-autonomous-coding-permission-phase1
       - feature/mruneel-late-sandbox-termination-failure-test-phase1
@@ -61,6 +63,7 @@ on:
       - feature/mruneel-self-improvement-planner-phase1
       - feature/mruneel-self-improvement-autonomy-handoff-phase1
       - feature/mruneel-autonomous-proposal-runner-phase1
+      - feature/mruneel-proposal-to-sandbox-plan-phase1
       - feature/mruneel-autonomous-sandbox-bridge-phase1
       - feature/mruneel-sandbox-proposal-patch-apply-phase1
   workflow_dispatch:

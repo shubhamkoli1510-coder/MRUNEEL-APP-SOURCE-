@@ -10,6 +10,8 @@ export interface SandboxInputFile {
 }
 
 export interface SandboxExecutionPlanInput {
+  /** Optional task label included in the approval hash when supplied. */
+  task?: string;
   commands: string[];
   files: SandboxInputFile[];
   timeoutSeconds: number;
@@ -88,6 +90,7 @@ export function buildSandboxExecutionPlan(
 
   // The hash binds approval to exact commands, limits, paths, and source contents.
   const canonicalPlan = JSON.stringify({
+    task: typeof input.task === "string" ? input.task.trim() : "",
     commands: requestResult.request.commands,
     timeoutSeconds: requestResult.request.timeoutSeconds,
     networkPolicy: requestResult.request.networkPolicy,
