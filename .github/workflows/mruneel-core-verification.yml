@@ -31,6 +31,50 @@ on:
       - feature/mruneel-sandbox-proposal-patch-apply-phase1
       - feature/mruneel-proposal-to-sandbox-plan-phase1
       - feature/mruneel-bounded-sandbox-repair-review-phase1
+      - feature/mruneel-render-sandbox-repair-loop-integration-phase1
+      - feature/mruneel-bounded-sandbox-repair-loop-phase1
+      - feature/mruneel-autonomous-sandbox-bridge-phase1
+      - feature/mruneel-proposal-to-sandbox-plan-phase1
+      - feature/mruneel-sandbox-proposal-patch-apply-phase1
+      - feature/mruneel-autonomous-coding-permission-phase1
+      - feature/mruneel-late-sandbox-termination-failure-test-phase1
+      - feature/mruneel-autonomous-coding-permission-phase1
+      - feature/mruneel-approval-path-integrity-phase1
+      - feature/mruneel-sandbox-stream-timeout-phase1
+      - feature/mruneel-sandbox-event-protocol-guard-phase1
+      - feature/mruneel-sandbox-create-deadline-phase1
+      - feature/mruneel-sandbox-job-policy-phase1
+      - feature/mruneel-render-sandbox-adapter-phase1
+  push:
+    branches:
+      - feature/mruneel-jarvis-parity-foundation-phase1
+      - feature/mruneel-coding-agent-approval-gate-phase1
+      - feature/mruneel-coding-agent-consent-architecture-phase1
+      - feature/mruneel-coding-lab-review-approval-ui-phase1
+      - feature/mruneel-autonomous-coding-loop-phase1
+      - feature/mruneel-coding-loop-ui-integration-phase1
+      - feature/mruneel-proposal-diff-validator-phase1
+      - feature/mruneel-diff-header-integrity-phase1
+      - feature/mruneel-diff-orphan-header-guard-phase1
+      - feature/mruneel-diff-malformed-hunk-guard-phase1
+      - feature/mruneel-canonical-diff-path-guard-phase1
+      - feature/mruneel-approval-path-integrity-phase1
+      - feature/mruneel-sandbox-stream-timeout-phase1
+      - feature/mruneel-sandbox-event-protocol-guard-phase1
+      - feature/mruneel-sandbox-create-deadline-phase1
+      - feature/mruneel-sandbox-total-command-deadline-phase1
+      - feature/mruneel-sandbox-iterator-cleanup-phase1
+      - feature/mruneel-sandbox-iterator-cleanup-timeout-test-phase1
+      - feature/mruneel-sandbox-stalled-next-cleanup-phase1
+      - feature/mruneel-sandbox-timeout-stalled-cleanup-phase1
+      - feature/mruneel-sandbox-termination-deadline-test-phase1
+      - feature/mruneel-late-sandbox-create-cleanup-phase1
+      - feature/mruneel-self-improvement-planner-phase1
+      - feature/mruneel-self-improvement-autonomy-handoff-phase1
+      - feature/mruneel-autonomous-proposal-runner-phase1
+      - feature/mruneel-sandbox-proposal-patch-apply-phase1
+      - feature/mruneel-proposal-to-sandbox-plan-phase1
+      - feature/mruneel-bounded-sandbox-repair-review-phase1
       - feature/mruneel-bounded-sandbox-repair-loop-phase1
       - feature/mruneel-autonomous-sandbox-bridge-phase1
       - feature/mruneel-proposal-to-sandbox-plan-phase1
@@ -67,6 +111,7 @@ on:
       - feature/mruneel-autonomous-proposal-runner-phase1
       - feature/mruneel-proposal-to-sandbox-plan-phase1
       - feature/mruneel-bounded-sandbox-repair-review-phase1
+      - feature/mruneel-render-sandbox-repair-loop-integration-phase1
       - feature/mruneel-bounded-sandbox-repair-loop-phase1
       - feature/mruneel-autonomous-sandbox-bridge-phase1
       - feature/mruneel-sandbox-proposal-patch-apply-phase1
