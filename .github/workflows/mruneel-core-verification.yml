@@ -31,6 +31,7 @@ on:
       - feature/mruneel-sandbox-proposal-patch-apply-phase1
       - feature/mruneel-proposal-to-sandbox-plan-phase1
       - feature/mruneel-bounded-sandbox-repair-review-phase1
+      - feature/mruneel-render-sandbox-repair-loop-integration-phase1
       - feature/mruneel-bounded-sandbox-repair-loop-phase1
       - feature/mruneel-autonomous-sandbox-bridge-phase1
       - feature/mruneel-proposal-to-sandbox-plan-phase1
@@ -67,6 +68,7 @@ on:
       - feature/mruneel-autonomous-proposal-runner-phase1
       - feature/mruneel-proposal-to-sandbox-plan-phase1
       - feature/mruneel-bounded-sandbox-repair-review-phase1
+      - feature/mruneel-render-sandbox-repair-loop-integration-phase1
       - feature/mruneel-bounded-sandbox-repair-loop-phase1
       - feature/mruneel-autonomous-sandbox-bridge-phase1
       - feature/mruneel-sandbox-proposal-patch-apply-phase1
