@@ -18,7 +18,7 @@ export async function runAutonomousSandboxBridge(input: AutonomousSandboxBridgeI
   if (typeof input.task !== "string" || !input.task.trim() || input.task.length > 4000) {
     return { status: "blocked", planHash: null, planStatus: "invalid", execution: null, liveApplyEnabled: false, reason: "A bounded non-empty improvement task is required." };
   }
-  const plan = buildSandboxExecutionPlan({ commands: input.commands, files: input.files,
+  const plan = buildSandboxExecutionPlan({ task: input.task, commands: input.commands, files: input.files,
     timeoutSeconds: input.timeoutSeconds ?? 120, networkPolicy: "deny-all", approvedPlanHash: input.approvedPlanHash });
   if (!plan.valid || !plan.planHash || !plan.request) {
     return { status: "blocked", planHash: null, planStatus: plan.status, execution: null, liveApplyEnabled: false, reason: plan.errors.join(" ") || "Sandbox plan is invalid." };
