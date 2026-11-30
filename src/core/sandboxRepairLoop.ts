@@ -70,9 +70,13 @@ export async function runSandboxRepairLoop(input: SandboxRepairLoopInput): Promi
   let failureContext = [execution.execution?.stderr, execution.execution?.stdout, execution.execution?.error]
     .filter(Boolean).join("\n").slice(0, 8_000);
   for (let round = 0; round < maxRepairRounds; round++) {
-    const candidate = await input.proposeRepair({ task: input.task, failureContext, round: round + 1, previousProposal: proposal });
-    const review = buildProposalRepairReview({ task: input.task, currentProposal: proposal, repairProposal: candidate ?? undefined,
+    const sanitizedReview = buildProposalRepairReview({ task: input.task, currentProposal: proposal,
       sourceFiles: input.sourceFiles, commands: input.commands, outcome: "failed", failureOutput: failureContext,
+      repairRound: round, maxRepairRounds, timeoutSeconds: input.timeoutSeconds });
+    const safeFailureContext = sanitizedReview.failureContext;
+    const candidate = await input.proposeRepair({ task: input.task, failureContext: safeFailureContext, round: round + 1, previousProposal: proposal });
+    const review = buildProposalRepairReview({ task: input.task, currentProposal: proposal, repairProposal: candidate ?? undefined,
+      sourceFiles: input.sourceFiles, commands: input.commands, outcome: "failed", failureOutput: safeFailureContext,
       repairRound: round, maxRepairRounds, timeoutSeconds: input.timeoutSeconds });
     if (!candidate || !review.plan?.valid || !review.plan.plan.planHash) {
       attempts.push({ round: round + 1, stage: "repair", planHash: review.plan?.plan.planHash ?? null,
