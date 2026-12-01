@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAccessibilityVoiceAction } from './androidAccessibilityVoice';
+import { parseAccessibilityVoiceAction, accessibilityActionSucceeded } from './androidAccessibilityVoice';
 
 test('recognizes English and Marathi navigation commands', () => {
   assert.deepEqual(parseAccessibilityVoiceAction('go back'), { type: 'back' });
