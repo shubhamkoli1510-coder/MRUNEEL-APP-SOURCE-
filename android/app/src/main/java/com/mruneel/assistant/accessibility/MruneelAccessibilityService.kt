@@ -15,13 +15,13 @@ class MruneelAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile private var active: MruneelAccessibilityService? = null
 
-        fun isEnabled(context: android.content.Context): Boolean {
+        @JvmStatic fun isEnabled(context: android.content.Context): Boolean {
             val expected = ComponentName(context, MruneelAccessibilityService::class.java)
             val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
             return enabled.split(':').any { ComponentName.unflattenFromString(it) == expected }
         }
 
-        fun globalAction(action: String): Boolean {
+        @JvmStatic fun globalAction(action: String): Boolean {
             val service = active ?: return false
             val id = when (action.lowercase()) {
                 "back" -> GLOBAL_ACTION_BACK
@@ -33,14 +33,14 @@ class MruneelAccessibilityService : AccessibilityService() {
             return service.performGlobalAction(id)
         }
 
-        fun tapExactLabel(label: String): Boolean {
+        @JvmStatic fun tapExactLabel(label: String): Boolean {
             val service = active ?: return false
             if (label.isBlank() || label.length > 120) return false
             val root = service.rootInActiveWindow ?: return false
             return service.findAndClick(root, label.trim())
         }
 
-        fun scroll(direction: String): Boolean {
+        @JvmStatic fun scroll(direction: String): Boolean {
             val service = active ?: return false
             val forward = direction.equals("down", true)
             if (!forward && !direction.equals("up", true)) return false
