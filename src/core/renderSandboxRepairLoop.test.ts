@@ -12,3 +12,22 @@ const mockDriver = (calls:string[]):SandboxLifecycleDriver=>({
 test("fails closed without Render credentials and never invokes a driver",async()=>{let called=false;const r=await runRenderSandboxRepairLoop({task:"test",initialProposal:proposal,sourceFiles,commands:["npm run test:decision"],requestApproval:async()=>true,proposeRepair:async()=>null},{},()=>{called=true;return mockDriver([]);});assert.equal(r.status,"blocked");assert.deepEqual(r.readiness.missing,["RENDER_API_KEY","RENDER_WORKSPACE_ID"]);assert.equal(r.loop,null);assert.equal(r.failure,null);assert.equal(called,false);});
 test("configured integration still waits for approval before driver operations",async()=>{const calls:string[]=[];const r=await runRenderSandboxRepairLoop({task:"test",initialProposal:proposal,sourceFiles,commands:["npm run test:decision"],requestApproval:async()=>false,proposeRepair:async()=>null},env,()=>mockDriver(calls));assert.equal(r.readiness.configured,true);assert.equal(r.status,"approval-required");assert.deepEqual(calls,[]);assert.equal(r.liveApplyEnabled,false);assert.equal(r.failure,null);});
 test("fails closed when driver initialization throws without starting operations",async()=>{const calls:string[]=[];const r=await runRenderSandboxRepairLoop({task:"test",initialProposal:proposal,sourceFiles,commands:["npm run test:decision"],requestApproval:async()=>true,proposeRepair:async()=>null},env,()=>{throw new Error("sensitive adapter detail");});assert.equal(r.status,"blocked");assert.equal(r.loop,null);assert.equal(r.failure,"driver-initialization-failed");assert.deepEqual(calls,[]);assert.equal(r.liveApplyEnabled,false);});
+
+test("composes Render adapter through initial failure, approved repair, and successful retest",async()=>{
+ const calls:string[]=[];const exits=[1,0];const approvals:string[]=[];
+ const d=mockDriver(calls);
+ d.exec=async()=>{const code=exits.shift()??0;return (async function*(){yield {type:"output",stream:code?"stderr":"stdout",data:code?"tests failed":"tests passed"} as const;yield {type:"exit",exit_code:code} as const;})();};
+ const r=await runRenderSandboxRepairLoop({task:"test",initialProposal:proposal,sourceFiles,commands:["npm run test:decision"],
+  requestApproval:async req=>{approvals.push(req.stage+":"+req.round);return true;},proposeRepair:async()=>({...proposal,unifiedDiff:proposal.unifiedDiff.replace("value = 2","value = 3")})},env,()=>d);
+ assert.equal(r.status,"passed");assert.equal(r.loop?.attempts.length,2);assert.deepEqual(approvals,["initial:0","repair:1"]);
+ assert.deepEqual(calls,["create","terminate","create","terminate"]);assert.equal(r.liveApplyEnabled,false);
+});
+test("does not start a repair sandbox when the repair plan is not approved",async()=>{
+ const calls:string[]=[];const d=mockDriver(calls);
+ d.exec=async()=> (async function*(){yield {type:"output",stream:"stderr",data:"tests failed"} as const;yield {type:"exit",exit_code:1} as const;})();
+ let approvals=0;
+ const r=await runRenderSandboxRepairLoop({task:"test",initialProposal:proposal,sourceFiles,commands:["npm run test:decision"],
+  requestApproval:async()=>++approvals===1,proposeRepair:async()=>({...proposal,unifiedDiff:proposal.unifiedDiff.replace("value = 2","value = 3")})},env,()=>d);
+ assert.equal(r.status,"approval-required");assert.equal(r.loop?.repairRounds,0);
+ assert.equal(approvals,2);assert.deepEqual(calls,["create","terminate"]);assert.equal(r.liveApplyEnabled,false);
+});
