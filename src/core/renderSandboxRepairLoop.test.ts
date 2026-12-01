@@ -1,3 +1,4 @@
+// Phase 43: malformed repair proposals must be rejected before approval and sandbox creation.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runRenderSandboxRepairLoop } from "./renderSandboxRepairLoop";
