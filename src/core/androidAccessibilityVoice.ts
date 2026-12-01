@@ -15,6 +15,11 @@ interface AccessibilityNativePlugin {
 }
 const NativeAccessibility = registerPlugin<AccessibilityNativePlugin>('MruneelAccessibility');
 
+// Tap-label commands are intentionally blocked for risky actions and consent/confirmation
+// controls. These checks are conservative and multilingual; they are not a substitute
+// for Android's own permission dialogs or explicit user review.
+const UNSAFE_TAP_LABEL = /\b(delete|remove|send|share|pay|payment|purchase|buy|call|dial|logout|log out|sign out|uninstall|erase|reset|confirm|submit|allow|accept|grant|approve|continue|proceed|ok|okay|yes|done|save|install|enable|disable|permission|password|passcode|otp|verification|transfer|withdraw|cancel subscription)\b|(?:हटव|हटवा|मिटव|पाठव|शेअर|सेंड|कॉल|फोन|खरेदी|पैसे|पेमेंट|परवानगी|मान्य|स्वीकार|पुष्टी|होय|हो|ठीक|चालू ठेव|पुढे|सबमिट|जतन|सेव्ह|इन्स्टॉल|अनइन्स्टॉल|बंद कर|उघड कर|पासवर्ड|ओटीपी|रद्द|डिलीट)/i;
+
 export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceAction | null {
   const normalized = text.trim().toLowerCase().replace(/[.!?]+$/g, '');
   if (/^(back|go back|मागे जा|मागे|परत जा)$/.test(normalized)) return { type: 'back' };
@@ -26,7 +31,7 @@ export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceA
   const labelMatch = normalized.match(/^(?:tap|click|press|टॅप|दाब)\s+(.{1,120})$/);
   if (labelMatch) {
     const label = labelMatch[1].trim();
-    if (/\b(delete|remove|send|share|pay|purchase|buy|call|dial|logout|sign out|uninstall|erase|reset|confirm|submit)\b/i.test(label)) return null;
+    if (!label || UNSAFE_TAP_LABEL.test(label)) return null;
     return { type: 'tap-label', label };
   }
   if (/^(accessibility settings|open accessibility settings|अॅक्सेसिबिलिटी सेटिंग्स उघड|accessibility उघड)$/.test(normalized)) return { type: 'open-settings' };

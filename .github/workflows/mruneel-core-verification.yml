@@ -38,15 +38,13 @@ on:
       - feature/mruneel-render-sandbox-invalid-repair-plan-guard-phase1
       - feature/mruneel-android-accessibility-service-phase1
       - feature/mruneel-voice-accessibility-actions-phase1
-      - feature/mruneel-android-accessibility-service-phase1
-      - feature/mruneel-voice-accessibility-actions-phase1
+      - feature/mruneel-accessibility-tap-safety-phase1
       - feature/mruneel-bounded-sandbox-repair-loop-phase1
       - feature/mruneel-autonomous-sandbox-bridge-phase1
       - feature/mruneel-proposal-to-sandbox-plan-phase1
       - feature/mruneel-sandbox-proposal-patch-apply-phase1
       - feature/mruneel-autonomous-coding-permission-phase1
       - feature/mruneel-late-sandbox-termination-failure-test-phase1
-      - feature/mruneel-autonomous-coding-permission-phase1
       - feature/mruneel-approval-path-integrity-phase1
       - feature/mruneel-sandbox-stream-timeout-phase1
       - feature/mruneel-sandbox-event-protocol-guard-phase1
@@ -80,6 +78,7 @@ on:
       - feature/mruneel-bounded-sandbox-repair-loop-phase1
       - feature/mruneel-autonomous-sandbox-bridge-phase1
       - feature/mruneel-sandbox-proposal-patch-apply-phase1
+      - feature/mruneel-voice-accessibility-actions-phase1
   workflow_dispatch:
 
 jobs:
@@ -101,7 +100,3 @@ jobs:
         run: npm run lint
       - name: Web build
         run: npm run build
-
-# Phase 42/43 CI refresh after correcting nested Render repair-loop test assertions.
-# Re-run after simplifying public repair-loop outcome assertions.
-# Re-run after fixing mock driver injection for cleanup tests.
