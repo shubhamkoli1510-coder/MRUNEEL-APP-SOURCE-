@@ -24,7 +24,11 @@ export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceA
   if (/^(scroll up|वर स्क्रोल|वर जा)$/.test(normalized)) return { type: 'scroll', direction: 'up' };
   if (/^(scroll down|खाली स्क्रोल|खाली जा)$/.test(normalized)) return { type: 'scroll', direction: 'down' };
   const labelMatch = normalized.match(/^(?:tap|click|press|टॅप|दाब)\s+(.{1,120})$/);
-  if (labelMatch) {\n    const label = labelMatch[1].trim();\n    if (/\\b(delete|remove|send|share|pay|purchase|buy|call|dial|logout|sign out|uninstall|erase|reset|confirm|submit)\\b/i.test(label)) return null;\n    return { type: 'tap-label', label };\n  }
+  if (labelMatch) {
+    const label = labelMatch[1].trim();
+    if (/\b(delete|remove|send|share|pay|purchase|buy|call|dial|logout|sign out|uninstall|erase|reset|confirm|submit)\b/i.test(label)) return null;
+    return { type: 'tap-label', label };
+  }
   if (/^(accessibility settings|open accessibility settings|अॅक्सेसिबिलिटी सेटिंग्स उघड|accessibility उघड)$/.test(normalized)) return { type: 'open-settings' };
   return null;
 }
