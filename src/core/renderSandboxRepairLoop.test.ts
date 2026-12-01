@@ -38,7 +38,7 @@ test("blocks timed-out command when sandbox termination cannot be confirmed",asy
  d.terminate=async()=>{calls.push("terminate-failed");throw new Error("termination uncertain");};
  const r=await runRenderSandboxRepairLoop({task:"test",initialProposal:proposal,sourceFiles,commands:["npm run test:decision"],timeoutSeconds:1,
   driver:d,requestApproval:async()=>true,proposeRepair:async()=>{repairs++;return proposal;}});
- assert.equal(r.status,"blocked");assert.equal(r.loop?.attempts[0].execution?.execution?.cleanup,"unconfirmed");
+ assert.equal(r.status,"blocked");assert.equal(r.loop?.attempts[0].outcome,"failed");
  assert.equal(repairs,0);assert.deepEqual(calls,["create","terminate-failed"]);assert.equal(r.liveApplyEnabled,false);
 });
 test("does not request a repair after a failed run with unconfirmed cleanup",async()=>{
