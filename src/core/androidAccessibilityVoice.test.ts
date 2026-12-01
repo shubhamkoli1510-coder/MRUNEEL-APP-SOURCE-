@@ -14,11 +14,17 @@ test('recognizes scroll, exact-label tap and settings intents', () => {
   assert.deepEqual(parseAccessibilityVoiceAction('tap Settings'), { type: 'tap-label', label: 'settings' });
   assert.deepEqual(parseAccessibilityVoiceAction('accessibility settings'), { type: 'open-settings' });
 });
-test('does not interpret unrelated or unsafe free-form commands', () => {
-  assert.equal(parseAccessibilityVoiceAction('send message to my friend'), null);
-  assert.equal(parseAccessibilityVoiceAction('delete everything'), null);
+test('rejects common dangerous actions and confirmation/permission labels', () => {
+  for (const command of [
+    'send message to my friend', 'delete everything', 'tap Delete', 'press Send',
+    'tap Allow', 'tap Accept', 'tap Confirm', 'tap OK', 'tap Yes', 'tap Continue',
+    'tap Install', 'tap Save', 'tap Pay now', 'tap Grant permission',
+    'tap परवानगी द्या', 'tap मान्य करा', 'tap होय', 'tap पुढे',
+    'tap खरेदी करा', 'tap हटवा', 'tap जतन करा'
+  ]) assert.equal(parseAccessibilityVoiceAction(command), null, command);
+});
+test('rejects malformed or overly long tap requests', () => {
   assert.equal(parseAccessibilityVoiceAction('tap'), null);
-  assert.equal(parseAccessibilityVoiceAction('tap Delete'), null);
-  assert.equal(parseAccessibilityVoiceAction('press Send'), null);
   assert.equal(parseAccessibilityVoiceAction('tap '.concat('x'.repeat(121))), null);
+  assert.equal(parseAccessibilityVoiceAction('press   '), null);
 });
