@@ -1,4 +1,10 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { AndroidPermissionStatus, DeviceTelemetry } from '../types/assistant';
+
+interface AndroidDeviceActionsPlugin {
+  setTorch(options: { enabled: boolean }): Promise<{ enabled: boolean }>;
+}
+const NativeDeviceActions = registerPlugin<AndroidDeviceActionsPlugin>('AndroidDeviceActions');
 
 interface BatteryManager extends EventTarget {
   charging: boolean;
@@ -167,6 +173,19 @@ class DeviceBridge {
   public async toggleTorch(targetState?: boolean): Promise<boolean> {
     const desired = targetState !== undefined ? targetState : !this.isTorchOn;
 
+    // Prefer the registered native bridge on Android. It owns camera permission
+    // prompting and reports the actual torch state returned by CameraManager.
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
+      try {
+        const result = await NativeDeviceActions.setTorch({ enabled: desired });
+        this.isTorchOn = result.enabled === true;
+        return this.isTorchOn;
+      } catch {
+        this.isTorchOn = false;
+        return false;
+      }
+    }
+
     try {
       if (desired) {
         if (!this.torchTrack) {
@@ -206,9 +225,11 @@ class DeviceBridge {
         return false;
       }
     } catch {
-      // Toggle state simulator for environments without hardware torch
-      this.isTorchOn = desired;
-      return this.isTorchOn;
+      // Never simulate a successful torch action when hardware/API access fails.
+      this.torchTrack?.stop();
+      this.torchTrack = null;
+      this.isTorchOn = false;
+      return false;
     }
   }
 
