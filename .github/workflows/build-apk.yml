@@ -55,22 +55,29 @@ jobs:
           retention-days: 7
 
 
-      - name: Prepare release signing key
-        if: ${{ secrets.MRUNEEL_KEYSTORE_BASE64 != '' && secrets.MRUNEEL_KEYSTORE_PASSWORD != '' }}
+      - name: Prepare release signing key (if secrets are configured)
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.MRUNEEL_KEYSTORE_BASE64 }}
+          MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/build/mruneel-upload.p12
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$MRUNEEL_KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/build/mruneel-upload.p12
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets are not configured; skipping release APK."
+          fi
 
-      - name: Build signed Release APK (when signing secrets exist)
-        if: ${{ secrets.MRUNEEL_KEYSTORE_BASE64 != '' && secrets.MRUNEEL_KEYSTORE_PASSWORD != '' }}
+      - name: Build signed Release APK
+        if: steps.signing.outputs.configured == 'true'
         env:
           MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
         working-directory: android
         run: gradle assembleRelease --stacktrace
 
       - name: Upload Signed Release APK
-        if: ${{ secrets.MRUNEEL_KEYSTORE_BASE64 != '' && secrets.MRUNEEL_KEYSTORE_PASSWORD != '' }}
+        if: steps.signing.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: MRUNEEL-Accessibility-Signed-Release-APK
