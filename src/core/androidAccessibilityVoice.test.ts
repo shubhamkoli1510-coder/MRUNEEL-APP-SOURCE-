@@ -28,3 +28,8 @@ test('rejects malformed or overly long tap requests', () => {
   assert.equal(parseAccessibilityVoiceAction('tap '.concat('x'.repeat(121))), null);
   assert.equal(parseAccessibilityVoiceAction('press   '), null);
 });
+
+test('action success messages are only returned for confirmed native success', () => {
+  assert.match(accessibilityActionSucceeded(true, 'Back केलं.'), /Back केलं/);
+  assert.match(accessibilityActionSucceeded(false, 'Back केलं.'), /पुष्टी दिली नाही/);
+});
