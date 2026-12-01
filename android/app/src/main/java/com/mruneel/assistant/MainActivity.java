@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeWakeWordPlugin.class);
         registerPlugin(AndroidSettingsPlugin.class);
         registerPlugin(AndroidDeviceActionsPlugin.class);
+        registerPlugin(MruneelAccessibilityPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Keep screen on while assistant active
