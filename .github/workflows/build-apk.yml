@@ -2,9 +2,9 @@ name: Build Android APK (MRUNEEL)
 
 on:
   push:
-    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/native-wakeword-bridge, feature/autonomous-coding-lab, feature/mruneel-jarvis-parity-foundation-phase1, feature/mruneel-diff-hunk-boundary-guard-phase1, feature/mruneel-autonomous-sandbox-bridge-phase1, feature/mruneel-render-sandbox-failure-cleanup-guards-phase1, feature/mruneel-render-sandbox-invalid-repair-plan-guard-phase1 ]
+    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/native-wakeword-bridge, feature/autonomous-coding-lab, feature/mruneel-jarvis-parity-foundation-phase1, feature/mruneel-diff-hunk-boundary-guard-phase1, feature/mruneel-autonomous-sandbox-bridge-phase1, feature/mruneel-render-sandbox-failure-cleanup-guards-phase1, feature/mruneel-render-sandbox-invalid-repair-plan-guard-phase1, feature/mruneel-android-accessibility-service-phase1 ]
   pull_request:
-    branches: [ feature/native-wakeword-bridge, feature/mruneel-safe-launchers-phase1, feature/mruneel-render-sandbox-failure-cleanup-guards-phase1 ]
+    branches: [ feature/native-wakeword-bridge, feature/mruneel-safe-launchers-phase1, feature/mruneel-render-sandbox-failure-cleanup-guards-phase1, feature/mruneel-render-sandbox-invalid-repair-plan-guard-phase1, feature/mruneel-android-accessibility-service-phase1 ]
   workflow_dispatch:
 
 jobs:
@@ -53,6 +53,37 @@ jobs:
           path: android/gradle-build.log
           if-no-files-found: warn
           retention-days: 7
+
+
+      - name: Prepare release signing key (if secrets are configured)
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MRUNEEL_KEYSTORE_BASE64 }}
+          MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$MRUNEEL_KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/build/mruneel-upload.p12
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets are not configured; skipping release APK."
+          fi
+
+      - name: Build signed Release APK
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
+        working-directory: android
+        run: gradle assembleRelease --stacktrace
+
+      - name: Upload Signed Release APK
+        if: steps.signing.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MRUNEEL-Accessibility-Signed-Release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload MRUNEEL Debug APK
         uses: actions/upload-artifact@v4
