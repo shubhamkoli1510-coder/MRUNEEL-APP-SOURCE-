@@ -99,3 +99,4 @@ jobs:
 
 # Phase 42/43 CI refresh after correcting nested Render repair-loop test assertions.
 # Re-run after simplifying public repair-loop outcome assertions.
+# Re-run after fixing mock driver injection for cleanup tests.
