@@ -1,3 +1,4 @@
+// Phase 43: malformed repair proposals must be rejected before approval and sandbox creation.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runRenderSandboxRepairLoop } from "./renderSandboxRepairLoop";
@@ -49,4 +50,14 @@ test("does not request a repair after a failed run with unconfirmed cleanup",asy
   requestApproval:async()=>true,proposeRepair:async()=>{repairs++;return proposal;}},env,()=>d);
  assert.equal(r.status,"blocked");assert.equal(r.loop?.attempts[0].outcome,"failed");
  assert.equal(repairs,0);assert.deepEqual(calls,["create","terminate-failed"]);assert.equal(r.liveApplyEnabled,false);
+});
+
+test("blocks an invalid repair proposal before approval or a second sandbox",async()=>{
+ const calls:string[]=[];let approvals=0;let proposals=0;const d=mockDriver(calls);
+ d.exec=async()=> (async function*(){yield {type:"output",stream:"stderr",data:"tests failed"} as const;yield {type:"exit",exit_code:1} as const;})();
+ const r=await runRenderSandboxRepairLoop({task:"test",initialProposal:proposal,sourceFiles,commands:["npm run test:decision"],
+  requestApproval:async()=>{approvals++;return true;},proposeRepair:async()=>{proposals++;return {...proposal,unifiedDiff:"not a valid unified diff"};}},env,()=>d);
+ assert.equal(r.status,"blocked");assert.equal(r.loop?.repairRounds,0);
+ assert.equal(approvals,1);assert.equal(proposals,1);
+ assert.deepEqual(calls,["create","terminate"]);assert.equal(r.liveApplyEnabled,false);
 });
