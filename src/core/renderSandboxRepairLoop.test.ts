@@ -38,7 +38,7 @@ test("blocks timed-out command when sandbox termination cannot be confirmed",asy
  d.exec=async()=>({[Symbol.asyncIterator](){return {next:()=>new Promise<IteratorResult<{type:"output";stream:"stdout"|"stderr";data:string}|{type:"exit";exit_code:number}>>(()=>{}),return:async()=>({done:true,value:undefined})};}});
  d.terminate=async()=>{calls.push("terminate-failed");throw new Error("termination uncertain");};
  const r=await runRenderSandboxRepairLoop({task:"test",initialProposal:proposal,sourceFiles,commands:["npm run test:decision"],timeoutSeconds:1,
-  driver:d,requestApproval:async()=>true,proposeRepair:async()=>{repairs++;return proposal;}});
+  requestApproval:async()=>true,proposeRepair:async()=>{repairs++;return proposal;}},env,()=>d);
  assert.equal(r.status,"blocked");assert.equal(r.loop?.attempts[0].outcome,"failed");
  assert.equal(repairs,0);assert.deepEqual(calls,["create","terminate-failed"]);assert.equal(r.liveApplyEnabled,false);
 });
@@ -47,7 +47,7 @@ test("does not request a repair after a failed run with unconfirmed cleanup",asy
  d.exec=async()=> (async function*(){yield {type:"output",stream:"stderr",data:"failed"} as const;yield {type:"exit",exit_code:1} as const;})();
  d.terminate=async()=>{calls.push("terminate-failed");throw new Error("termination uncertain");};
  const r=await runRenderSandboxRepairLoop({task:"test",initialProposal:proposal,sourceFiles,commands:["npm run test:decision"],
-  driver:d,requestApproval:async()=>true,proposeRepair:async()=>{repairs++;return proposal;}});
+  requestApproval:async()=>true,proposeRepair:async()=>{repairs++;return proposal;}},env,()=>d);
  assert.equal(r.status,"blocked");assert.equal(r.loop?.attempts[0].outcome,"failed");
  assert.equal(repairs,0);assert.deepEqual(calls,["create","terminate-failed"]);assert.equal(r.liveApplyEnabled,false);
 });
