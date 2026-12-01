@@ -17,6 +17,6 @@ test('recognizes scroll, exact-label tap and settings intents', () => {
 test('does not interpret unrelated or unsafe free-form commands', () => {
   assert.equal(parseAccessibilityVoiceAction('send message to my friend'), null);
   assert.equal(parseAccessibilityVoiceAction('delete everything'), null);
-  assert.equal(parseAccessibilityVoiceAction('tap'), null);
+  assert.equal(parseAccessibilityVoiceAction('tap'), null);\n  assert.equal(parseAccessibilityVoiceAction('tap Delete'), null);\n  assert.equal(parseAccessibilityVoiceAction('press Send'), null);
   assert.equal(parseAccessibilityVoiceAction('tap '.concat('x'.repeat(121))), null);
 });
