@@ -26,7 +26,7 @@ export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceA
   if (/^(notifications|show notifications|सूचना दाखव|notification panel)$/.test(normalized)) return { type: 'notifications' };
   if (/^(scroll up|वर स्क्रोल|वर जा)$/.test(normalized)) return { type: 'scroll', direction: 'up' };
   if (/^(scroll down|खाली स्क्रोल|खाली जा)$/.test(normalized)) return { type: 'scroll', direction: 'down' };
-  const labelMatch = normalized.match(/^(?:tap|click|press|टॅप|दाब)\\s+(.{1,120})$/);
+  const labelMatch = normalized.match(/^(?:tap|click|press|टॅप|दाब)\s+(.{1,120})$/);
   if (labelMatch) {
     const label = labelMatch[1].trim();
     if (!label || UNSAFE_TAP_LABEL.test(label)) return null;
