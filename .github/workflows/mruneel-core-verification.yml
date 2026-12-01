@@ -39,6 +39,7 @@ on:
       - feature/mruneel-android-accessibility-service-phase1
       - feature/mruneel-voice-accessibility-actions-phase1
       - feature/mruneel-accessibility-action-result-verification-phase1
+      - feature/mruneel-native-device-control-truthful-torch-phase1
       - feature/mruneel-accessibility-tap-safety-phase1
       - feature/mruneel-accessibility-action-result-verification-phase1
       - feature/mruneel-bounded-sandbox-repair-loop-phase1
