@@ -15,9 +15,7 @@ interface AccessibilityNativePlugin {
 }
 const NativeAccessibility = registerPlugin<AccessibilityNativePlugin>('MruneelAccessibility');
 
-// Tap-label commands are intentionally blocked for risky actions and consent/confirmation
-// controls. These checks are conservative and multilingual; they are not a substitute
-// for Android's own permission dialogs or explicit user review.
+// Conservative, multilingual blocking for risky tap targets.
 const UNSAFE_TAP_LABEL = /\b(delete|remove|send|share|pay|payment|purchase|buy|call|dial|logout|log out|sign out|uninstall|erase|reset|confirm|submit|allow|accept|grant|approve|continue|proceed|ok|okay|yes|done|save|install|enable|disable|permission|password|passcode|otp|verification|transfer|withdraw|cancel subscription)\b|(?:हटव|हटवा|मिटव|पाठव|शेअर|सेंड|कॉल|फोन|खरेदी|पैसे|पेमेंट|परवानगी|मान्य|स्वीकार|पुष्टी|होय|हो|ठीक|चालू ठेव|पुढे|सबमिट|जतन|सेव्ह|इन्स्टॉल|अनइन्स्टॉल|बंद कर|उघड कर|पासवर्ड|ओटीपी|रद्द|डिलीट)/i;
 
 export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceAction | null {
@@ -38,33 +36,45 @@ export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceA
   return null;
 }
 
+export function accessibilityActionSucceeded(success: boolean, actionDescription: string): string {
+  return success ? actionDescription : 'Android ने कृती पूर्ण झाल्याची पुष्टी दिली नाही; कृती यशस्वी झाली असे समजू नको.';
+}
+
 export async function executeAccessibilityVoiceAction(action: AccessibilityVoiceAction): Promise<string> {
   if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
     return 'ही फोन-control कृती Android APK मध्येच उपलब्ध आहे.';
   }
-  if (action.type === 'open-settings') {
-    await NativeAccessibility.openSettings();
-    return 'Android Accessibility Settings उघडली. MRUNEEL Accessibility स्वतः enable कर; Android परवानगी आपोआप देत नाही.';
+  try {
+    if (action.type === 'open-settings') {
+      const result = await NativeAccessibility.openSettings();
+      return result.opened
+        ? 'Android Accessibility Settings उघडली. MRUNEEL Accessibility स्वतः enable कर; Android परवानगी आपोआप देत नाही.'
+        : accessibilityActionSucceeded(false, '');
+    }
+    const state = await NativeAccessibility.status();
+    if (!state.enabled) {
+      const opened = await NativeAccessibility.openSettings();
+      return opened.opened
+        ? 'MRUNEEL Accessibility बंद आहे. Settings उघडल्या आहेत—तू service manually enable केल्यावर command पुन्हा सांग.'
+        : accessibilityActionSucceeded(false, '');
+    }
+    if (action.type === 'scroll') {
+      const result = await NativeAccessibility.scroll({ direction: action.direction });
+      return accessibilityActionSucceeded(result.success, action.direction === 'up' ? 'स्क्रीन वर scroll केलं.' : 'स्क्रीन खाली scroll केलं.');
+    }
+    if (action.type === 'tap-label') {
+      const result = await NativeAccessibility.tapLabel({ label: action.label });
+      return accessibilityActionSucceeded(result.success, `“${action.label}” या exact दिसणाऱ्या मजकुरावर tap केलं.`);
+    }
+    const result = await NativeAccessibility.globalAction({ action: action.type });
+    const replies: Record<string, string> = {
+      back: 'Back केलं.',
+      home: 'Home स्क्रीन उघडली.',
+      recents: 'Recent Apps उघडले.',
+      notifications: 'Notifications panel उघडलं.',
+    };
+    return accessibilityActionSucceeded(result.success, replies[action.type]);
+  } catch {
+    return 'Android Accessibility कृतीमध्ये error आला. कृती पूर्ण झाली असे मी सांगू शकत नाही.';
   }
-  const state = await NativeAccessibility.status();
-  if (!state.enabled) {
-    await NativeAccessibility.openSettings();
-    return 'MRUNEEL Accessibility बंद आहे. Settings उघडल्या आहेत—तू service manually enable केल्यावर ही command पुन्हा सांग.';
-  }
-  if (action.type === 'scroll') {
-    await NativeAccessibility.scroll({ direction: action.direction });
-    return action.direction === 'up' ? 'स्क्रीन वर scroll केलं.' : 'स्क्रीन खाली scroll केलं.';
-  }
-  if (action.type === 'tap-label') {
-    await NativeAccessibility.tapLabel({ label: action.label });
-    return `“${action.label}” या exact दिसणाऱ्या मजकुरावर tap केलं.`;
-  }
-  await NativeAccessibility.globalAction({ action: action.type });
-  const replies: Record<string, string> = {
-    back: 'Back केलं.',
-    home: 'Home स्क्रीन उघडली.',
-    recents: 'Recent Apps उघडले.',
-    notifications: 'Notifications panel उघडलं.',
-  };
-  return replies[action.type];
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAccessibilityVoiceAction } from './androidAccessibilityVoice';
+import { parseAccessibilityVoiceAction, accessibilityActionSucceeded } from './androidAccessibilityVoice';
 
 test('recognizes English and Marathi navigation commands', () => {
   assert.deepEqual(parseAccessibilityVoiceAction('go back'), { type: 'back' });
@@ -27,4 +27,9 @@ test('rejects malformed or overly long tap requests', () => {
   assert.equal(parseAccessibilityVoiceAction('tap'), null);
   assert.equal(parseAccessibilityVoiceAction('tap '.concat('x'.repeat(121))), null);
   assert.equal(parseAccessibilityVoiceAction('press   '), null);
+});
+
+test('action success messages are only returned for confirmed native success', () => {
+  assert.match(accessibilityActionSucceeded(true, 'Back केलं.'), /Back केलं/);
+  assert.match(accessibilityActionSucceeded(false, 'Back केलं.'), /पुष्टी दिली नाही/);
 });
