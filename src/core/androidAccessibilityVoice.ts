@@ -1,0 +1,61 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+export type AccessibilityVoiceAction =
+  | { type: 'back' | 'home' | 'recents' | 'notifications' }
+  | { type: 'scroll'; direction: 'up' | 'down' }
+  | { type: 'tap-label'; label: string }
+  | { type: 'open-settings' };
+
+interface AccessibilityNativePlugin {
+  status(): Promise<{ enabled: boolean }>;
+  openSettings(): Promise<{ opened: boolean }>;
+  globalAction(options: { action: string }): Promise<{ success: boolean; action: string }>;
+  scroll(options: { direction: 'up' | 'down' }): Promise<{ success: boolean; direction: string }>;
+  tapLabel(options: { label: string }): Promise<{ success: boolean; label: string }>;
+}
+const NativeAccessibility = registerPlugin<AccessibilityNativePlugin>('MruneelAccessibility');
+
+export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceAction | null {
+  const normalized = text.trim().toLowerCase().replace(/[.!?]+$/g, '');
+  if (/^(back|go back|मागे जा|मागे|परत जा)$/.test(normalized)) return { type: 'back' };
+  if (/^(home|go home|होम|होमला जा|मुख्य स्क्रीन)$/.test(normalized)) return { type: 'home' };
+  if (/^(recent apps|open recents|recents|अलीकडील अॅप्स|recent apps दाखव)$/.test(normalized)) return { type: 'recents' };
+  if (/^(notifications|show notifications|सूचना दाखव|notification panel)$/.test(normalized)) return { type: 'notifications' };
+  if (/^(scroll up|वर स्क्रोल|वर जा)$/.test(normalized)) return { type: 'scroll', direction: 'up' };
+  if (/^(scroll down|खाली स्क्रोल|खाली जा)$/.test(normalized)) return { type: 'scroll', direction: 'down' };
+  const labelMatch = normalized.match(/^(?:tap|click|press|टॅप|दाब)\s+(.{1,120})$/);
+  if (labelMatch) return { type: 'tap-label', label: labelMatch[1].trim() };
+  if (/^(accessibility settings|open accessibility settings|अॅक्सेसिबिलिटी सेटिंग्स उघड|accessibility उघड)$/.test(normalized)) return { type: 'open-settings' };
+  return null;
+}
+
+export async function executeAccessibilityVoiceAction(action: AccessibilityVoiceAction): Promise<string> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+    return 'ही फोन-control कृती Android APK मध्येच उपलब्ध आहे.';
+  }
+  if (action.type === 'open-settings') {
+    await NativeAccessibility.openSettings();
+    return 'Android Accessibility Settings उघडली. MRUNEEL Accessibility स्वतः enable कर; Android परवानगी आपोआप देत नाही.';
+  }
+  const state = await NativeAccessibility.status();
+  if (!state.enabled) {
+    await NativeAccessibility.openSettings();
+    return 'MRUNEEL Accessibility बंद आहे. Settings उघडल्या आहेत—तू service manually enable केल्यावर ही command पुन्हा सांग.';
+  }
+  if (action.type === 'scroll') {
+    await NativeAccessibility.scroll({ direction: action.direction });
+    return action.direction === 'up' ? 'स्क्रीन वर scroll केलं.' : 'स्क्रीन खाली scroll केलं.';
+  }
+  if (action.type === 'tap-label') {
+    await NativeAccessibility.tapLabel({ label: action.label });
+    return `“${action.label}” या exact दिसणाऱ्या मजकुरावर tap केलं.`;
+  }
+  await NativeAccessibility.globalAction({ action: action.type });
+  const replies: Record<string, string> = {
+    back: 'Back केलं.',
+    home: 'Home स्क्रीन उघडली.',
+    recents: 'Recent Apps उघडले.',
+    notifications: 'Notifications panel उघडलं.',
+  };
+  return replies[action.type];
+}
