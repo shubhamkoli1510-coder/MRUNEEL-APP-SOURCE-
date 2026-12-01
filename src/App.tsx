@@ -29,6 +29,7 @@ import { runAgentTurn } from './core/agentKernel';
 import { createTaskPlan } from './core/taskPlanner';
 import { executePlanStep } from './core/taskExecutor';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
+import { parseAccessibilityVoiceAction, executeAccessibilityVoiceAction } from './core/androidAccessibilityVoice';
 import { createMemoryCommandStore, handleMemoryCommand } from './core/memoryCommands';
 import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
 
@@ -191,6 +192,29 @@ export default function App() {
   // Execute Voice Command or Query
   const handleUserQuery = async (queryText: string, visionSnapshot?: string) => {
     if (!queryText.trim()) return;
+
+    // Explicit allowlisted accessibility actions are routed before the AI response path.
+    const accessibilityAction = parseAccessibilityVoiceAction(queryText);
+    if (accessibilityAction) {
+      const userMsg: ChatMessage = { id: `usr-${Date.now()}`, sender: 'user', text: queryText, timestamp: Date.now() };
+      setMessages(prev => [...prev, userMsg]);
+      setAssistantState('thinking');
+      setInterimVoiceText('');
+      try {
+        const resultText = await executeAccessibilityVoiceAction(accessibilityAction);
+        const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: resultText, language, timestamp: Date.now(), actionsTaken: [`Accessibility voice action: ${accessibilityAction.type}`] };
+        setMessages(prev => [...prev, reply]);
+        setAssistantState('speaking');
+        speechService.speak(resultText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+      } catch (error) {
+        const failText = language === 'mr-IN' ? 'ही कृती झाली नाही. Accessibility permission/service आणि स्क्रीनवरील उपलब्ध घटक तपास.' : 'The action failed. Check Accessibility permission/service and the current screen.';
+        const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: failText, language, timestamp: Date.now(), actionsTaken: ['Accessibility action failed; not confirmed', error instanceof Error ? error.message.slice(0, 120) : 'Unknown error'] };
+        setMessages(prev => [...prev, reply]);
+        setAssistantState('speaking');
+        speechService.speak(failText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+      }
+      return;
+    }
 
     // Brain Router: classify and gate high-risk external actions before AI processing.
     const agentTurn = runAgentTurn({ text: queryText });
