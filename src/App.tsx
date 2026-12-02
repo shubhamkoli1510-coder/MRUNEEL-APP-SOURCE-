@@ -188,7 +188,7 @@ export default function App() {
     };
   }, [isLocked, settings.wakeWordEnabled, language, showCamera, assistantState]);
 
-  const requestCloudApproval = (request: { provider: string; purpose: string; endpoint: string; categories: Array<'user_message' | 'conversation_history' | 'profile' | 'personal_memory' | 'device_telemetry' | 'source_code'>; preview: string }) => requestExplicitCloudConsent(request, details => typeof window !== 'undefined' && window.confirm(formatCloudConsentPrompt(details)));
+  const requestCloudApproval = (request: { provider: string; purpose: string; endpoint: string; categories: Array<'user_message' | 'conversation_history' | 'profile' | 'personal_memory' | 'device_telemetry' | 'source_code' | 'camera_image'>; preview: string }) => requestExplicitCloudConsent(request, details => typeof window !== 'undefined' && window.confirm(formatCloudConsentPrompt(details)));
 
   // Execute Voice Command or Query
   const handleUserQuery = async (queryText: string, visionSnapshot?: string) => {
