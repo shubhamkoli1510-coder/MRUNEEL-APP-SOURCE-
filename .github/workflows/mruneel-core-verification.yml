@@ -54,6 +54,7 @@ on:
       - feature/mruneel-sandbox-create-deadline-phase1
       - feature/mruneel-sandbox-job-policy-phase1
       - feature/mruneel-render-sandbox-adapter-phase1
+      - feature/mruneel-agent-runtime-coordinator-phase1
   pull_request:
     branches:
       - feature/mruneel-safe-launchers-phase1
