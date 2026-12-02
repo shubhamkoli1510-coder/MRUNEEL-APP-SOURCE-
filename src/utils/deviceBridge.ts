@@ -206,9 +206,11 @@ class DeviceBridge {
         return false;
       }
     } catch {
-      // Toggle state simulator for environments without hardware torch
-      this.isTorchOn = desired;
-      return this.isTorchOn;
+      // Never report a simulated torch state as a real hardware action.
+      this.torchTrack?.stop();
+      this.torchTrack = null;
+      this.isTorchOn = false;
+      return false;
     }
   }
 
