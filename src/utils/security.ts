@@ -69,7 +69,7 @@ export function triggerLockout(seconds: number = 30): void {
  */
 export async function authenticateBiometric(): Promise<{ success: boolean; message: string }> {
   if (typeof window === 'undefined') {
-    return { success: false, message: 'Window not defined' };
+    return { success: false, message: 'Biometric authentication is not implemented; use your PIN.' };
   }
 
   // Check WebAuthn availability
