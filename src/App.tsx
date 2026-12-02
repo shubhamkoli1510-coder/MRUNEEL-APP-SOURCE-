@@ -25,9 +25,8 @@ import { deviceBridge } from './utils/deviceBridge';
 import { androidDeviceActions } from './utils/androidDeviceActions';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
-import { runAgentTurn } from './core/agentKernel';
-import { createTaskPlan } from './core/taskPlanner';
-import { executePlanStep } from './core/taskExecutor';
+import { runAgentRuntime } from './core/agentRuntime';
+import { formatCloudConsentPrompt, requestExplicitCloudConsent } from './core/explicitConsent';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
 import { parseAccessibilityVoiceAction, executeAccessibilityVoiceAction } from './core/androidAccessibilityVoice';
 import { createMemoryCommandStore, handleMemoryCommand } from './core/memoryCommands';
@@ -189,6 +188,8 @@ export default function App() {
     };
   }, [isLocked, settings.wakeWordEnabled, language, showCamera, assistantState]);
 
+  const requestCloudApproval = (request: { provider: string; purpose: string; endpoint: string; categories: Array<'user_message' | 'conversation_history' | 'profile' | 'personal_memory' | 'device_telemetry' | 'source_code' | 'camera_image'>; preview: string }) => requestExplicitCloudConsent(request, details => typeof window !== 'undefined' && window.confirm(formatCloudConsentPrompt(details)));
+
   // Execute Voice Command or Query
   const handleUserQuery = async (queryText: string, visionSnapshot?: string) => {
     if (!queryText.trim()) return;
@@ -201,8 +202,21 @@ export default function App() {
       setAssistantState('thinking');
       setInterimVoiceText('');
       try {
-        const resultText = await executeAccessibilityVoiceAction(accessibilityAction);
-        const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: resultText, language, timestamp: Date.now(), actionsTaken: [`Accessibility voice action: ${accessibilityAction.type}`] };
+        const runtime = await runAgentRuntime({
+          text: queryText,
+          approved: true,
+          adapter: {
+            id: 'device_bridge',
+            risk: 'medium' as const,
+            execute: async () => {
+              const message = await executeAccessibilityVoiceAction(accessibilityAction);
+              const failed = /पूर्ण झाल्याची पुष्टी दिली नाही|कृतीमध्ये error|कृती झाली नाही|action failed|not confirmed/i.test(message);
+              return failed ? { ok: false as const, summary: message } : { ok: true as const, summary: message };
+            },
+          },
+        });
+        const resultText = runtime.status === 'completed' ? runtime.execution?.summary || runtime.summary : runtime.summary;
+        const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: resultText, language, timestamp: Date.now(), actionsTaken: [`Agent Runtime: ${runtime.status}`, `Accessibility voice action: ${accessibilityAction.type}`] };
         setMessages(prev => [...prev, reply]);
         setAssistantState('speaking');
         speechService.speak(resultText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
@@ -216,8 +230,20 @@ export default function App() {
       return;
     }
 
-    // Brain Router: classify and gate high-risk external actions before AI processing.
-    const agentTurn = runAgentTurn({ text: queryText });
+    // Unified Agent Runtime: classify, plan, check capability and execute only an
+    // allowlisted native device command explicitly requested by the user.
+    const deviceIntent = parseOfflineCommand(queryText, language, { honorific: settings.honorific });
+    const isSafeNativeDeviceIntent =
+      deviceIntent.type === 'OPEN_SCREEN' ||
+      deviceIntent.type === 'OPEN_APP' ||
+      deviceIntent.type === 'SET_ALARM' ||
+      deviceIntent.type === 'ADJUST_VOLUME';
+    const runtime = await runAgentRuntime({
+      text: queryText,
+      adapter: isSafeNativeDeviceIntent ? androidDeviceAdapter : undefined,
+      approved: isSafeNativeDeviceIntent,
+    });
+    const agentTurn = runtime.turn;
     const brainRoute = agentTurn.route;
 
     // Add user message to conversation log
@@ -266,7 +292,7 @@ export default function App() {
     }
 
     // Coding intents open the proposal-only Coding Lab; no automatic source mutation.
-    if (agentTurn.route.decision.intent === 'coding') {
+    if (runtime.status === 'coding_review_handoff') {
       setShowCodingLab(true);
       const codingNotice = language === 'mr-IN'
         ? 'Coding Lab उघडलं. बदलाचा प्रस्ताव तयार करण्यासाठी संबंधित file path आणि source code तिथे दे. मी repository आपोआप बदलत नाही.'
@@ -280,8 +306,7 @@ export default function App() {
 
     // Safe native device intents go through the shared planner + executor + adapter.
     // A direct, explicit user command is consent for these allowlisted low-impact actions only.
-    const deviceIntent = parseOfflineCommand(queryText, language, { honorific: settings.honorific });
-    if (deviceIntent.type === 'OPEN_SCREEN' || deviceIntent.type === 'OPEN_APP' || deviceIntent.type === 'SET_ALARM' || deviceIntent.type === 'ADJUST_VOLUME') {
+    if (isSafeNativeDeviceIntent) {
       if (deviceIntent.type === 'SET_ALARM' && typeof deviceIntent.payload?.time !== 'string') {
         const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: deviceIntent.spokenResponse, language, timestamp: Date.now(), actionsTaken: ['No alarm action executed; time needed'] };
         setMessages(prev => [...prev, reply]);
@@ -289,12 +314,11 @@ export default function App() {
         speechService.speak(deviceIntent.spokenResponse, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
         return;
       }
-      const plan = createTaskPlan(queryText);
-      const execution = await executePlanStep({ plan, adapter: androidDeviceAdapter, approved: true });
+      const execution = runtime.execution;
       let actionText = deviceIntent.spokenResponse;
       const performed: string[] = [];
-      if (execution.status === 'completed') {
-        performed.push(execution.summary);
+      if (execution?.status === 'completed') {
+        performed.push(execution?.summary || runtime.summary);
         if (deviceIntent.type === 'OPEN_APP') {
           actionText = language === 'mr-IN' ? 'अॅप उघडलं. Android adapter ने launch ची पुष्टी दिली.' : 'App launched and confirmed by the Android adapter.';
         } else if (deviceIntent.type === 'SET_ALARM') {
@@ -309,7 +333,7 @@ export default function App() {
         actionText = language === 'mr-IN'
           ? 'ही डिव्हाइस कृती पूर्ण झाली नाही. फोनची परवानगी किंवा उपलब्धता तपास.'
           : 'That device action could not be completed. Check Android availability and permissions.';
-        performed.push(execution.summary);
+        performed.push(execution?.summary || runtime.summary);
       }
       const deviceReply: ChatMessage = {
         id: `bot-${Date.now()}`, sender: 'mruneel', text: actionText, language, timestamp: Date.now(),
@@ -331,6 +355,19 @@ export default function App() {
         setMessages(prev => [...prev, reply]);
         setAssistantState('speaking');
         speechService.speak(unavailable, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+        return;
+      }
+      const cloudApproved = requestCloudApproval({
+        provider: 'Gemini Google Search',
+        purpose: 'तुझ्या प्रश्नावर web research करून उत्तर व sources मिळवणे',
+        endpoint: '/api/gemini/research',
+        categories: ['user_message'],
+        preview: queryText,
+      });
+      if (!cloudApproved) {
+        const denied = language === 'mr-IN' ? 'ठीक आहे. तुझी परवानगी मिळाली नाही, त्यामुळे प्रश्न Cloud कडे पाठवलेला नाही.' : 'No problem. You did not approve this request, so nothing was sent to the cloud.';
+        setMessages(prev => [...prev, { id: `bot-${Date.now()}`, sender: 'mruneel', text: denied, language, timestamp: Date.now(), actionsTaken: ['Cloud request denied; no data sent'] }]);
+        setAssistantState('idle');
         return;
       }
       try {
@@ -445,6 +482,22 @@ export default function App() {
       // Online Gemini Endpoint
       try {
         const memories = MemoryManager.getMemoriesForPrompt();
+        const cloudApproved = requestCloudApproval({
+          provider: 'MRUNEEL Core → Gemini (OpenAI fallback may be used by server)',
+          purpose: 'तुझ्या प्रश्नाचं AI उत्तर तयार करणे',
+          endpoint: '/api/gemini/chat',
+          categories: ['user_message', 'conversation_history', 'profile', ...(settings.cloudMemoryConsent ? ['personal_memory' as const] : []), 'device_telemetry'],
+          preview: JSON.stringify({ message: queryText, recentMessages: messages.slice(-4), profile: { language, honorific: settings.honorific }, personalMemoryIncluded: settings.cloudMemoryConsent, telemetry: { batteryLevel: telemetry.batteryLevel, networkType: telemetry.networkType } }),
+        });
+        if (!cloudApproved) {
+          const denied = language === 'mr-IN' ? 'ठीक आहे. तुझी परवानगी मिळाली नाही, त्यामुळे कोणताही वैयक्तिक डेटा Cloud कडे पाठवलेला नाही. Offline उत्तर देतो.' : 'No problem. You did not approve this request, so no personal data was sent to the cloud. I will answer offline.';
+          const offline = parseOfflineCommand(queryText, language, { batteryLevel: telemetry.batteryLevel, isCharging: telemetry.isCharging, conversationalContext, honorific: settings.honorific });
+          const text = offline.type === 'UNKNOWN' ? denied : offline.spokenResponse;
+          setMessages(prev => [...prev, { id: `bot-${Date.now()}`, sender: 'mruneel', text, language, timestamp: Date.now(), isOfflineResponse: true, actionsTaken: ['Cloud request denied; no data sent'] }]);
+          setAssistantState('speaking');
+          speechService.speak(text, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+          return;
+        }
         const res = await fetch(`${API_BASE_URL}/api/gemini/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

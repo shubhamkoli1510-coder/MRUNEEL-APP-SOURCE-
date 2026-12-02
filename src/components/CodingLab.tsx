@@ -3,10 +3,13 @@ import { createMultiFileProposalReviewSnapshot, isMultiFileProposalReviewApprove
 import { initialCodingLoopState, transitionCodingLoop, canCodingLoopExport, isSafeAutonomousCodingTask, type CodingLoopState } from '../core/autonomousCodingLoop';
 import { validateCodingProposalDiff } from '../core/codingProposalDiffPolicy';
 import { Code2, X, Loader2, ShieldCheck, Copy, Download, ClipboardCheck } from 'lucide-react';
+import { formatCloudConsentPrompt, requestExplicitCloudConsent } from '../core/explicitConsent';
 
 interface CodingLabProps { isOpen: boolean; onClose: () => void; }
 interface CodingProposal { summary?: string; filesToChange?: string[]; risks?: string[]; testsToRun?: string[]; unifiedDiff?: string; needsHumanApproval?: boolean; }
 const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
+const dependencyManifestPaths = new Set(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'gradle/libs.versions.toml', 'pom.xml']);
+const touchesDependencyFiles = (proposal: CodingProposal) => (proposal.filesToChange || []).some(path => { const normalized = path.split(String.fromCharCode(92)).join('/'); const file = normalized.split('/').pop() || normalized; return dependencyManifestPaths.has(file) || file === 'build.gradle' || file === 'build.gradle.kts' || file === 'settings.gradle' || file === 'settings.gradle.kts' || normalized.endsWith('/gradle/libs.versions.toml'); });
 
 export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
   const [task, setTask] = useState('');
@@ -26,6 +29,8 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
     setError(''); setNotice(''); setResult(null); setApprovedSnapshot(null); setLoopState(initialCodingLoopState);
     const paths = filePaths.split('\n').map(p => p.trim()).filter(Boolean);
     if (paths.length < 1 || paths.length > 5) { setError('1 ते 5 file paths दे.'); return; }
+    const readApproved = requestExplicitCloudConsent({ provider: 'MRUNEEL Core / GitHub API', purpose: 'निवडलेल्या repository source files read-only पद्धतीने Coding Lab मध्ये आणणे', endpoint: '/api/coding/repo-files', categories: ['source_code'], preview: paths.join(', ') }, details => window.confirm(formatCloudConsentPrompt(details)));
+    if (!readApproved) { setNotice('परवानगी नाकारली. Repository कडे request पाठवलेली नाही.'); return; }
     setLoading(true);
     try {
       const response = await fetch(`${API_BASE_URL}/api/coding/repo-files`, {
@@ -52,6 +57,8 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
       let feedback = '';
       let accepted: CodingProposal | null = null;
       for (let attempt = 0; attempt < 3; attempt++) {
+        const planApproved = requestExplicitCloudConsent({ provider: 'Gemini via MRUNEEL Core', purpose: 'coding task आणि निवडलेल्या source files चे विश्लेषण करून proposal/diff तयार करणे', endpoint: '/api/coding/plan', categories: ['user_message', 'source_code'], preview: JSON.stringify({ task, files: files.map(file => ({ path: file.path, characters: file.content.length })) }) }, details => window.confirm(formatCloudConsentPrompt(details)));
+        if (!planApproved) { setNotice('परवानगी नाकारली. Coding task किंवा source Cloud कडे पाठवलेला नाही.'); setLoading(false); return; }
         const response = await fetch(`${API_BASE_URL}/api/coding/plan`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(60000), body: JSON.stringify({ task: feedback ? `${task}\n\nPrevious proposal validation feedback: ${feedback}\nReturn a corrected proposal with a non-empty unified diff.` : task, files }),
@@ -65,7 +72,12 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
         // Structural policy validation only; no tests or commands run.
         const validation = validateCodingProposalDiff(proposal, files);
         if (validation.ok) {
-          setLoopState(prev => transitionCodingLoop(prev, { type: 'validation_passed' }));
+          const dependencyChange = touchesDependencyFiles(proposal);
+          setLoopState(prev => {
+            const validated = transitionCodingLoop(prev, { type: 'validation_passed' });
+            return dependencyChange ? { ...validated, stage: 'awaiting_review', approvalRequired: true, approved: false } : validated;
+          });
+          if (dependencyChange) setNotice('Dependency/Build manifest बदल प्रस्तावित आहे. हा बदल apply/export करण्यापूर्वी तुझी स्वतंत्र manual approval आवश्यक आहे.');
           accepted = proposal;
           break;
         }
