@@ -30,6 +30,7 @@ test("cloud memory prompt excludes obvious sensitive records", () => {
     { id: "b", key: "Bank details", value: "account secret", category: "personal", lastUpdated: 2 },
     { id: "c", key: "Health", value: "medicine list", category: "personal", lastUpdated: 3 },
   ]);
+  MemoryManager.saveSettings({ ...DEFAULT_SETTINGS, cloudMemoryConsent: true });
   const prompt = MemoryManager.getMemoriesForPrompt();
   assert.match(prompt, /Favorite language: Marathi/);
   assert.doesNotMatch(prompt, /Bank details|account secret|medicine list/);
