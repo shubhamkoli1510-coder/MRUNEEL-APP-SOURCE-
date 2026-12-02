@@ -9,12 +9,19 @@ test("clarifies empty requests without invoking an adapter", async () => {
   assert.equal(called, false);
 });
 
-test("device actions remain unavailable while the device tool is disabled", async () => {
+test("device actions require explicit approval before the adapter is called", async () => {
+  let called = false;
+  const result = await runAgentRuntime({ text: "open camera", adapter: { id: "device_bridge", risk: "medium", execute: async () => { called = true; return { ok: true, summary: "done" }; } } });
+  assert.equal(result.status, "approval_required");
+  assert.equal(called, false);
+});
+
+test("approved allowlisted device requests use the connected adapter", async () => {
   let called = false;
   const result = await runAgentRuntime({ text: "open camera", approved: true, adapter: { id: "device_bridge", risk: "medium", execute: async () => { called = true; return { ok: true, summary: "done" }; } } });
-  assert.equal(result.status, "adapter_unavailable");
-  assert.equal(called, false);
-  assert.match(result.summary, /not enabled/);
+  assert.equal(result.status, "completed");
+  assert.equal(called, true);
+  assert.equal(result.execution?.executionStarted, true);
 });
 
 test("coding requests are handed to review and never auto-applied", async () => {
