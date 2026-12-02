@@ -199,8 +199,21 @@ export default function App() {
       setAssistantState('thinking');
       setInterimVoiceText('');
       try {
-        const resultText = await executeAccessibilityVoiceAction(accessibilityAction);
-        const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: resultText, language, timestamp: Date.now(), actionsTaken: [`Accessibility voice action: ${accessibilityAction.type}`] };
+        const runtime = await runAgentRuntime({
+          text: queryText,
+          approved: true,
+          adapter: {
+            id: 'device_bridge',
+            risk: 'medium' as const,
+            execute: async () => {
+              const message = await executeAccessibilityVoiceAction(accessibilityAction);
+              const failed = /पूर्ण झाल्याची पुष्टी दिली नाही|कृतीमध्ये error|कृती झाली नाही|action failed|not confirmed/i.test(message);
+              return failed ? { ok: false as const, summary: message } : { ok: true as const, summary: message };
+            },
+          },
+        });
+        const resultText = runtime.status === 'completed' ? runtime.execution?.summary || runtime.summary : runtime.summary;
+        const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: resultText, language, timestamp: Date.now(), actionsTaken: [`Agent Runtime: ${runtime.status}`, `Accessibility voice action: ${accessibilityAction.type}`] };
         setMessages(prev => [...prev, reply]);
         setAssistantState('speaking');
         speechService.speak(resultText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
