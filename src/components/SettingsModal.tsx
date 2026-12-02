@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { AssistantSettings, PersonalMemory, SupportedLanguage } from '../types/assistant';
 import { MemoryManager } from '../utils/memoryManager';
-import { saveNewPin } from '../utils/security';
+import { isPinConfigured, saveNewPin } from '../utils/security';
 import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
 
@@ -394,7 +394,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="checkbox"
                     checked={settings.biometricLockEnabled}
-                    onChange={e => handleSettingChange('biometricLockEnabled', e.target.checked)}
+                    onChange={e => {
+                      if (e.target.checked && !isPinConfigured()) {
+                        setPinChangeMsg('आधी स्वतःचा ४-अंकी PIN सेट करा; मग सुरक्षा लॉक सुरू करा.');
+                        return;
+                      }
+                      handleSettingChange('biometricLockEnabled', e.target.checked);
+                    }}
                     className="w-5 h-5 accent-amber-500 cursor-pointer"
                   />
                 </div>
