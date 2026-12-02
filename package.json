@@ -13,7 +13,7 @@
     "test:decision": "tsx --test src/core/decisionEngine.test.ts",
     "test:device-intents": "tsx --test src/utils/offlineEngine.device-intents.test.ts",
     "test:accessibility-voice": "tsx --test src/core/androidAccessibilityVoice.test.ts",
-    "test": "npm run test:accessibility-voice && npm run test:autonomous-improvement-proposal && npm run test:autonomous-sandbox-bridge && npm run test:proposal-patch-apply && npm run test:proposal-sandbox-plan && npm run test:proposal-sandbox-repair-review && npm run test:sandbox-repair-loop && npm run test:decision && npm run test:device-intents && npm run test:registry && npm run test:router && npm run test:memory && npm run test:memory-store && npm run test:memory-commands && npm run test:research-grounding && npm run test:jarvis-parity && npm run test:agent-kernel && npm run test:task-executor && npm run test:android-adapter && npm run test:android-adapter-integration && npm run test:offline-truthfulness && npm run test:security-truthfulness && npm run test:memory-privacy && npm run test:coding-agent-policy && npm run test:coding-lab-approval && npm run test:autonomous-coding-loop && npm run test:coding-proposal-diff && npm run test:sandbox-policy && npm run test:render-sandbox-adapter && npm run test:sandbox-execution-plan && npm run test:sandbox-lifecycle-policy && npm run test:sandbox-lifecycle-executor && npm run test:self-improvement && npm run test:self-improvement-handoff && npm run test:render-sandbox-repair-loop && npm run test:agent-runtime",
+    "test": "npm run test:accessibility-voice && npm run test:autonomous-improvement-proposal && npm run test:autonomous-sandbox-bridge && npm run test:proposal-patch-apply && npm run test:proposal-sandbox-plan && npm run test:proposal-sandbox-repair-review && npm run test:sandbox-repair-loop && npm run test:decision && npm run test:device-intents && npm run test:registry && npm run test:router && npm run test:memory && npm run test:memory-store && npm run test:memory-commands && npm run test:research-grounding && npm run test:jarvis-parity && npm run test:agent-kernel && npm run test:task-executor && npm run test:android-adapter && npm run test:android-adapter-integration && npm run test:offline-truthfulness && npm run test:security-truthfulness && npm run test:memory-privacy && npm run test:coding-agent-policy && npm run test:coding-lab-approval && npm run test:autonomous-coding-loop && npm run test:coding-proposal-diff && npm run test:sandbox-policy && npm run test:render-sandbox-adapter && npm run test:sandbox-execution-plan && npm run test:sandbox-lifecycle-policy && npm run test:sandbox-lifecycle-executor && npm run test:self-improvement && npm run test:self-improvement-handoff && npm run test:render-sandbox-repair-loop && npm run test:agent-runtime && npm run test:explicit-consent",
     "test:registry": "tsx --test src/core/toolsRegistry.test.ts",
     "test:router": "tsx --test src/core/brainRouter.test.ts",
     "test:memory": "tsx --test src/core/memoryPolicy.test.ts",
@@ -46,7 +46,8 @@
     "test:proposal-sandbox-repair-review": "tsx --test src/core/proposalSandboxRepairReview.test.ts",
     "test:sandbox-repair-loop": "tsx --test src/core/sandboxRepairLoop.test.ts",
     "test:render-sandbox-repair-loop": "tsx --test src/core/renderSandboxRepairLoop.test.ts",
-    "test:agent-runtime": "tsx --test src/core/agentRuntime.test.ts"
+    "test:agent-runtime": "tsx --test src/core/agentRuntime.test.ts",
+    "test:explicit-consent": "tsx --test src/core/explicitConsent.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
