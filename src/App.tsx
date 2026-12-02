@@ -317,7 +317,7 @@ export default function App() {
         actionText = language === 'mr-IN'
           ? 'ही डिव्हाइस कृती पूर्ण झाली नाही. फोनची परवानगी किंवा उपलब्धता तपास.'
           : 'That device action could not be completed. Check Android availability and permissions.';
-        performed.push(execution.summary);
+        performed.push(execution?.summary || runtime.summary);
       }
       const deviceReply: ChatMessage = {
         id: `bot-${Date.now()}`, sender: 'mruneel', text: actionText, language, timestamp: Date.now(),
