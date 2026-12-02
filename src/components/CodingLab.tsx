@@ -27,6 +27,8 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
     setError(''); setNotice(''); setResult(null); setApprovedSnapshot(null); setLoopState(initialCodingLoopState);
     const paths = filePaths.split('\n').map(p => p.trim()).filter(Boolean);
     if (paths.length < 1 || paths.length > 5) { setError('1 ते 5 file paths दे.'); return; }
+    const readApproved = requestExplicitCloudConsent({ provider: 'MRUNEEL Core / GitHub API', purpose: 'निवडलेल्या repository source files read-only पद्धतीने Coding Lab मध्ये आणणे', endpoint: '/api/coding/repo-files', categories: ['source_code'], preview: paths.join(', ') }, details => window.confirm(formatCloudConsentPrompt(details)));
+    if (!readApproved) { setNotice('परवानगी नाकारली. Repository कडे request पाठवलेली नाही.'); return; }
     setLoading(true);
     try {
       const response = await fetch(`${API_BASE_URL}/api/coding/repo-files`, {
@@ -53,6 +55,8 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
       let feedback = '';
       let accepted: CodingProposal | null = null;
       for (let attempt = 0; attempt < 3; attempt++) {
+        const planApproved = requestExplicitCloudConsent({ provider: 'Gemini via MRUNEEL Core', purpose: 'coding task आणि निवडलेल्या source files चे विश्लेषण करून proposal/diff तयार करणे', endpoint: '/api/coding/plan', categories: ['user_message', 'source_code'], preview: JSON.stringify({ task, files: files.map(file => ({ path: file.path, characters: file.content.length })) }) }, details => window.confirm(formatCloudConsentPrompt(details)));
+        if (!planApproved) { setNotice('परवानगी नाकारली. Coding task किंवा source Cloud कडे पाठवलेला नाही.'); setLoading(false); return; }
         const response = await fetch(`${API_BASE_URL}/api/coding/plan`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(60000), body: JSON.stringify({ task: feedback ? `${task}\n\nPrevious proposal validation feedback: ${feedback}\nReturn a corrected proposal with a non-empty unified diff.` : task, files }),
