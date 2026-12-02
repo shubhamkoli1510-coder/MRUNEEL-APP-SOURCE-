@@ -116,6 +116,39 @@ export function parseOfflineCommand(
   const lang = detectLanguage(text, preferredLanguage);
   const honorific = context?.honorific || (lang === 'mr-IN' ? 'सर' : (lang === 'hi-IN' ? 'श्रीमान' : 'Sir'));
 
+  // 0. LOCAL SELF-KNOWLEDGE: identity, skills, and honest device-control inventory.
+  // This must run before cloud fallback so MRUNEEL can explain itself offline.
+  const asksSkills = /(?:काय\s*काय\s*(?:स्किल|कौशल्य|क्षमता|फीचर्स?)|(?:तुझ्याकडे|तुमच्याकडे|माझ्याकडे)\s*(?:काय\s*काय\s*)?(?:स्किल|कौशल्य|क्षमता|फीचर्स?)|skills?|capabilities|what can you do)/i.test(clean);
+  const asksDeviceControl = /(?:डिव्हाइस|फोन|मोबाईल|device|phone).*(?:कंट्रोल|control|नियंत्रण)|(?:कंट्रोल|control|नियंत्रण).*(?:डिव्हाइस|फोन|मोबाईल|device|phone)|काय\s*काय\s*कंट्रोल/i.test(clean);
+  const asksCreator = /(?:तुला|तुम्हाला|तुला कोणी|who)\s*(?:कोणी\s*)?(?:बनवलं|बनवले|तयार केलं|created|made)|(?:कोणी|who).*(?:बनवलं|बनवले|तयार केलं|created|made)/i.test(clean);
+  const asksIdentity = /(?:तुझं|तुझे|तुमचं|तुमचे|तुझं नाव|your)\s*(?:नाव|name)|(?:नाव काय|who are you|तू कोण)/i.test(clean);
+
+  if (asksSkills || asksDeviceControl) {
+    const reply = lang === 'mr-IN'
+      ? 'माझ्याकडे सध्या ही कौशल्ये आहेत: आवाजातून प्रश्न ऐकणे व उत्तर देणे, मराठी-हिंदी-इंग्रजी संभाषण, मूलभूत गणित, काही सामान्य ज्ञान, नोट्स व स्मरणपत्रांची नोंद, अलार्मची विनंती, बॅटरी/नेटवर्क माहिती उपलब्ध असल्यास दाखवणे, आणि कॅमेरा स्क्रीन उघडणे. फोनवरील प्रत्यक्ष नियंत्रण मात्र मर्यादित आहे: टॉर्चसाठी प्रयत्न करू शकतो, कॅमेरा उघडू शकतो, कंपन देऊ शकतो आणि उपलब्ध ब्राउझर परवानग्यांनुसार सूचना किंवा लोकेशन वापरू शकतो. पण पूर्ण फोन कंट्रोल, प्रत्येक अॅप उघडणे, कॉल/मेसेज पाठवणे, सेटिंग्ज बदलणे, स्क्रीन बंद असताना खात्रीशीर सतत ऐकणे आणि पूर्ण ऑफलाइन संवादात्मक AI अजून तयार/पडताळलेले नाहीत. अलार्म व स्मरणपत्रांची नोंद म्हणजे Android ने प्रत्यक्ष सूचना दिली याची हमी नाही.'
+      : lang === 'hi-IN'
+        ? 'मेरे पास आवाज़ से सवाल सुनना, मराठी-हिंदी-अंग्रेज़ी बातचीत, बुनियादी गणित, कुछ सामान्य ज्ञान, नोट्स और रिमाइंडर दर्ज करना, अलार्म अनुरोध, उपलब्ध बैटरी/नेटवर्क जानकारी दिखाना और कैमरा स्क्रीन खोलना जैसी सुविधाएँ हैं। फोन का पूरा नियंत्रण अभी उपलब्ध या सत्यापित नहीं है।'
+        : 'I can handle voice conversations, Marathi/Hindi/English, basic math, selected offline facts, notes, reminder entries, alarm requests, available battery/network readings, and opening the camera view. Full device control and a fully generative offline AI are not yet implemented or verified.';
+    return {
+      type: 'GENERAL_RESPONSE',
+      spokenResponse: reply,
+      newContext: { ...context?.conversationalContext, lastTopic: 'general', lastQuery: text }
+    };
+  }
+
+  if (asksIdentity || asksCreator) {
+    const reply = lang === 'mr-IN'
+      ? 'माझं नाव मृणील—MRUNEEL. हा तुझ्या JARVIS-शैलीतील सहाय्यक प्रोजेक्टचा भाग आहे. सध्या माझी ऑनलाइन बुद्धिमत्ता Gemini सर्व्हरवर आणि ऑफलाइन उत्तरं स्थानिक नियम व गणिताच्या कोडवर चालतात. मला स्वतःहून कोड लिहून फोनमध्ये कायमचे बदल करता येत नाहीत.'
+      : lang === 'hi-IN'
+        ? 'मेरा नाम मृणील (MRUNEEL) है। मैं आपके JARVIS-शैली के सहायक प्रोजेक्ट का हिस्सा हूँ। अभी ऑनलाइन जवाब Gemini सर्वर से और ऑफलाइन जवाब स्थानीय नियमों व गणित कोड से आते हैं।'
+        : 'I am MRUNEEL, part of your JARVIS-style assistant project. Online answers use the Gemini backend; offline answers currently come from local rules and math code. I cannot independently rewrite or permanently modify my own app.';
+    return {
+      type: 'GENERAL_RESPONSE',
+      spokenResponse: reply,
+      newContext: { ...context?.conversationalContext, lastTopic: 'greeting', lastQuery: text }
+    };
+  }
+
   // 1. ALARM COMMANDS
   if (
     clean.includes('alarm') ||
