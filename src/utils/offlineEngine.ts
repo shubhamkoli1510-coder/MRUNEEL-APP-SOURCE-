@@ -429,7 +429,7 @@ export function parseOfflineCommand(
     /what (can|phone) (controls?|control)|phone controls?|what can you control|तुझ्याकडे.*कंट्रोल|फोनचे.*कंट्रोल|मोबाईल.*कंट्रोल|फोन.*काय.*करू शकतो|कौन से कंट्रोल|फोन को क्या नियंत्रित/i.test(clean)
   ) {
     const answer = lang === 'mr-IN'
-      ? 'मी इंटरनेटशिवायही काही कामे करू शकतो: गणित व सामान्य माहिती देणे, नोट्स/स्थानिक संभाषण हाताळणे, बॅटरीची उपलब्ध स्थिती वाचणे, आणि परवानगी व native support असल्यास अॅप उघडणे, Wi‑Fi/Bluetooth सेटिंग्ज उघडणे, आवाजाची पातळी बदलणे किंवा टॉर्च नियंत्रित करणे. Accessibility, Microphone आणि इतर Android परवानग्या तुलाच Settings मधून द्याव्या लागतात. मी परवानगी नसलेली कृती केल्याचा दावा करणार नाही.'
+      ? 'JARVIS म्हणून मी इंटरनेटशिवायही काही कामे करू शकतो: गणित व सामान्य माहिती देणे, नोट्स/स्थानिक संभाषण हाताळणे, बॅटरीची उपलब्ध स्थिती वाचणे, आणि परवानगी व native support असल्यास अॅप उघडणे, Wi‑Fi/Bluetooth सेटिंग्ज उघडणे, आवाजाची पातळी बदलणे किंवा टॉर्च नियंत्रित करणे. Accessibility, Microphone आणि इतर Android परवानग्या तुलाच Settings मधून द्याव्या लागतात. मी परवानगी नसलेली कृती केल्याचा दावा करणार नाही.'
       : lang === 'hi-IN'
       ? 'मैं बिना इंटरनेट कुछ काम कर सकता हूँ: गणित व सामान्य जानकारी, स्थानीय नोट्स/बातचीत, उपलब्ध बैटरी स्थिति पढ़ना और अनुमति व native support होने पर ऐप खोलना, Wi‑Fi/Bluetooth सेटिंग खोलना, वॉल्यूम बदलना या टॉर्च नियंत्रित करना। Android की अनुमतियाँ आपको स्वयं देनी होंगी।'
       : 'Offline I can do math and local knowledge, handle local notes/conversation, read available battery status, and—when native support and Android permissions are present—open apps or Wi‑Fi/Bluetooth settings, adjust volume, and control the torch. You must grant Android permissions yourself. I will not claim an action succeeded unless the phone confirms it.';
