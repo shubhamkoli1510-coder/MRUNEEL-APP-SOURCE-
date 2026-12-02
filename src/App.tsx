@@ -289,7 +289,7 @@ export default function App() {
     }
 
     // Coding intents open the proposal-only Coding Lab; no automatic source mutation.
-    if (agentTurn.route.decision.intent === 'coding') {
+    if (runtime.status === 'coding_review_handoff') {
       setShowCodingLab(true);
       const codingNotice = language === 'mr-IN'
         ? 'Coding Lab उघडलं. बदलाचा प्रस्ताव तयार करण्यासाठी संबंधित file path आणि source code तिथे दे. मी repository आपोआप बदलत नाही.'
