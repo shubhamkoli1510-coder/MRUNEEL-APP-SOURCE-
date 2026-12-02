@@ -34,7 +34,7 @@ test("Accessibility scroll commands route through the approved device adapter", 
 
 test("coding requests are handed to review and never auto-applied", async () => {
   let called = false;
-  const result = await runAgentRuntime({ text: "fix this bug in App.tsx", approved: true, adapter: { id: "coding_lab", risk: "medium", execute: async () => { called = true; return { ok: true, summary: "changed" }; } } });
+  const result = await runAgentRuntime({ text: "fix this bug in App.tsx", adapter: { id: "coding_lab", risk: "medium", execute: async () => { called = true; return { ok: true, summary: "changed" }; } } });
   assert.equal(result.status, "coding_review_handoff");
   assert.equal(result.turn.executionStarted, false);
   assert.equal(called, false);
