@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS: AssistantSettings = {
   biometricLockEnabled: false,
   pinCode: '1234',
   offlineFirstMode: false,
+  cloudMemoryConsent: false,
 };
 
 const INITIAL_MEMORIES: PersonalMemory[] = [];
@@ -192,7 +193,8 @@ export class MemoryManager {
    * Formats personal memories into a concise prompt context for Gemini
    */
   public static getMemoriesForPrompt(): string {
-    const memories = this.getMemories();
+    if (!this.getSettings().cloudMemoryConsent) return '';
+    const memories = this.getMemories().filter(m => m.category === 'preference' || m.category === 'routine');
     if (!memories.length) return '';
     return memories.map(m => `- ${m.key}: ${m.value}`).join('\n');
   }
