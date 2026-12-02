@@ -1,3 +1,4 @@
+import { formatCloudConsentPrompt, requestExplicitCloudConsent } from '../core/explicitConsent';
 import React, { useState, useRef, useEffect } from 'react';
 import { Camera, X, RefreshCw, Sparkles, Upload, Flashlight, AlertCircle } from 'lucide-react';
 import { SupportedLanguage } from '../types/assistant';
@@ -109,6 +110,9 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         throw new Error('No frame data captured');
       }
 
+      // The camera frame stays local unless the user approves this one upload.
+      const approved = requestExplicitCloudConsent({ provider: 'Gemini Vision via MRUNEEL Core', purpose: 'या camera frame चे वर्णन/OCR विश्लेषण', endpoint: '/api/gemini/vision', categories: ['camera_image'], preview: 'Live camera frame (JPEG image data)' }, details => window.confirm(formatCloudConsentPrompt(details)));
+      if (!approved) { setCameraError('परवानगी नाकारली. Camera image Cloud कडे पाठवलेला नाही.'); return; }
       // Call Gemini Vision API on backend
       const res = await fetch(`${API_BASE_URL}/api/gemini/vision`, {
         method: 'POST',
@@ -151,6 +155,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       soundFx.playScanBlip();
 
       try {
+        const approved = requestExplicitCloudConsent({ provider: 'Gemini Vision via MRUNEEL Core', purpose: 'निवडलेल्या image file चे वर्णन/OCR विश्लेषण', endpoint: '/api/gemini/vision', categories: ['camera_image'], preview: `Selected image: ${file.name} (${file.type || 'unknown type'}, ${file.size} bytes)` }, details => window.confirm(formatCloudConsentPrompt(details)));
+        if (!approved) { setCameraError('परवानगी नाकारली. Image Cloud कडे पाठवलेली नाही.'); setIsProcessing(false); return; }
         const res = await fetch(`${API_BASE_URL}/api/gemini/vision`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
