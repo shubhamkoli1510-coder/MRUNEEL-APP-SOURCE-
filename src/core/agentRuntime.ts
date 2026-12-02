@@ -33,14 +33,15 @@ export async function runAgentRuntime(input: AgentRuntimeInput): Promise<AgentRu
   if (turn.mode === "clarify") {
     return { status: "clarify", turn, execution: null, summary: turn.userMessage };
   }
-  if (turn.mode === "approval_required" && !input.approved) {
-    return { status: "approval_required", turn, execution: null,
-      summary: "Explicit approval is required. No adapter was called." };
-  }
-
+  // Coding requests only open the proposal/review UI; this is not approval to apply a patch.
   if (turn.route.selectedToolId === "coding_lab") {
     return { status: "coding_review_handoff", turn, execution: null,
       summary: "Coding request is routed to the reviewable coding workflow. No repository files were changed." };
+  }
+
+  if (turn.mode === "approval_required" && !input.approved) {
+    return { status: "approval_required", turn, execution: null,
+      summary: "Explicit approval is required. No adapter was called." };
   }
   if (turn.route.selectedToolId === "conversation" || turn.route.selectedToolId === "research") {
     if (!turn.route.available) {
