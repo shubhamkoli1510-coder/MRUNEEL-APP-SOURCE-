@@ -123,7 +123,18 @@ export function parseOfflineCommand(
     clean.includes('जागे करा') ||
     clean.includes('वेळ लावा')
   ) {
-    const time = extractTimeFromText(clean) || '07:00';
+    const time = extractTimeFromText(clean);
+    if (!time) {
+      return {
+        type: 'GENERAL_RESPONSE',
+        spokenResponse: lang === 'mr-IN'
+          ? 'गजर लावण्यासाठी किती वाजता ते सांग. उदाहरणार्थ, सकाळी ७:३०.'
+          : lang === 'hi-IN'
+            ? 'अलार्म लगाने के लिए समय बताइए, जैसे सुबह 7:30।'
+            : 'What time should I set the alarm for? For example, 7:30 AM.',
+        newContext: { ...context?.conversationalContext, lastTopic: 'alarm' }
+      };
+    }
     if (lang === 'mr-IN') {
       return {
         type: 'SET_ALARM',
@@ -159,10 +170,23 @@ export function parseOfflineCommand(
     clean.includes('बैटरी') ||
     clean.includes('power level')
   ) {
-    const levelPercent = context?.batteryLevel !== null && context?.batteryLevel !== undefined
-      ? Math.round(context.batteryLevel * 100)
-      : 84;
-    const isCharging = context?.isCharging ? 'चार्जिंग सुरू आहे' : 'बॅटरीवर कार्यरत आहे';
+    if (context?.batteryLevel === null || context?.batteryLevel === undefined) {
+      return {
+        type: 'GENERAL_RESPONSE',
+        spokenResponse: lang === 'mr-IN'
+          ? 'फोनची बॅटरी माहिती सध्या मिळत नाही; त्यामुळे टक्केवारी सांगू शकत नाही.'
+          : lang === 'hi-IN'
+            ? 'फोन की बैटरी जानकारी अभी उपलब्ध नहीं है, इसलिए प्रतिशत नहीं बता सकता।'
+            : 'Battery telemetry is unavailable, so I cannot report the current percentage.',
+        newContext: { ...context?.conversationalContext, lastTopic: 'battery' }
+      };
+    }
+    const levelPercent = Math.round(context.batteryLevel * 100);
+    const isCharging = context?.isCharging === true
+      ? 'चार्जिंग सुरू आहे'
+      : context?.isCharging === false
+        ? 'चार्जिंग सुरू नाही'
+        : 'चार्जिंगची स्थिती उपलब्ध नाही';
 
     if (lang === 'mr-IN') {
       return {
