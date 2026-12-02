@@ -8,6 +8,8 @@ import { formatCloudConsentPrompt, requestExplicitCloudConsent } from '../core/e
 interface CodingLabProps { isOpen: boolean; onClose: () => void; }
 interface CodingProposal { summary?: string; filesToChange?: string[]; risks?: string[]; testsToRun?: string[]; unifiedDiff?: string; needsHumanApproval?: boolean; }
 const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
+const dependencyManifestPaths = new Set(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'gradle/libs.versions.toml', 'pom.xml']);
+const touchesDependencyFiles = (proposal: CodingProposal) => (proposal.filesToChange || []).some(path => dependencyManifestPaths.has(path.replace(/\\\\/g, '/')) || /(^|\\/)build\\.gradle(\\.kts)?$|(^|\\/)settings\\.gradle(\\.kts)?$/i.test(path));
 
 export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
   const [task, setTask] = useState('');
@@ -70,7 +72,12 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
         // Structural policy validation only; no tests or commands run.
         const validation = validateCodingProposalDiff(proposal, files);
         if (validation.ok) {
-          setLoopState(prev => transitionCodingLoop(prev, { type: 'validation_passed' }));
+          const dependencyChange = touchesDependencyFiles(proposal);
+          setLoopState(prev => {
+            const validated = transitionCodingLoop(prev, { type: 'validation_passed' });
+            return dependencyChange ? { ...validated, stage: 'awaiting_review', approvalRequired: true, approved: false } : validated;
+          });
+          if (dependencyChange) setNotice('Dependency/Build manifest बदल प्रस्तावित आहे. हा बदल apply/export करण्यापूर्वी तुझी स्वतंत्र manual approval आवश्यक आहे.');
           accepted = proposal;
           break;
         }
