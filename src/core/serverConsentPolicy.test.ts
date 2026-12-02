@@ -25,15 +25,13 @@ test('accepts a valid token for the exact request scope', () => {
 });
 
 test('rejects a token for another endpoint, provider, purpose or subject', () => {
+  const token = mint();
   for (const change of [
     { endpoint: '/api/gemini/vision' },
     { provider: 'Other provider' },
     { purpose: 'different purpose' },
     { subject: 'different-user' },
   ]) {
-    assert.equal(verifyServerConsentToken(mint(), secret, scope, now + 1), true);
-    assert.equal(verifyServerConsentToken(mint(), secret, scope, now + 1) && scope.endpoint === change.endpoint, false);
-    const token = mint();
     assert.equal(verifyServerConsentToken(token, secret, { ...scope, ...change }, now + 1), false);
   }
 });
