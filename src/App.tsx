@@ -26,6 +26,7 @@ import { androidDeviceActions } from './utils/androidDeviceActions';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { runAgentRuntime } from './core/agentRuntime';
+import { formatCloudConsentPrompt, requestExplicitCloudConsent } from './core/explicitConsent';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
 import { parseAccessibilityVoiceAction, executeAccessibilityVoiceAction } from './core/androidAccessibilityVoice';
 import { createMemoryCommandStore, handleMemoryCommand } from './core/memoryCommands';
@@ -186,6 +187,8 @@ export default function App() {
       }
     };
   }, [isLocked, settings.wakeWordEnabled, language, showCamera, assistantState]);
+
+  const requestCloudApproval = (request: { provider: string; purpose: string; endpoint: string; categories: Array<'user_message' | 'conversation_history' | 'profile' | 'personal_memory' | 'device_telemetry' | 'source_code'>; preview: string }) => requestExplicitCloudConsent(request, details => typeof window !== 'undefined' && window.confirm(formatCloudConsentPrompt(details)));
 
   // Execute Voice Command or Query
   const handleUserQuery = async (queryText: string, visionSnapshot?: string) => {
@@ -354,6 +357,19 @@ export default function App() {
         speechService.speak(unavailable, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
         return;
       }
+      const cloudApproved = requestCloudApproval({
+        provider: 'Gemini Google Search',
+        purpose: 'तुझ्या प्रश्नावर web research करून उत्तर व sources मिळवणे',
+        endpoint: '/api/gemini/research',
+        categories: ['user_message'],
+        preview: queryText,
+      });
+      if (!cloudApproved) {
+        const denied = language === 'mr-IN' ? 'ठीक आहे. तुझी परवानगी मिळाली नाही, त्यामुळे प्रश्न Cloud कडे पाठवलेला नाही.' : 'No problem. You did not approve this request, so nothing was sent to the cloud.';
+        setMessages(prev => [...prev, { id: `bot-${Date.now()}`, sender: 'mruneel', text: denied, language, timestamp: Date.now(), actionsTaken: ['Cloud request denied; no data sent'] }]);
+        setAssistantState('idle');
+        return;
+      }
       try {
         const res = await fetch(`${API_BASE_URL}/api/gemini/research`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -466,6 +482,22 @@ export default function App() {
       // Online Gemini Endpoint
       try {
         const memories = MemoryManager.getMemoriesForPrompt();
+        const cloudApproved = requestCloudApproval({
+          provider: 'MRUNEEL Core → Gemini (OpenAI fallback may be used by server)',
+          purpose: 'तुझ्या प्रश्नाचं AI उत्तर तयार करणे',
+          endpoint: '/api/gemini/chat',
+          categories: ['user_message', 'conversation_history', 'profile', ...(settings.cloudMemoryConsent ? ['personal_memory' as const] : []), 'device_telemetry'],
+          preview: JSON.stringify({ message: queryText, recentMessages: messages.slice(-4), profile: { language, honorific: settings.honorific }, personalMemoryIncluded: settings.cloudMemoryConsent, telemetry: { batteryLevel: telemetry.batteryLevel, networkType: telemetry.networkType } }),
+        });
+        if (!cloudApproved) {
+          const denied = language === 'mr-IN' ? 'ठीक आहे. तुझी परवानगी मिळाली नाही, त्यामुळे कोणताही वैयक्तिक डेटा Cloud कडे पाठवलेला नाही. Offline उत्तर देतो.' : 'No problem. You did not approve this request, so no personal data was sent to the cloud. I will answer offline.';
+          const offline = parseOfflineCommand(queryText, language, { batteryLevel: telemetry.batteryLevel, isCharging: telemetry.isCharging, conversationalContext, honorific: settings.honorific });
+          const text = offline.type === 'UNKNOWN' ? denied : offline.spokenResponse;
+          setMessages(prev => [...prev, { id: `bot-${Date.now()}`, sender: 'mruneel', text, language, timestamp: Date.now(), isOfflineResponse: true, actionsTaken: ['Cloud request denied; no data sent'] }]);
+          setAssistantState('speaking');
+          speechService.speak(text, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+          return;
+        }
         const res = await fetch(`${API_BASE_URL}/api/gemini/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
