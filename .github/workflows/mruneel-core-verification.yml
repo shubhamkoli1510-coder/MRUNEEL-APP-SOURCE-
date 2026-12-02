@@ -38,6 +38,7 @@ on:
       - feature/mruneel-render-sandbox-invalid-repair-plan-guard-phase1
       - feature/mruneel-android-accessibility-service-phase1
       - feature/mruneel-voice-accessibility-actions-phase1
+      - feature/mruneel-native-device-control-truthful-torch-phase1
       - feature/mruneel-accessibility-action-result-verification-phase1
       - feature/mruneel-native-device-control-truthful-torch-phase1
       - feature/mruneel-accessibility-tap-safety-phase1
@@ -55,6 +56,7 @@ on:
       - feature/mruneel-sandbox-job-policy-phase1
       - feature/mruneel-render-sandbox-adapter-phase1
       - feature/mruneel-agent-runtime-coordinator-phase1
+      - feature/mruneel-explicit-consent-security-gates-phase1
   pull_request:
     branches:
       - feature/mruneel-safe-launchers-phase1
