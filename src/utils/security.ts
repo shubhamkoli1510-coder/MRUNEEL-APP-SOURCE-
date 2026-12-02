@@ -5,7 +5,7 @@
 
 const PIN_STORAGE_KEY = 'mruneel_pin_hash';
 const LOCKOUT_KEY = 'mruneel_lockout_until';
-const DEFAULT_PIN = '1234';
+
 
 // Simple fast SHA-256 equivalent hash using Web Crypto API or fallback
 export async function hashPin(pin: string): Promise<string> {
@@ -31,13 +31,13 @@ export async function verifyPin(enteredPin: string): Promise<boolean> {
   const currentHash = localStorage.getItem(PIN_STORAGE_KEY);
   const enteredHash = await hashPin(enteredPin);
 
-  if (!currentHash) {
-    // Check against default PIN 1234
-    const defaultHash = await hashPin(DEFAULT_PIN);
-    return enteredHash === defaultHash;
-  }
+  if (!currentHash) return false;
 
   return enteredHash === currentHash;
+}
+
+export function isPinConfigured(): boolean {
+  return Boolean(localStorage.getItem(PIN_STORAGE_KEY));
 }
 
 export async function saveNewPin(newPin: string): Promise<void> {
@@ -77,11 +77,10 @@ export async function authenticateBiometric(): Promise<{ success: boolean; messa
     try {
       const isAvailable = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
       if (isAvailable) {
-        // Biometric sensor is available on device (e.g. Android Fingerprint / Face Unlock)
-        // We simulate a verified challenge or request assertion
+        // Availability is not authentication. Require a real native challenge.
         return {
-          success: true,
-          message: 'बायोमेट्रिक प्रमाणीकरण यशस्वी (Biometric Verified)'
+          success: false,
+          message: 'बायोमेट्रिक लॉगिनसाठी native authentication जोडलेले नाही. PIN वापरा.'
         };
       }
     } catch {
@@ -89,9 +88,9 @@ export async function authenticateBiometric(): Promise<{ success: boolean; messa
     }
   }
 
-  // Fallback simulator for demo when WebAuthn hardware is bypassed
+  // Fail closed: never simulate a successful biometric authentication.
   return {
-    success: true,
-    message: 'हार्डवेअर बायोमेट्रिक यशस्वीरित्या प्रमाणित झाले (Biometric Authenticated)'
+    success: false,
+    message: 'खरे बायोमेट्रिक प्रमाणीकरण उपलब्ध नाही. PIN वापरा.'
   };
 }
