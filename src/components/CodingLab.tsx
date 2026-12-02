@@ -3,6 +3,7 @@ import { createMultiFileProposalReviewSnapshot, isMultiFileProposalReviewApprove
 import { initialCodingLoopState, transitionCodingLoop, canCodingLoopExport, isSafeAutonomousCodingTask, type CodingLoopState } from '../core/autonomousCodingLoop';
 import { validateCodingProposalDiff } from '../core/codingProposalDiffPolicy';
 import { Code2, X, Loader2, ShieldCheck, Copy, Download, ClipboardCheck } from 'lucide-react';
+import { formatCloudConsentPrompt, requestExplicitCloudConsent } from '../core/explicitConsent';
 
 interface CodingLabProps { isOpen: boolean; onClose: () => void; }
 interface CodingProposal { summary?: string; filesToChange?: string[]; risks?: string[]; testsToRun?: string[]; unifiedDiff?: string; needsHumanApproval?: boolean; }
