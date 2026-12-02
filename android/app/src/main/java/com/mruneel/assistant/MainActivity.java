@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AndroidSettingsPlugin.class);
         registerPlugin(AndroidDeviceActionsPlugin.class);
         registerPlugin(MruneelAccessibilityPlugin.class);
+        registerPlugin(MruneelDeviceIdentityPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Keep screen on while assistant active
