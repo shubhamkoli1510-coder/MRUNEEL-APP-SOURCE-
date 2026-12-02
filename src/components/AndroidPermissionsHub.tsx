@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
   ShieldCheck,
   AlertTriangle,
@@ -11,6 +12,15 @@ import {
 import { ANDROID_PERMISSIONS_CATALOG, deviceBridge } from '../utils/deviceBridge';
 import { AndroidPermissionStatus, SupportedLanguage } from '../types/assistant';
 import { soundFx } from '../utils/audioSynthesizer';
+
+type SystemControlStatus = { accessibilityEnabled: boolean; accessibilityConnected: boolean; developerOptionsEnabled: boolean };
+type SystemControlPlugin = {
+  getStatus(): Promise<SystemControlStatus>;
+  openAccessibilitySettings(): Promise<void>;
+  openDeveloperOptions(): Promise<void>;
+  performAllowedAction(options: { action: string }): Promise<{ success: boolean; reason?: string }>;
+};
+const SystemControl = registerPlugin<SystemControlPlugin>('SystemControl');
 
 interface AndroidPermissionsHubProps {
   isOpen: boolean;
@@ -25,6 +35,24 @@ export const AndroidPermissionsHub: React.FC<AndroidPermissionsHubProps> = ({
 }) => {
   const [permissions, setPermissions] = useState<AndroidPermissionStatus[]>(ANDROID_PERMISSIONS_CATALOG);
   const [testResult, setTestResult] = useState<{ id: string; status: string; detail?: string } | null>(null);
+  const [systemStatus, setSystemStatus] = useState<SystemControlStatus | null>(null);
+  const [systemMessage, setSystemMessage] = useState('');
+
+  const refreshSystemStatus = async () => {
+    if (!Capacitor.isNativePlatform()) { setSystemMessage('ही सुविधा Android APK मध्ये उपलब्ध आहे.'); return; }
+    try { setSystemStatus(await SystemControl.getStatus()); setSystemMessage(''); }
+    catch { setSystemMessage('Android System Control शी संपर्क झाला नाही.'); }
+  };
+
+  useEffect(() => { if (isOpen) void refreshSystemStatus(); }, [isOpen]);
+
+  const runSystemAction = async (action: string) => {
+    try {
+      const result = await SystemControl.performAllowedAction({ action });
+      setSystemMessage(result.success ? action + ' कमांड पूर्ण.' : (result.reason || 'Accessibility सेवा सक्रिय नाही.'));
+      await refreshSystemStatus();
+    } catch { setSystemMessage('ही कमांड चालवता आली नाही. Accessibility परवानगी तपासा.'); }
+  };
 
   if (!isOpen) return null;
 
@@ -120,6 +148,30 @@ export const AndroidPermissionsHub: React.FC<AndroidPermissionsHubProps> = ({
                 : 'Microphone, camera, battery, and haptics function via Web APIs. Background screen-off hotword listening requires an Android Foreground Service with WakeLock (available in the APK build).'}
             </p>
           </div>
+        </div>
+
+        {/* Native system controls: Android requires the user to enable Accessibility explicitly. */}
+        <div className="mx-4 mt-4 p-3.5 rounded-xl border border-cyan-500/30 bg-cyan-950/15 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-mono text-xs font-bold text-cyan-200">MRUNEEL NATIVE SYSTEM CONTROL</div>
+            <button onClick={() => void refreshSystemStatus()} className="text-[11px] text-cyan-300 underline">स्थिती तपासा</button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-cyan-100/80">
+            <div>Accessibility: <b>{systemStatus ? (systemStatus.accessibilityEnabled ? 'परवानगी सुरू' : 'बंद') : 'तपासलेले नाही'}</b></div>
+            <div>Service: <b>{systemStatus ? (systemStatus.accessibilityConnected ? 'जोडलेली' : 'जोडलेली नाही') : '—'}</b></div>
+            <div>Developer Options: <b>{systemStatus ? (systemStatus.developerOptionsEnabled ? 'सुरू' : 'बंद') : 'तपासलेले नाही'}</b></div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={async () => { try { await SystemControl.openAccessibilitySettings(); } catch { setSystemMessage('Accessibility Settings उघडता आले नाही.'); } }} className="rounded-lg bg-cyan-700/70 px-3 py-2 text-[11px] font-semibold text-white">Accessibility Settings उघडा</button>
+            <button onClick={async () => { try { await SystemControl.openDeveloperOptions(); } catch { setSystemMessage('Developer Options उघडता आले नाही.'); } }} className="rounded-lg bg-zinc-700 px-3 py-2 text-[11px] font-semibold text-white">Developer Options उघडा</button>
+          </div>
+          <div className="text-[10px] text-cyan-100/60">Accessibility सेवा Android Settings मधून तू स्वतः सुरू केल्यावरच navigation कमांड्स चालतील. Developer Options / USB debugging आपोआप सुरू केले जात नाहीत.</div>
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+            {['BACK', 'HOME', 'RECENTS', 'NOTIFICATIONS', 'QUICK_SETTINGS'].map(action => (
+              <button key={action} onClick={() => void runSystemAction(action)} className="rounded-md border border-cyan-500/30 bg-black/50 px-1 py-2 text-[9px] text-cyan-200">{action.replace('_', ' ')}</button>
+            ))}
+          </div>
+          {systemMessage && <p className="text-[11px] text-amber-300">{systemMessage}</p>}
         </div>
 
         {/* Matrix List */}
