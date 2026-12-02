@@ -102,8 +102,10 @@ export default function App() {
       sender: 'mruneel',
       text:
         settings.defaultLanguage === 'mr-IN'
-          ? `हा बछा, मी इथंच आहे, बोल! "मृणील" म्हणा किंवा कोरवर टॅप करा.`
-          : `JARVIS ready. Say "Jarvis" or tap the core. Phone actions depend on supported integrations and permissions.`,
+          ? `हा, JARVIS तयार आहे. "Jarvis" म्हणा किंवा कोरवर टॅप करा. बोल, काय मदत करू?`
+          : settings.defaultLanguage === 'hi-IN'
+            ? `JARVIS तैयार है। "Jarvis" कहें या कोर पर टैप करें। बताइए, क्या मदद करूँ?`
+            : `JARVIS ready. Say "Jarvis" or tap the core. Phone actions depend on supported integrations and permissions.`,
       language: settings.defaultLanguage,
       timestamp: Date.now(),
     },
