@@ -59,6 +59,7 @@ on:
       - feature/mruneel-explicit-consent-security-gates-phase1
       - feature/mruneel-server-consent-token-policy-phase1
       - feature/mruneel-android-keystore-device-identity-phase1
+      - feature/mruneel-device-challenge-verifier-phase1
   pull_request:
     branches:
       - feature/mruneel-safe-launchers-phase1
