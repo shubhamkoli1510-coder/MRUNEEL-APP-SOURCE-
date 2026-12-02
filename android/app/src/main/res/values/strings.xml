@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="mruneel_accessibility_description">MRUNEEL can observe on-screen UI text and perform user-requested navigation, scrolling, and exact-label taps. Actions are initiated only by explicit commands.</string>
+    <string name="mruneel_accessibility_description">JARVIS can observe on-screen UI text and perform user-requested navigation, scrolling, and exact-label taps. Actions are initiated only by explicit commands.</string>
 </resources>
