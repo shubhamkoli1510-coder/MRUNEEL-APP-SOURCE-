@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mruneel_accessibility_description">MRUNEEL uses this user-enabled service only for explicitly requested navigation actions such as Back, Home, Recents, Notifications, and Quick Settings. It does not read screen text or capture window content.</string>
+</resources>
