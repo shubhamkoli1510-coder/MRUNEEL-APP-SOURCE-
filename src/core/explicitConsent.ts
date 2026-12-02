@@ -1,4 +1,4 @@
-export type CloudDataCategory = "user_message" | "conversation_history" | "profile" | "personal_memory" | "device_telemetry" | "source_code";
+export type CloudDataCategory = "user_message" | "conversation_history" | "profile" | "personal_memory" | "device_telemetry" | "source_code" | "camera_image";
 
 export interface CloudConsentRequest {
   provider: string;
@@ -32,6 +32,7 @@ export function formatCloudConsentPrompt(request: CloudConsentRequest): string {
     personal_memory: "तू Cloud memory मंजूर केली असल्यास निवडलेली वैयक्तिक memory",
     device_telemetry: "उपलब्ध battery/network माहिती",
     source_code: "निवडलेल्या source files",
+    camera_image: "Camera मधील फोटो/चित्र",
   };
   const items = [...new Set(request.categories)].map((category) => `• ${labels[category]}`).join("\n");
   return [
