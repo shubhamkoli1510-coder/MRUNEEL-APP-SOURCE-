@@ -9,8 +9,8 @@ android {
         applicationId "com.mruneel.assistant.bluejarvis"
         minSdk 24
         targetSdk 36
-        versionCode 1
-        versionName "3.8.0"
+        versionCode 2
+        versionName "3.9.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         aaptOptions {
