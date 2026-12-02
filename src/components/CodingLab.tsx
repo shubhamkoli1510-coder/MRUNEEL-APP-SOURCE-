@@ -9,7 +9,7 @@ interface CodingLabProps { isOpen: boolean; onClose: () => void; }
 interface CodingProposal { summary?: string; filesToChange?: string[]; risks?: string[]; testsToRun?: string[]; unifiedDiff?: string; needsHumanApproval?: boolean; }
 const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
 const dependencyManifestPaths = new Set(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'gradle/libs.versions.toml', 'pom.xml']);
-const touchesDependencyFiles = (proposal: CodingProposal) => (proposal.filesToChange || []).some(path => dependencyManifestPaths.has(path.replace(/\\\\/g, '/')) || /(^|\\/)build\\.gradle(\\.kts)?$|(^|\\/)settings\\.gradle(\\.kts)?$/i.test(path));
+const touchesDependencyFiles = (proposal: CodingProposal) => (proposal.filesToChange || []).some(path => { const normalized = path.split(String.fromCharCode(92)).join('/'); const file = normalized.split('/').pop() || normalized; return dependencyManifestPaths.has(file) || file === 'build.gradle' || file === 'build.gradle.kts' || file === 'settings.gradle' || file === 'settings.gradle.kts' || normalized.endsWith('/gradle/libs.versions.toml'); });
 
 export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
   const [task, setTask] = useState('');
