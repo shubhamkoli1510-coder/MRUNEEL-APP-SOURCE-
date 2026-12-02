@@ -25,9 +25,7 @@ import { deviceBridge } from './utils/deviceBridge';
 import { androidDeviceActions } from './utils/androidDeviceActions';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
-import { runAgentTurn } from './core/agentKernel';
-import { createTaskPlan } from './core/taskPlanner';
-import { executePlanStep } from './core/taskExecutor';
+import { runAgentRuntime } from './core/agentRuntime';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
 import { parseAccessibilityVoiceAction, executeAccessibilityVoiceAction } from './core/androidAccessibilityVoice';
 import { createMemoryCommandStore, handleMemoryCommand } from './core/memoryCommands';
@@ -201,8 +199,21 @@ export default function App() {
       setAssistantState('thinking');
       setInterimVoiceText('');
       try {
-        const resultText = await executeAccessibilityVoiceAction(accessibilityAction);
-        const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: resultText, language, timestamp: Date.now(), actionsTaken: [`Accessibility voice action: ${accessibilityAction.type}`] };
+        const runtime = await runAgentRuntime({
+          text: queryText,
+          approved: true,
+          adapter: {
+            id: 'device_bridge',
+            risk: 'medium' as const,
+            execute: async () => {
+              const message = await executeAccessibilityVoiceAction(accessibilityAction);
+              const failed = /पूर्ण झाल्याची पुष्टी दिली नाही|कृतीमध्ये error|कृती झाली नाही|action failed|not confirmed/i.test(message);
+              return failed ? { ok: false as const, summary: message } : { ok: true as const, summary: message };
+            },
+          },
+        });
+        const resultText = runtime.status === 'completed' ? runtime.execution?.summary || runtime.summary : runtime.summary;
+        const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: resultText, language, timestamp: Date.now(), actionsTaken: [`Agent Runtime: ${runtime.status}`, `Accessibility voice action: ${accessibilityAction.type}`] };
         setMessages(prev => [...prev, reply]);
         setAssistantState('speaking');
         speechService.speak(resultText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
@@ -216,8 +227,20 @@ export default function App() {
       return;
     }
 
-    // Brain Router: classify and gate high-risk external actions before AI processing.
-    const agentTurn = runAgentTurn({ text: queryText });
+    // Unified Agent Runtime: classify, plan, check capability and execute only an
+    // allowlisted native device command explicitly requested by the user.
+    const deviceIntent = parseOfflineCommand(queryText, language, { honorific: settings.honorific });
+    const isSafeNativeDeviceIntent =
+      deviceIntent.type === 'OPEN_SCREEN' ||
+      deviceIntent.type === 'OPEN_APP' ||
+      deviceIntent.type === 'SET_ALARM' ||
+      deviceIntent.type === 'ADJUST_VOLUME';
+    const runtime = await runAgentRuntime({
+      text: queryText,
+      adapter: isSafeNativeDeviceIntent ? androidDeviceAdapter : undefined,
+      approved: isSafeNativeDeviceIntent,
+    });
+    const agentTurn = runtime.turn;
     const brainRoute = agentTurn.route;
 
     // Add user message to conversation log
@@ -266,7 +289,7 @@ export default function App() {
     }
 
     // Coding intents open the proposal-only Coding Lab; no automatic source mutation.
-    if (agentTurn.route.decision.intent === 'coding') {
+    if (runtime.status === 'coding_review_handoff') {
       setShowCodingLab(true);
       const codingNotice = language === 'mr-IN'
         ? 'Coding Lab उघडलं. बदलाचा प्रस्ताव तयार करण्यासाठी संबंधित file path आणि source code तिथे दे. मी repository आपोआप बदलत नाही.'
@@ -280,8 +303,7 @@ export default function App() {
 
     // Safe native device intents go through the shared planner + executor + adapter.
     // A direct, explicit user command is consent for these allowlisted low-impact actions only.
-    const deviceIntent = parseOfflineCommand(queryText, language, { honorific: settings.honorific });
-    if (deviceIntent.type === 'OPEN_SCREEN' || deviceIntent.type === 'OPEN_APP' || deviceIntent.type === 'SET_ALARM' || deviceIntent.type === 'ADJUST_VOLUME') {
+    if (isSafeNativeDeviceIntent) {
       if (deviceIntent.type === 'SET_ALARM' && typeof deviceIntent.payload?.time !== 'string') {
         const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: deviceIntent.spokenResponse, language, timestamp: Date.now(), actionsTaken: ['No alarm action executed; time needed'] };
         setMessages(prev => [...prev, reply]);
@@ -289,12 +311,11 @@ export default function App() {
         speechService.speak(deviceIntent.spokenResponse, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
         return;
       }
-      const plan = createTaskPlan(queryText);
-      const execution = await executePlanStep({ plan, adapter: androidDeviceAdapter, approved: true });
+      const execution = runtime.execution;
       let actionText = deviceIntent.spokenResponse;
       const performed: string[] = [];
-      if (execution.status === 'completed') {
-        performed.push(execution.summary);
+      if (execution?.status === 'completed') {
+        performed.push(execution?.summary || runtime.summary);
         if (deviceIntent.type === 'OPEN_APP') {
           actionText = language === 'mr-IN' ? 'अॅप उघडलं. Android adapter ने launch ची पुष्टी दिली.' : 'App launched and confirmed by the Android adapter.';
         } else if (deviceIntent.type === 'SET_ALARM') {
@@ -309,7 +330,7 @@ export default function App() {
         actionText = language === 'mr-IN'
           ? 'ही डिव्हाइस कृती पूर्ण झाली नाही. फोनची परवानगी किंवा उपलब्धता तपास.'
           : 'That device action could not be completed. Check Android availability and permissions.';
-        performed.push(execution.summary);
+        performed.push(execution?.summary || runtime.summary);
       }
       const deviceReply: ChatMessage = {
         id: `bot-${Date.now()}`, sender: 'mruneel', text: actionText, language, timestamp: Date.now(),

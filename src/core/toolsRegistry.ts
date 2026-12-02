@@ -18,7 +18,7 @@ export const toolRegistry: readonly MRUNEELToolDescriptor[] = Object.freeze([
   { id: "conversation", category: "conversation", description: "Answer and explain using the configured AI provider.", risk: "low", requiresApproval: false, enabled: true },
   { id: "research", category: "research", description: "Search the web using Gemini Google Search grounding and return source links.", risk: "low", requiresApproval: false, enabled: true },
   { id: "coding_lab", category: "coding", description: "Generate reviewable Coding Lab proposals from user-supplied source; never edits repository directly.", risk: "medium", requiresApproval: true, enabled: true },
-  { id: "device_bridge", category: "device", description: "Request supported device operations through permission-checked adapters.", risk: "medium", requiresApproval: true, enabled: false },
+  { id: "device_bridge", category: "device", description: "Request allowlisted, permission-checked native device operations; explicit user command and per-action checks remain required.", risk: "medium", requiresApproval: true, enabled: true },
   { id: "memory_read", category: "memory", description: "Retrieve user-approved stored context.", risk: "low", requiresApproval: false, enabled: false },
   { id: "memory_write", category: "memory", description: "Save or update persistent user context.", risk: "medium", requiresApproval: true, enabled: false },
   { id: "external_action", category: "device", description: "Actions with external effects such as sending, sharing, purchasing, or calling.", risk: "high", requiresApproval: true, enabled: false },

@@ -6,12 +6,13 @@ test("registry contains unique tool ids", () => {
   const all = listTools({ includeDisabled: true });
   assert.equal(new Set(all.map((tool) => tool.id)).size, all.length);
 });
-test("device bridge remains disabled while research and coding tools are enabled", () => {
-  assert.equal(canRouteToTool("device_bridge"), false);
+test("allowlisted device bridge is routable but remains approval-gated", () => {
+  assert.equal(canRouteToTool("device_bridge"), true);
+  assert.equal(getTool("device_bridge")?.requiresApproval, true);
   assert.equal(canRouteToTool("coding_lab"), true);
 });
 test("only enabled tools appear in default list", () => {
-  assert.deepEqual(listTools().map((tool) => tool.id), ["conversation", "research", "coding_lab"]);
+  assert.deepEqual(listTools().map((tool) => tool.id), ["conversation", "research", "coding_lab", "device_bridge"]);
 });
 test("high-impact external action is approval-gated", () => {
   const tool = getTool("external_action");

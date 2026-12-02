@@ -22,11 +22,12 @@ test("coding request points to coding lab but does not execute", () => {
   assert.equal(result.available, true);
   assert.equal(result.requiresApproval, true);
 });
-test("device request remains gated and disabled", () => {
+test("device request is available through the adapter but remains approval-gated", () => {
   const result = routeRequest("Bluetooth चालू कर");
   assert.equal(result.selectedToolId, "device_bridge");
   assert.equal(result.disposition, "approval_required");
-  assert.equal(result.available, false);
+  assert.equal(result.available, true);
+  assert.equal(result.requiresApproval, true);
 });
 test("sensitive external action is never routed automatically", () => {
   const result = routeRequest("Send this message to my contact");
