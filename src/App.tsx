@@ -164,6 +164,7 @@ export default function App() {
 
       // Handle any side effects from offline action
       const actionsTaken: string[] = [];
+      let spokenResponse = offlineResult.spokenResponse;
       if (offlineResult.actionTaken) {
         actionsTaken.push(offlineResult.actionTaken);
       }
@@ -173,12 +174,25 @@ export default function App() {
 
       if (offlineResult.type === 'TOGGLE_TORCH') {
         const next = offlineResult.payload?.state as boolean;
-        setIsTorchActive(next);
-        deviceBridge.toggleTorch(next);
+        const confirmed = await deviceBridge.toggleTorch(next);
+        setIsTorchActive(confirmed);
+        if (confirmed !== next) {
+          spokenResponse = language === 'mr-IN'
+            ? 'फोनचा फ्लॅशलाइट सुरू करता आला नाही. कॅमेरा परवानगी आणि फ्लॅशलाइट सपोर्ट तपास.'
+            : 'I could not activate the phone flashlight. Check camera permission and torch support.';
+        } else {
+          actionsTaken.push('फ्लॅशलाइट हार्डवेअरने पुष्टी केली');
+        }
       } else if (offlineResult.type === 'SET_ALARM') {
-        const time = (offlineResult.payload?.time as string) || '07:00';
+        const time = offlineResult.payload?.time as string | undefined;
         const label = (offlineResult.payload?.label as string) || 'MRUNEEL गजर';
-        MemoryManager.addAlarm(time, label);
+        if (time) {
+          MemoryManager.addAlarm(time, label);
+        } else {
+          spokenResponse = language === 'mr-IN'
+            ? 'गजर लावण्यासाठी किती वाजता ते सांग.'
+            : 'What time should I set the alarm for?';
+        }
       } else if (offlineResult.type === 'ADD_NOTE') {
         const content = (offlineResult.payload?.content as string) || queryText;
         MemoryManager.addNote(content);
@@ -194,7 +208,7 @@ export default function App() {
       const botReply: ChatMessage = {
         id: `bot-${Date.now()}`,
         sender: 'mruneel',
-        text: offlineResult.spokenResponse,
+        text: spokenResponse,
         language,
         timestamp: Date.now(),
         isOfflineResponse: true,
