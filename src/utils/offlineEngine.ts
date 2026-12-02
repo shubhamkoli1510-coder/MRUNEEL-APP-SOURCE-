@@ -412,36 +412,34 @@ export function parseOfflineCommand(
     }
   }
 
-  // 8. IDENTITY & GREETINGS
+  // 8. OFFLINE ASSISTANT IDENTITY
   if (
-    clean.includes('who are you') ||
-    clean.includes('नाव काय') ||
-    clean.includes('तू कोण') ||
-    clean.includes('तुम कौन हो') ||
-    clean.includes('hello') ||
-    clean.includes('नमस्कार') ||
-    clean.includes('हाय') ||
-    clean.includes('hi')
+    /who are you|what is your name|your name|तुझं नाव|तुझे नाव|तुम्हारा नाम|तू कोण|तुम कौन हो|नाव काय/i.test(clean)
   ) {
-    if (lang === 'mr-IN') {
-      return {
-        type: 'GENERAL_RESPONSE',
-        spokenResponse: `नमस्कार! मी मृणील (MRUNEEL), तुमचा प्रगत वैयक्तिक एआय सहाय्यक. जार्व्हिसच्या संकल्पनेवर आधारित, मी मराठी, हिंदी आणि इंग्रजीत बोलू शकतो; इंटरनेट नसतानाही समर्थित स्थानिक कामे करू शकतो.`,
-        newContext: { ...context?.conversationalContext, lastTopic: 'greeting' }
-      };
-    } else if (lang === 'hi-IN') {
-      return {
-        type: 'GENERAL_RESPONSE',
-        spokenResponse: `नमस्ते! मैं मृणील (MRUNEEL) हूँ, आपका आधुनिक पर्सनल एआई असिस्टेंट।`,
-        newContext: { ...context?.conversationalContext, lastTopic: 'greeting' }
-      };
-    } else {
-      return {
-        type: 'GENERAL_RESPONSE',
-        spokenResponse: 'Greetings, Sir. I am MRUNEEL, your personal AI assistant inspired by JARVIS, built with dual-core online intelligence and offline autonomy.',
-        newContext: { ...context?.conversationalContext, lastTopic: 'greeting' }
-      };
-    }
+    const answer = lang === 'mr-IN'
+      ? 'मी JARVIS आहे — या फोनसाठी तयार केलेला वैयक्तिक AI सहाय्यक. मी OpenAI नाही. इंटरनेट नसताना माझी स्थानिक गणित, संभाषण, माहिती आणि परवानगीवर आधारित फोन-कंट्रोल फीचर्स चालतात.'
+      : lang === 'hi-IN'
+      ? 'मैं JARVIS हूँ — इस फोन के लिए बनाया गया व्यक्तिगत AI सहायक। मैं OpenAI नहीं हूँ। इंटरनेट के बिना मेरे स्थानीय गणित, बातचीत, जानकारी और अनुमति-आधारित फोन नियंत्रण काम करते हैं।'
+      : 'I am JARVIS, a personal AI assistant built for this phone. I am not OpenAI. Offline, my local math, conversation, knowledge and permission-based phone-control features can work.';
+    return { type: 'GENERAL_RESPONSE', spokenResponse: answer, newContext: { ...context?.conversationalContext, lastTopic: 'greeting' } };
+  }
+
+  // 9. OFFLINE PHONE-CONTROL CAPABILITY EXPLANATION (describe only; never claim an action ran)
+  if (
+    /what (can|phone) (controls?|control)|phone controls?|what can you control|तुझ्याकडे.*कंट्रोल|फोनचे.*कंट्रोल|मोबाईल.*कंट्रोल|फोन.*काय.*करू शकतो|कौन से कंट्रोल|फोन को क्या नियंत्रित/i.test(clean)
+  ) {
+    const answer = lang === 'mr-IN'
+      ? 'मी इंटरनेटशिवायही काही कामे करू शकतो: गणित व सामान्य माहिती देणे, नोट्स/स्थानिक संभाषण हाताळणे, बॅटरीची उपलब्ध स्थिती वाचणे, आणि परवानगी व native support असल्यास अॅप उघडणे, Wi‑Fi/Bluetooth सेटिंग्ज उघडणे, आवाजाची पातळी बदलणे किंवा टॉर्च नियंत्रित करणे. Accessibility, Microphone आणि इतर Android परवानग्या तुलाच Settings मधून द्याव्या लागतात. मी परवानगी नसलेली कृती केल्याचा दावा करणार नाही.'
+      : lang === 'hi-IN'
+      ? 'मैं बिना इंटरनेट कुछ काम कर सकता हूँ: गणित व सामान्य जानकारी, स्थानीय नोट्स/बातचीत, उपलब्ध बैटरी स्थिति पढ़ना और अनुमति व native support होने पर ऐप खोलना, Wi‑Fi/Bluetooth सेटिंग खोलना, वॉल्यूम बदलना या टॉर्च नियंत्रित करना। Android की अनुमतियाँ आपको स्वयं देनी होंगी।'
+      : 'Offline I can do math and local knowledge, handle local notes/conversation, read available battery status, and—when native support and Android permissions are present—open apps or Wi‑Fi/Bluetooth settings, adjust volume, and control the torch. You must grant Android permissions yourself. I will not claim an action succeeded unless the phone confirms it.';
+    return { type: 'GENERAL_RESPONSE', spokenResponse: answer, newContext: { ...context?.conversationalContext, lastTopic: 'general' } };
+  }
+
+  // 10. GREETINGS
+  if (/^(hello|hi|hey|नमस्कार|हाय|हॅलो)\b/i.test(clean)) {
+    const answer = lang === 'mr-IN' ? 'हाय! मी JARVIS. बोल, काय मदत करू?' : lang === 'hi-IN' ? 'नमस्ते! मैं JARVIS हूँ। बताइए, क्या मदद करूँ?' : 'Hi, I am JARVIS. How can I help?';
+    return { type: 'GENERAL_RESPONSE', spokenResponse: answer, newContext: { ...context?.conversationalContext, lastTopic: 'greeting' } };
   }
 
   // 9. LOCAL MATHEMATICAL REASONING & WORD PROBLEMS (100% Offline)
