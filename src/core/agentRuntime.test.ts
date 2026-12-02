@@ -24,6 +24,14 @@ test("approved allowlisted device requests use the connected adapter", async () 
   assert.equal(result.execution?.executionStarted, true);
 });
 
+test("Accessibility scroll commands route through the approved device adapter", async () => {
+  let called = false;
+  const result = await runAgentRuntime({ text: "scroll down", approved: true, adapter: { id: "device_bridge", risk: "medium", execute: async () => { called = true; return { ok: true, summary: "scroll confirmed" }; } } });
+  assert.equal(result.status, "completed");
+  assert.equal(called, true);
+  assert.equal(result.execution?.summary, "scroll confirmed");
+});
+
 test("coding requests are handed to review and never auto-applied", async () => {
   let called = false;
   const result = await runAgentRuntime({ text: "fix this bug in App.tsx", approved: true, adapter: { id: "coding_lab", risk: "medium", execute: async () => { called = true; return { ok: true, summary: "changed" }; } } });
