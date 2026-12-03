@@ -34,6 +34,7 @@ class WakeWordForegroundService : Service() {
     private var recognizerIntent: Intent? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var isListening = false
+    private var lastWakeTriggeredAt = 0L
 
     private val CHANNEL_ID = "mruneel_service_channel"
     private val NOTIFICATION_ID = 1001
@@ -47,7 +48,7 @@ class WakeWordForegroundService : Service() {
         super.onCreate()
         createNotificationChannel()
 
-        // Acquire partial WakeLock to keep audio processing alive during screen-off
+        // Acquire partial WakeLock only while this user-enabled foreground service is active.
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MRUNEEL::WakeWordListenerLock")
         wakeLock?.acquire(24 * 60 * 60 * 1000L) // 24 hours max
@@ -63,7 +64,9 @@ class WakeWordForegroundService : Service() {
             startListening()
         }
 
-        return START_STICKY
+        val enabled = getSharedPreferences("mruneel_voice", Context.MODE_PRIVATE)
+            .getBoolean("wake_word_enabled", false)
+        return if (enabled) START_STICKY else START_NOT_STICKY
     }
 
     private fun initSpeechRecognizer() {
@@ -147,6 +150,13 @@ class WakeWordForegroundService : Service() {
     }
 
     private fun onWakeWordDetected(spokenText: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastWakeTriggeredAt < 8000L) return
+        lastWakeTriggeredAt = now
+        isListening = false
+        try {
+            speechRecognizer?.cancel()
+        } catch (ignored: Exception) {}
         // 1. Haptic feedback pulse on Samsung Galaxy A15
         triggerHapticFeedback()
 
@@ -157,6 +167,8 @@ class WakeWordForegroundService : Service() {
             putExtra("INITIAL_SPEECH_TEXT", spokenText)
         }
         startActivity(launchIntent)
+        // Avoid repeated launches from partial + final recognition results.
+        mainHandler.postDelayed({ startListening() }, 8000)
     }
 
     private fun triggerHapticFeedback() {
