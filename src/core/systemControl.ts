@@ -5,6 +5,8 @@ interface SystemControlNative {
   openInstalledAppByName(options: { appName: string }): Promise<{ opened: boolean; appName: string }>;
   openSystemScreen(options: { target: string }): Promise<{ opened: boolean; target: string }>;
   adjustMediaVolumeStep(options: { direction: 1 | -1 }): Promise<{ success: boolean; direction: number }>;
+  startWakeWordService(): Promise<{ enabled: boolean }>;
+  stopWakeWordService(): Promise<{ enabled: boolean }>;
   openDialer(options: { phoneNumber: string }): Promise<{ opened: boolean }>;
   openSmsComposer(options: { phoneNumber: string; message: string }): Promise<{ opened: boolean }>;
 }
@@ -108,5 +110,24 @@ export async function openInstalledAppByName(appName: string): Promise<{ opened:
       : { opened: false, message: name + ' नावाचं launcher app सापडलं नाही.' };
   } catch {
     return { opened: false, message: name + ' अॅप उघडता आलं नाही.' };
+  }
+}
+
+export async function setWakeWordForegroundServiceEnabled(enabled: boolean): Promise<{ success: boolean; message: string }> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+    return { success: false, message: 'Background wake-word service फक्त Android APK मध्ये उपलब्ध आहे.' };
+  }
+  try {
+    const result = enabled
+      ? await SystemControl.startWakeWordService()
+      : await SystemControl.stopWakeWordService();
+    return result.enabled === enabled
+      ? { success: true, message: enabled
+          ? 'MRUNEEL foreground wake-word service सुरू करण्याची विनंती स्वीकारली. कायम 24/7 चालण्याची हमी Android देत नाही.'
+          : 'MRUNEEL background wake-word service बंद केली.' }
+      : { success: false, message: 'Android ने wake-word स्थितीची पुष्टी दिली नाही.' };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : '';
+    return { success: false, message: detail || 'Microphone आणि Notifications परवानगी तपासून पुन्हा प्रयत्न कर.' };
   }
 }
