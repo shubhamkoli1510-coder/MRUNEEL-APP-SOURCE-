@@ -1,8 +1,8 @@
 export type CapabilityQuestion = 'settings' | 'capabilities' | 'coding' | null;
 
 export function parseCapabilityQuestion(input: string): CapabilityQuestion {
-  const value = input.trim().toLowerCase().replace(/[.!?]+$/g, '').replace(/\\s+/g, ' ');
-  if (/\\b(settings|setting|सेटिंग|सेटिंग्स)\\b/.test(value) && /((which|what|कुठल्या|कोणत्या|कोणती|काय).*(settings|setting|सेटिंग)|settings.*(have|available|आहेत|आहेस)|सेटिंग.*आहेत)/.test(value)) return 'settings';
+  const value = input.trim().toLowerCase().replace(/[.!?]+$/g, '').replace(/\s+/g, ' ');
+  if (/\b(settings|setting|सेटिंग|सेटिंग्स)\b/.test(value) && /((which|what|कुठल्या|कोणत्या|कोणती|काय).*(settings|setting|सेटिंग)|settings.*(have|available|आहेत|आहेस)|सेटिंग.*आहेत)/.test(value)) return 'settings';
   if (/(तुझ्याकडे कोणती कोणती सेटिंग्स|तुझ्याकडे कोणत्या सेटिंग|settings do you have|what settings do you have|which settings)/.test(value)) return 'settings';
   if (/(स्वतःचं कोडिंग|स्वतःचे कोडिंग|coding करू शकतोस|code yourself|write your own code|self.?coding|coding agent)/.test(value)) return 'coding';
   if (/(तू काय करू शकतोस|तू काय करू शकतो|तुझ्याकडून काय|what can you do|your capabilities|what are your abilities|तू काय करू शकतोस)/.test(value)) return 'capabilities';
