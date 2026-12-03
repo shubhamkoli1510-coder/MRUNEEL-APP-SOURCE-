@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 interface SystemControlNative {
+  getInstalledApps(): Promise<{ apps: Array<{ name: string }>; count: number }>;
   openApp(options: { appId: string }): Promise<{ opened: boolean; appId: string }>;
   openInstalledAppByName(options: { appName: string }): Promise<{ opened: boolean; appName: string }>;
   openSystemScreen(options: { target: string }): Promise<{ opened: boolean; target: string }>;
@@ -17,6 +18,24 @@ const SystemControl = registerPlugin<SystemControlNative>('SystemControl');
 
 const APP_IDS = new Set(['whatsapp', 'youtube', 'chrome', 'gmail', 'maps']);
 const SCREEN_IDS = new Set(['settings', 'wifi', 'bluetooth', 'camera', 'dialer', 'messages']);
+
+
+export async function getInstalledAppNames(): Promise<{ apps: string[]; message: string }> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+    return { apps: [], message: 'Installed app discovery Android APK मध्येच उपलब्ध आहे.' };
+  }
+  try {
+    const result = await SystemControl.getInstalledApps();
+    const apps = Array.isArray(result.apps)
+      ? result.apps.map(item => item?.name).filter((name): name is string => typeof name === 'string' && !!name.trim())
+      : [];
+    return { apps, message: apps.length
+      ? apps.length + ' launcher-visible apps सापडले. ही यादी फक्त या फोनवर वाचली जाते.'
+      : 'Launcher-visible apps सापडले नाहीत.' };
+  } catch {
+    return { apps: [], message: 'Android installed app names वाचू शकला नाही.' };
+  }
+}
 
 export async function openAllowlistedApp(appId: string): Promise<{ opened: boolean; message: string }> {
   if (!APP_IDS.has(appId)) return { opened: false, message: 'हा अॅप MRUNEEL च्या सुरक्षित launch यादीत नाही.' };
