@@ -278,8 +278,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-4">
               <CloudMemoryPanel
                 memories={memories}
-                consent={settings.cloudMemoryConsent}
-                onConsentChange={(value) => handleSettingChange('cloudMemoryConsent', value)}
+                syncConsent={settings.cloudMemorySyncConsent}
+                onConsentChange={(value) => handleSettingChange('cloudMemorySyncConsent', value)}
               />
               <div className="p-3 bg-amber-950/20 border border-amber-500/20 rounded-xl text-xs text-amber-300">
                 <p>
