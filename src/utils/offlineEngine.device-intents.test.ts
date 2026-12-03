@@ -77,3 +77,9 @@ test('rejects short call numbers', () => {
   const result = parseOfflineCommand('call 123');
   assert.notEqual(result.type, 'DIAL_NUMBER');
 });
+
+test('recognizes generic app launch by visible name', () => {
+  const result = parseOfflineCommand('open app Calculator');
+  assert.equal(result.type, 'OPEN_INSTALLED_APP');
+  assert.equal(result.payload?.appName, 'calculator');
+});
