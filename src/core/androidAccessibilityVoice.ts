@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export type AccessibilityVoiceAction =
-  | { type: 'back' | 'home' | 'recents' | 'notifications' }
+  | { type: 'back' | 'home' | 'recents' | 'notifications' | 'quick-settings' }
   | { type: 'open-settings' }
   | { type: 'inspect-screen' }
   | { type: 'tap-label'; label: string }
@@ -23,6 +23,7 @@ export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceA
   if (/^(home|go home|होम|होमला जा|मुख्य स्क्रीन)$/.test(normalized)) return { type: 'home' };
   if (/^(recent apps|open recents|recents|अलीकडील अॅप्स|recent apps दाखव)$/.test(normalized)) return { type: 'recents' };
   if (/^(notifications|show notifications|सूचना दाखव|notification panel)$/.test(normalized)) return { type: 'notifications' };
+  if (/^(quick settings|open quick settings|quick panel|क्विक सेटिंग्स उघड|quick settings उघड)$/.test(normalized)) return { type: 'quick-settings' };
   if (/^(accessibility settings|open accessibility settings|अॅक्सेसिबिलिटी सेटिंग्स उघड|accessibility उघड)$/.test(normalized)) return { type: 'open-settings' };
   if (/^(read screen|inspect screen|what is on screen|screen var kay ahe|screen vach|kay disat ahe|स्क्रीन वाच|स्क्रीनवर काय आहे)$/.test(normalized)) return { type: 'inspect-screen' };
   const marathiTap = normalized.match(/^(?:टॅप कर|दाब|tap kar|button dab)\s+(.{1,100})$/);
@@ -78,6 +79,7 @@ export async function executeAccessibilityVoiceAction(action: AccessibilityVoice
       home: 'HOME',
       recents: 'RECENTS',
       notifications: 'NOTIFICATIONS',
+      'quick-settings': 'QUICK_SETTINGS',
     };
     const result = await NativeAccessibility.performAllowedAction({ action: nativeAction[action.type] });
     const replies: Record<string, string> = {
@@ -85,6 +87,7 @@ export async function executeAccessibilityVoiceAction(action: AccessibilityVoice
       home: 'Home स्क्रीन उघडली.',
       recents: 'Recent Apps उघडले.',
       notifications: 'Notifications panel उघडलं.',
+      'quick-settings': 'Quick Settings panel उघडलं.',
     };
     return accessibilityActionSucceeded(result.success, replies[action.type]);
   } catch {
