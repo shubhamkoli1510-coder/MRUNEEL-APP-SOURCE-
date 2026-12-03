@@ -60,6 +60,7 @@ on:
       - feature/mruneel-server-consent-token-policy-phase1
       - feature/mruneel-android-keystore-device-identity-phase1
       - feature/jarvis-single-clean-build-phase55
+      - integration/jarvis-self-development-safe
       - feature/mruneel-device-challenge-verifier-phase1
   pull_request:
     branches:
