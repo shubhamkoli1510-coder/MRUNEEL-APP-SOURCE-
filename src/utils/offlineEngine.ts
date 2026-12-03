@@ -130,7 +130,7 @@ export function parseOfflineCommand(
       type: 'GENERAL_RESPONSE',
       spokenResponse: formatAppKnowledge(appKnowledge, lang),
       actionTaken: 'Answered from the local app knowledge base; no third-party app was controlled',
-      newContext: { ...context?.conversationalContext, lastTopic: 'app_help', lastQuery: text }
+      newContext: { ...context?.conversationalContext, lastTopic: 'knowledge', lastQuery: text }
     };
   }
 
