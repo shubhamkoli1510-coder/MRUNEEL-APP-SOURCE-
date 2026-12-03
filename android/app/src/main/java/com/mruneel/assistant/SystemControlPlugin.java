@@ -5,6 +5,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 
 import com.getcapacitor.JSObject;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -271,6 +272,42 @@ public class SystemControlPlugin extends Plugin {
             call.resolve(result);
         } catch (Exception e) {
             call.reject("Android could not open the requested installed app", e);
+        }
+    }
+
+
+    /**
+     * Returns launcher-visible app labels only. Called on demand; no package IDs
+     * or app inventory are uploaded or persisted by this method.
+     */
+    @PluginMethod
+    public void getInstalledApps(PluginCall call) {
+        try {
+            Intent launcherQuery = new Intent(Intent.ACTION_MAIN, null);
+            launcherQuery.addCategory(Intent.CATEGORY_LAUNCHER);
+            java.util.List<android.content.pm.ResolveInfo> activities =
+                    getContext().getPackageManager().queryIntentActivities(launcherQuery, 0);
+            java.util.Set<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            for (android.content.pm.ResolveInfo info : activities) {
+                if (info.activityInfo == null
+                        || info.activityInfo.packageName.equals(getContext().getPackageName())) continue;
+                CharSequence label = info.loadLabel(getContext().getPackageManager());
+                if (label != null && !label.toString().trim().isEmpty()) {
+                    names.add(label.toString().trim());
+                }
+            }
+            JSArray apps = new JSArray();
+            for (String name : names) {
+                JSObject item = new JSObject();
+                item.put("name", name);
+                apps.put(item);
+            }
+            JSObject result = new JSObject();
+            result.put("apps", apps);
+            result.put("count", names.size());
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Android could not read launcher-visible app names", e);
         }
     }
 
