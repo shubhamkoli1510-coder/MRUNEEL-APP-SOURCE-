@@ -31,3 +31,22 @@ test('provides honest generic guidance for an app outside the built-in catalog',
   assert.match(formatAppKnowledge(entry!, 'mr-IN'), /स्थानिक ज्ञानसंचात नाही/);
   assert.match(entry!.safety, /पेमेंट/);
 });
+
+test('covers Indian payment and shopping apps without authorizing transactions', () => {
+  const phonepe = findAppKnowledge('PhonePe kasa vapraycha?');
+  const amazon = findAppKnowledge('Amazon app how to use');
+  assert.equal(phonepe?.id, 'phonepe');
+  assert.match(phonepe!.safety, /UPI PIN/);
+  assert.equal(amazon?.id, 'amazon');
+});
+
+test('covers common transport and meeting apps', () => {
+  assert.equal(findAppKnowledge('How to use IRCTC?')?.id, 'irctc');
+  assert.equal(findAppKnowledge('Zoom app kasa use karaycha')?.id, 'zoom');
+});
+
+test('unknown Roman Marathi app questions get honest generic guidance', () => {
+  const entry = findAppKnowledge('MyNewApp kasa vapraycha?');
+  assert.equal(entry?.id, 'mynewapp');
+  assert.match(entry!.purpose, /विशिष्ट माहिती अजून स्थानिक ज्ञानसंचात नाही/);
+});
