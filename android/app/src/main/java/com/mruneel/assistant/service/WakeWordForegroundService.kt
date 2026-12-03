@@ -160,6 +160,9 @@ class WakeWordForegroundService : Service() {
         // 1. Haptic feedback pulse on Samsung Galaxy A15
         triggerHapticFeedback()
 
+        getSharedPreferences("mruneel_voice", Context.MODE_PRIVATE)
+            .edit().putString("pending_wake_word_text", spokenText).apply()
+
         // 2. Bring MRUNEEL MainActivity to foreground
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
