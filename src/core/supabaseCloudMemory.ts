@@ -20,8 +20,9 @@ interface CloudSession {
 }
 
 const SESSION_KEY = "mruneel_supabase_session_v1";
-const url = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
-const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
+const viteEnv = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env ?? {};
+const url = (viteEnv.VITE_SUPABASE_URL || "").replace(/\/$/, "");
+const publishableKey = viteEnv.VITE_SUPABASE_PUBLISHABLE_KEY || "";
 
 export function isCloudMemoryConfigured(): boolean {
   return Boolean(url && publishableKey);
