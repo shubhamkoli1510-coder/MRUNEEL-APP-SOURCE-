@@ -70,6 +70,38 @@ public class SystemControlPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setWakeWordListening(PluginCall call) {
+        Boolean enabled = call.getBoolean("enabled");
+        if (enabled == null) {
+            call.reject("enabled must be true or false");
+            return;
+        }
+        boolean optedIn = getContext().getSharedPreferences(
+                "mruneel_voice", android.content.Context.MODE_PRIVATE)
+                .getBoolean("wake_word_enabled", false);
+        if (!optedIn) {
+            call.reject("Wake-word service has not been explicitly enabled in Settings");
+            return;
+        }
+        try {
+            Intent serviceIntent = new Intent(getContext(), service.WakeWordForegroundService.class);
+            serviceIntent.setAction(enabled
+                    ? service.WakeWordForegroundService.ACTION_RESUME
+                    : service.WakeWordForegroundService.ACTION_PAUSE);
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                androidx.core.content.ContextCompat.startForegroundService(getContext(), serviceIntent);
+            } else {
+                getContext().startService(serviceIntent);
+            }
+            JSObject result = new JSObject();
+            result.put("listening", enabled);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Android could not update wake-word listening state", e);
+        }
+    }
+
+    @PluginMethod
     public void consumePendingWakeWordText(PluginCall call) {
         android.content.SharedPreferences prefs = getContext().getSharedPreferences(
                 "mruneel_voice", android.content.Context.MODE_PRIVATE);
