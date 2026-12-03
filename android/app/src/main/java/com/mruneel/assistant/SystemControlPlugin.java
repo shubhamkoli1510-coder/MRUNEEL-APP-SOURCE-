@@ -406,12 +406,12 @@ public class SystemControlPlugin extends Plugin {
             case "battery": intent = new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS); break;
             case "location": intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS); break;
             case "notifications":
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                     intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
                     intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
                 } else {
                     intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:" + getContext().getPackageName()));
+                            android.net.Uri.parse("package:" + getContext().getPackageName()));
                 }
                 break;
             default:
