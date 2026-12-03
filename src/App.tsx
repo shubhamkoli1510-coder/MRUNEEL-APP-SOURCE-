@@ -27,6 +27,7 @@ import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
 import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation, openInstalledAppByName, consumePendingWakeWordText, setNativeWakeWordListening } from './core/systemControl';
 import { parseAccessibilityVoiceAction, executeAccessibilityVoiceAction } from './core/androidAccessibilityVoice';
 import { parseDeviceControlIntent, executeDeviceControlIntent } from './core/deviceControlEngine';
+import { parseCapabilityQuestion, getCapabilityAnswer } from './core/capabilityEngine';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -170,6 +171,30 @@ export default function App() {
     setMessages(prev => [...prev, userMsg]);
     setAssistantState('thinking');
     setInterimVoiceText('');
+
+    // Capability and settings questions are answered locally, even without cloud access.
+    const capabilityQuestion = parseCapabilityQuestion(queryText);
+    if (capabilityQuestion) {
+      const spokenResponse = getCapabilityAnswer(capabilityQuestion, language);
+      const botReply: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: 'mruneel',
+        text: spokenResponse,
+        language,
+        timestamp: Date.now(),
+        isOfflineResponse: true,
+      };
+      setMessages(prev => [...prev, botReply]);
+      setAssistantState('speaking');
+      speechService.speak(
+        spokenResponse,
+        language,
+        settings.voiceSpeed,
+        settings.voicePitch,
+        () => setAssistantState('idle')
+      );
+      return;
+    }
 
     // Unified device-control commands are local and require an explicit user request.
     const deviceControlIntent = parseDeviceControlIntent(queryText);
