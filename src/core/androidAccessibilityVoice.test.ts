@@ -8,11 +8,12 @@ test('recognizes English and Marathi navigation commands', () => {
   assert.deepEqual(parseAccessibilityVoiceAction('recent apps'), { type: 'recents' });
   assert.deepEqual(parseAccessibilityVoiceAction('सूचना दाखव'), { type: 'notifications' });
 });
-test('recognizes settings and rejects unsupported gestures', () => {
+test('recognizes screen inspection, safe taps, and scroll gestures', () => {
   assert.deepEqual(parseAccessibilityVoiceAction('accessibility settings'), { type: 'open-settings' });
-  assert.equal(parseAccessibilityVoiceAction('scroll down'), null);
-  assert.equal(parseAccessibilityVoiceAction('वर स्क्रोल'), null);
-  assert.equal(parseAccessibilityVoiceAction('tap Settings'), null);
+  assert.deepEqual(parseAccessibilityVoiceAction('read screen'), { type: 'inspect-screen' });
+  assert.deepEqual(parseAccessibilityVoiceAction('scroll down'), { type: 'scroll', direction: 'forward' });
+  assert.deepEqual(parseAccessibilityVoiceAction('वर स्क्रोल'), { type: 'scroll', direction: 'backward' });
+  assert.deepEqual(parseAccessibilityVoiceAction('tap Settings'), { type: 'tap-label', label: 'Settings' });
 });
 test('rejects common dangerous actions and confirmation/permission labels', () => {
   for (const command of [
