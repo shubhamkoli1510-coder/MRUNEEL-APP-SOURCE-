@@ -24,13 +24,13 @@ export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceA
   if (/^(recent apps|open recents|recents|अलीकडील अॅप्स|recent apps दाखव)$/.test(normalized)) return { type: 'recents' };
   if (/^(notifications|show notifications|सूचना दाखव|notification panel)$/.test(normalized)) return { type: 'notifications' };
   if (/^(accessibility settings|open accessibility settings|अॅक्सेसिबिलिटी सेटिंग्स उघड|accessibility उघड)$/.test(normalized)) return { type: 'open-settings' };
-  if (/^(read screen|inspect screen|what is on screen|स्क्रीन वाच|स्क्रीनवर काय आहे)$/.test(normalized)) return { type: 'inspect-screen' };
+  if (/^(read screen|inspect screen|what is on screen|screen var kay ahe|screen vach|kay disat ahe|स्क्रीन वाच|स्क्रीनवर काय आहे)$/.test(normalized)) return { type: 'inspect-screen' };
   const tapMatch = normalized.match(/^(?:tap|click|press)\s+(.{1,100})$/);
   if (tapMatch && !isProtectedTapLabel(tapMatch[1])) return { type: 'tap-label', label: tapMatch[1].trim() };
-  const marathiTap = normalized.match(/^(?:टॅप कर|दाब)\s+(.{1,100})$/);
+  const marathiTap = normalized.match(/^(?:टॅप कर|दाब|tap kar|button dab)\s+(.{1,100})$/);
   if (marathiTap && !isProtectedTapLabel(marathiTap[1])) return { type: 'tap-label', label: marathiTap[1].trim() };
-  if (/^(scroll down|खाली स्क्रोल|खाली जा)$/.test(normalized)) return { type: 'scroll', direction: 'forward' };
-  if (/^(scroll up|वर स्क्रोल|वर जा)$/.test(normalized)) return { type: 'scroll', direction: 'backward' };
+  if (/^(scroll down|scroll khali|khali scroll|खाली स्क्रोल|खाली जा)$/.test(normalized)) return { type: 'scroll', direction: 'forward' };
+  if (/^(scroll up|scroll var|var scroll|वर स्क्रोल|वर जा)$/.test(normalized)) return { type: 'scroll', direction: 'backward' };
   return null;
 }
 
