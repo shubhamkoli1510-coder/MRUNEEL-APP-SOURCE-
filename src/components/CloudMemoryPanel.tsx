@@ -41,7 +41,7 @@ export const CloudMemoryPanel: React.FC<Props> = ({ memories, syncConsent, onCon
       const count = await syncCloudMemories(
         memories
           .filter((memory) => memory.category === "preference" || memory.category === "routine")
-          .map(({ key, value, category }) => ({ key, value, category })),
+          .map(({ key, value, category }) => ({ key, value, category: category as "preference" | "routine" })),
         syncConsent,
       );
       setMessage(`${count} preference/routine memories synced securely.`);
