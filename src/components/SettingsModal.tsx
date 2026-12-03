@@ -16,6 +16,7 @@ import { isPinConfigured, saveNewPin } from '../utils/security';
 import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
 import { CloudMemoryPanel } from './CloudMemoryPanel';
+import { setWakeWordForegroundServiceEnabled } from '../core/systemControl';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -41,6 +42,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   // Security state
   const [newPinInput, setNewPinInput] = useState('');
   const [pinChangeMsg, setPinChangeMsg] = useState('');
+  const [wakeWordStatus, setWakeWordStatus] = useState('');
 
   if (!isOpen) return null;
 
@@ -49,6 +51,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const updated = { ...settings, [key]: value };
     onUpdateSettings(updated);
     MemoryManager.saveSettings(updated);
+  };
+
+  const handleWakeWordToggle = async (enabled: boolean) => {
+    setWakeWordStatus('Wake-word service बदलत आहे...');
+    const result = await setWakeWordForegroundServiceEnabled(enabled);
+    setWakeWordStatus(result.message);
+    if (result.success) handleSettingChange('wakeWordEnabled', enabled);
   };
 
   const handleAddMemory = (e: React.FormEvent) => {
@@ -241,10 +250,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <input
                     type="checkbox"
                     checked={settings.wakeWordEnabled}
-                    onChange={e => handleSettingChange('wakeWordEnabled', e.target.checked)}
+                    onChange={e => { void handleWakeWordToggle(e.target.checked); }}
                     className="w-5 h-5 accent-amber-500 cursor-pointer"
                   />
                 </div>
+                {wakeWordStatus && <p className="text-[11px] text-amber-300/80">{wakeWordStatus}</p>}
                 <div className="flex items-center justify-between border-t border-amber-500/10 pt-2">
                   <div>
                     <span className="font-semibold text-amber-200">जार्व्हिस ऑडिओ इफेक्ट्स</span>
