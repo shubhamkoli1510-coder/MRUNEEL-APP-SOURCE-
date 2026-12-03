@@ -20,10 +20,7 @@ interface CloudSession {
 }
 
 const SESSION_KEY = "mruneel_supabase_session_v1";
-const viteEnv = import.meta.env as unknown as {
-  VITE_SUPABASE_URL?: string;
-  VITE_SUPABASE_PUBLISHABLE_KEY?: string;
-};
+const viteEnv = (import.meta as any).env ?? {};
 const url = (viteEnv.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 const publishableKey = viteEnv.VITE_SUPABASE_PUBLISHABLE_KEY || "";
 
