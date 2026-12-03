@@ -142,6 +142,48 @@ public class SystemControlPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openInstalledAppByName(PluginCall call) {
+        String requestedName = call.getString("appName", "");
+        if (requestedName == null || requestedName.trim().isEmpty() || requestedName.length() > 50) {
+            call.reject("Invalid app name");
+            return;
+        }
+        try {
+            Intent launcherQuery = new Intent(Intent.ACTION_MAIN, null);
+            launcherQuery.addCategory(Intent.CATEGORY_LAUNCHER);
+            java.util.List<android.content.pm.ResolveInfo> activities =
+                    getContext().getPackageManager().queryIntentActivities(launcherQuery, 0);
+            String requested = requestedName.trim().toLowerCase(java.util.Locale.ROOT);
+            android.content.pm.ResolveInfo match = null;
+            for (android.content.pm.ResolveInfo info : activities) {
+                if (info.activityInfo == null || info.activityInfo.packageName.equals(getContext().getPackageName())) continue;
+                CharSequence label = info.loadLabel(getContext().getPackageManager());
+                String visibleName = label == null ? "" : label.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                if (visibleName.equals(requested)) {
+                    match = info;
+                    break;
+                }
+                if (match == null && visibleName.startsWith(requested)) match = info;
+            }
+            if (match == null || match.activityInfo == null) {
+                call.reject("No installed launcher app matched the requested visible name");
+                return;
+            }
+            Intent launch = new Intent(Intent.ACTION_MAIN);
+            launch.addCategory(Intent.CATEGORY_LAUNCHER);
+            launch.setClassName(match.activityInfo.packageName, match.activityInfo.name);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(launch);
+            JSObject result = new JSObject();
+            result.put("opened", true);
+            result.put("appName", requestedName);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Android could not open the requested installed app", e);
+        }
+    }
+
+    @PluginMethod
     public void openApp(PluginCall call) {
         String appId = call.getString("appId", "");
         String packageName;
