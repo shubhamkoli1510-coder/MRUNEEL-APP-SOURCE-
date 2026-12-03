@@ -17,6 +17,7 @@ export interface OfflineAction {
     | 'SET_REMINDER'
     | 'OPEN_CAMERA'
     | 'OPEN_APP'
+    | 'OPEN_INSTALLED_APP'
     | 'OPEN_SCREEN'
     | 'ADJUST_VOLUME'
     | 'DIAL_NUMBER'
@@ -195,6 +196,19 @@ export function parseOfflineCommand(
     ['gmail', 'gmail'], ['जीमेल', 'gmail'],
     ['google maps', 'maps'], ['maps', 'maps'], ['नकाशे', 'maps']
   ];
+  const genericAppMatch = clean.match(/^(?:open|launch)\s+app\s+(.{2,50})$/i)
+    || clean.match(/^अॅप\s+उघड\s+(.{2,50})$/i)
+    || clean.match(/^app\s+(.{2,50})\s+उघड$/i);
+  if (genericAppMatch) {
+    const appName = genericAppMatch[1].trim();
+    return {
+      type: 'OPEN_INSTALLED_APP',
+      spokenResponse: lang === 'mr-IN' ? appName + ' अॅप शोधून उघडण्याचा प्रयत्न करतो.' : 'Looking for ' + appName + ' and opening it.',
+      payload: { appName },
+      actionTaken: 'Requested launch of installed app by visible launcher name',
+      newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+    };
+  }
   const requestedApp = appAliases.find(([alias]) => clean.includes(alias));
   if (requestedApp && /(?:open|launch|उघड|चालू कर|दाखव)/i.test(clean)) {
     return {
