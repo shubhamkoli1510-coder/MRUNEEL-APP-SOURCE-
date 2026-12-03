@@ -8,6 +8,7 @@ interface SystemControlNative {
   startWakeWordService(): Promise<{ enabled: boolean }>;
   stopWakeWordService(): Promise<{ enabled: boolean }>;
   consumePendingWakeWordText(): Promise<{ text: string }>;
+  setWakeWordListening(options: { enabled: boolean }): Promise<{ listening: boolean }>;
   openDialer(options: { phoneNumber: string }): Promise<{ opened: boolean }>;
   openSmsComposer(options: { phoneNumber: string; message: string }): Promise<{ opened: boolean }>;
 }
@@ -140,5 +141,14 @@ export async function consumePendingWakeWordText(): Promise<string> {
     return typeof result.text === 'string' ? result.text : '';
   } catch {
     return '';
+  }
+}
+
+export async function setNativeWakeWordListening(enabled: boolean): Promise<void> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
+  try {
+    await SystemControl.setWakeWordListening({ enabled });
+  } catch {
+    // The service may not be running yet; the explicit settings toggle controls startup.
   }
 }
