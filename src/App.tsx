@@ -25,6 +25,7 @@ import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
 import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation, openInstalledAppByName, consumePendingWakeWordText, setNativeWakeWordListening } from './core/systemControl';
+import { parseAccessibilityVoiceAction, executeAccessibilityVoiceAction } from './core/androidAccessibilityVoice';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -168,6 +169,31 @@ export default function App() {
     setMessages(prev => [...prev, userMsg]);
     setAssistantState('thinking');
     setInterimVoiceText('');
+
+    // Accessibility commands are executed locally and only on explicit user request.
+    const accessibilityAction = parseAccessibilityVoiceAction(queryText);
+    if (accessibilityAction) {
+      const spokenResponse = await executeAccessibilityVoiceAction(accessibilityAction);
+      const botReply: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: 'mruneel',
+        text: spokenResponse,
+        language,
+        timestamp: Date.now(),
+        isOfflineResponse: true,
+        actionsTaken: ['User-requested Android Accessibility action'],
+      };
+      setMessages(prev => [...prev, botReply]);
+      setAssistantState('speaking');
+      speechService.speak(
+        spokenResponse,
+        language,
+        settings.voiceSpeed,
+        settings.voicePitch,
+        () => setAssistantState('idle')
+      );
+      return;
+    }
 
     // Dual-Core Strategy: Check if Offline or Online
     const isOnline = navigator.onLine && !settings.offlineFirstMode;
