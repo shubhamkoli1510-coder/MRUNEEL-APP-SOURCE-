@@ -7,6 +7,7 @@ import {
 } from './marathiConversationalEngine';
 import { solveMathOrLogic } from './localMathAndReasoning';
 import { getLocalGeneralKnowledge } from './localGeneralKnowledge';
+import { findAppKnowledge, formatAppKnowledge } from '../core/appKnowledge';
 
 export interface OfflineAction {
   type:
@@ -121,6 +122,17 @@ export function parseOfflineCommand(
   const clean = text.toLowerCase().trim();
   const lang = detectLanguage(text, preferredLanguage);
   const honorific = context?.honorific || (lang === 'mr-IN' ? 'सर' : (lang === 'hi-IN' ? 'श्रीमान' : 'Sir'));
+
+  // APP KNOWLEDGE: explain common workflows locally without claiming arbitrary app control.
+  const appKnowledge = findAppKnowledge(clean);
+  if (appKnowledge) {
+    return {
+      type: 'GENERAL_RESPONSE',
+      spokenResponse: formatAppKnowledge(appKnowledge, lang),
+      actionTaken: 'Answered from the local app knowledge base; no third-party app was controlled',
+      newContext: { ...context?.conversationalContext, lastTopic: 'app_help', lastQuery: text }
+    };
+  }
 
   // 0. LOCAL SELF-KNOWLEDGE: identity, skills, and honest device-control inventory.
   // This must run before cloud fallback so MRUNEEL can explain itself offline.
