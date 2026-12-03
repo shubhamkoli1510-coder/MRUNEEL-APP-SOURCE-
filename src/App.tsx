@@ -23,7 +23,7 @@ import { deviceBridge } from './utils/deviceBridge';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
-import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation } from './core/systemControl';
+import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation, openInstalledAppByName } from './core/systemControl';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -165,7 +165,7 @@ export default function App() {
       conversationalContext,
       honorific: settings.honorific,
     });
-    const isDeviceLaunch = ['OPEN_APP', 'OPEN_SCREEN', 'ADJUST_VOLUME', 'DIAL_NUMBER', 'COMPOSE_SMS'].includes(preflight.type);
+    const isDeviceLaunch = ['OPEN_APP', 'OPEN_INSTALLED_APP', 'OPEN_SCREEN', 'ADJUST_VOLUME', 'DIAL_NUMBER', 'COMPOSE_SMS'].includes(preflight.type);
 
     if (!isOnline || isDeviceLaunch) {
       // Device launch intents are handled locally even while internet is available.
@@ -201,6 +201,10 @@ export default function App() {
         const result = await adjustMediaVolumeStep(direction);
         spokenResponse = result.message;
         if (result.success) actionsTaken.push('Android confirmed one-step media volume adjustment');
+      } else if (offlineResult.type === 'OPEN_INSTALLED_APP') {
+        const result = await openInstalledAppByName(String(offlineResult.payload?.appName || ''));
+        spokenResponse = result.message;
+        if (result.opened) actionsTaken.push('Android confirmed installed app launch request');
       } else if (offlineResult.type === 'OPEN_APP') {
         const appId = String(offlineResult.payload?.appId || '');
         const result = await openAllowlistedApp(appId);
