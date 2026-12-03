@@ -9,11 +9,11 @@ import {
 
 interface Props {
   memories: PersonalMemory[];
-  consent: boolean;
+  syncConsent: boolean;
   onConsentChange: (value: boolean) => void;
 }
 
-export const CloudMemoryPanel: React.FC<Props> = ({ memories, consent, onConsentChange }) => {
+export const CloudMemoryPanel: React.FC<Props> = ({ memories, syncConsent, onConsentChange }) => {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,7 +42,7 @@ export const CloudMemoryPanel: React.FC<Props> = ({ memories, consent, onConsent
         memories
           .filter((memory) => memory.category === "preference" || memory.category === "routine")
           .map(({ key, value, category }) => ({ key, value, category })),
-        consent,
+        syncConsent,
       );
       setMessage(`${count} preference/routine memories synced securely.`);
     } catch (error) {
@@ -63,7 +63,7 @@ export const CloudMemoryPanel: React.FC<Props> = ({ memories, consent, onConsent
       <label className="flex items-start gap-2 text-xs text-amber-200">
         <input
           type="checkbox"
-          checked={consent}
+          checked={syncConsent}
           onChange={(event) => onConsentChange(event.target.checked)}
           className="mt-0.5 accent-amber-500"
         />
@@ -91,7 +91,7 @@ export const CloudMemoryPanel: React.FC<Props> = ({ memories, consent, onConsent
             <button
               type="button"
               onClick={sync}
-              disabled={busy || !consent || !signedIn}
+              disabled={busy || !syncConsent || !signedIn}
               className="px-3 py-2 rounded-lg border border-amber-500/40 text-amber-200 text-xs disabled:opacity-40"
             >
               Sync approved memories
