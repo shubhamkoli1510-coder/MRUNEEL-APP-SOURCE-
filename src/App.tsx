@@ -23,6 +23,7 @@ import { deviceBridge } from './utils/deviceBridge';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
+import { openAllowlistedApp, openAllowedSystemScreen } from './core/systemControl';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -182,7 +183,17 @@ export default function App() {
         actionsTaken.push(`भावना: ${offlineResult.detectedEmotion}`);
       }
 
-      if (offlineResult.type === 'TOGGLE_TORCH') {
+      if (offlineResult.type === 'OPEN_APP') {
+        const appId = String(offlineResult.payload?.appId || '');
+        const result = await openAllowlistedApp(appId);
+        spokenResponse = result.message;
+        if (result.opened) actionsTaken.push('Android confirmed app launch request');
+      } else if (offlineResult.type === 'OPEN_SCREEN') {
+        const target = String(offlineResult.payload?.target || '');
+        const result = await openAllowedSystemScreen(target);
+        spokenResponse = result.message;
+        if (result.opened) actionsTaken.push('Android confirmed screen launch request');
+      } else if (offlineResult.type === 'TOGGLE_TORCH') {
         const next = offlineResult.payload?.state as boolean;
         const confirmed = await deviceBridge.toggleTorch(next);
         setIsTorchActive(confirmed);
@@ -229,7 +240,7 @@ export default function App() {
       setAssistantState('speaking');
 
       speechService.speak(
-        offlineResult.spokenResponse,
+        spokenResponse,
         language,
         settings.voiceSpeed,
         settings.voicePitch,
@@ -302,6 +313,16 @@ export default function App() {
         const actionsTaken: string[] = ['स्थानिक ऑफलाइन कोर'];
         if (fallback.actionTaken) {
           actionsTaken.push(fallback.actionTaken);
+        }
+
+        if (fallback.type === 'OPEN_APP') {
+          const result = await openAllowlistedApp(String(fallback.payload?.appId || ''));
+          spokenText = result.message;
+          if (result.opened) actionsTaken.push('Android confirmed app launch request');
+        } else if (fallback.type === 'OPEN_SCREEN') {
+          const result = await openAllowedSystemScreen(String(fallback.payload?.target || ''));
+          spokenText = result.message;
+          if (result.opened) actionsTaken.push('Android confirmed screen launch request');
         }
 
         // If the query was purely online-dependent and failed to connect
