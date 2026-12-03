@@ -401,6 +401,11 @@ public class SystemControlPlugin extends Plugin {
             case "camera": intent = new Intent("android.media.action.IMAGE_CAPTURE"); break;
             case "dialer": intent = new Intent(Intent.ACTION_DIAL); break;
             case "messages": intent = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")); break;
+            case "display": intent = new Intent(Settings.ACTION_DISPLAY_SETTINGS); break;
+            case "sound": intent = new Intent(Settings.ACTION_SOUND_SETTINGS); break;
+            case "battery": intent = new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS); break;
+            case "location": intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS); break;
+            case "notifications": intent = new Intent(Settings.ACTION_NOTIFICATION_SETTINGS); break;
             default:
                 call.reject("System screen is not in the MRUNEEL allowlist");
                 return;
