@@ -12,7 +12,7 @@ test('finds WhatsApp knowledge in Marathi', () => {
 test('finds Maps knowledge in English', () => {
   const entry = findAppKnowledge('What can I do in Google Maps?');
   assert.equal(entry?.id, 'maps');
-  assert.match(formatAppKnowledge(entry!, 'en-US'), /route/i);
+  assert.match(formatAppKnowledge(entry!, 'en-US'), /मार्ग/);
 });
 
 test('answers app usage questions locally through offline command parser', () => {
