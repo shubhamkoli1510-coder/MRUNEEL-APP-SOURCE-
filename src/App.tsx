@@ -123,7 +123,7 @@ export default function App() {
     const consumeNativeWake = async () => {
       const spoken = await consumePendingWakeWordText();
       if (!spoken.trim()) return;
-      const command = spoken.replace(/^(?:hey\\s+)?(?:mruneel|mrunil|मृणील|मृणाल)[,\\s]*/i, '').trim();
+      const command = spoken.replace(/^(?:hey\s+)?(?:mruneel|mrunil|मृणील|मृणाल)[,\s]*/i, '').trim();
       if (command) handleUserQuery(command);
       else startVoiceListening();
     };
