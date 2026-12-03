@@ -70,6 +70,54 @@ public class SystemControlPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void startWakeWordService(PluginCall call) {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(
+                getContext(), android.Manifest.permission.RECORD_AUDIO)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            call.reject("Microphone permission is required before enabling wake-word listening");
+            return;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && androidx.core.content.ContextCompat.checkSelfPermission(
+                getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            call.reject("Notification permission is required for visible background microphone service");
+            return;
+        }
+        try {
+            getContext().getSharedPreferences("mruneel_voice", android.content.Context.MODE_PRIVATE)
+                    .edit().putBoolean("wake_word_enabled", true).apply();
+            Intent serviceIntent = new Intent(getContext(), service.WakeWordForegroundService.class);
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                androidx.core.content.ContextCompat.startForegroundService(getContext(), serviceIntent);
+            } else {
+                getContext().startService(serviceIntent);
+            }
+            JSObject result = new JSObject();
+            result.put("enabled", true);
+            call.resolve(result);
+        } catch (Exception e) {
+            getContext().getSharedPreferences("mruneel_voice", android.content.Context.MODE_PRIVATE)
+                    .edit().putBoolean("wake_word_enabled", false).apply();
+            call.reject("Android could not start the visible wake-word service", e);
+        }
+    }
+
+    @PluginMethod
+    public void stopWakeWordService(PluginCall call) {
+        try {
+            getContext().getSharedPreferences("mruneel_voice", android.content.Context.MODE_PRIVATE)
+                    .edit().putBoolean("wake_word_enabled", false).apply();
+            getContext().stopService(new Intent(getContext(), service.WakeWordForegroundService.class));
+            JSObject result = new JSObject();
+            result.put("enabled", false);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Android could not stop the wake-word service", e);
+        }
+    }
+
+    @PluginMethod
     public void adjustMediaVolumeStep(PluginCall call) {
         Integer direction = call.getInt("direction");
         if (direction == null || (direction != 1 && direction != -1)) {
