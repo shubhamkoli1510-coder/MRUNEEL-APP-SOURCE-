@@ -84,10 +84,10 @@ public class SystemControlPlugin extends Plugin {
             return;
         }
         try {
-            Intent serviceIntent = new Intent(getContext(), service.WakeWordForegroundService.class);
+            Intent serviceIntent = new Intent(getContext(), com.mruneel.assistant.service.WakeWordForegroundService.class);
             serviceIntent.setAction(enabled
-                    ? service.WakeWordForegroundService.ACTION_RESUME
-                    : service.WakeWordForegroundService.ACTION_PAUSE);
+                    ? com.mruneel.assistant.service.WakeWordForegroundService.ACTION_RESUME
+                    : com.mruneel.assistant.service.WakeWordForegroundService.ACTION_PAUSE);
             if (android.os.Build.VERSION.SDK_INT >= 26) {
                 androidx.core.content.ContextCompat.startForegroundService(getContext(), serviceIntent);
             } else {
@@ -130,7 +130,7 @@ public class SystemControlPlugin extends Plugin {
         try {
             getContext().getSharedPreferences("mruneel_voice", android.content.Context.MODE_PRIVATE)
                     .edit().putBoolean("wake_word_enabled", true).apply();
-            Intent serviceIntent = new Intent(getContext(), service.WakeWordForegroundService.class);
+            Intent serviceIntent = new Intent(getContext(), com.mruneel.assistant.service.WakeWordForegroundService.class);
             if (android.os.Build.VERSION.SDK_INT >= 26) {
                 androidx.core.content.ContextCompat.startForegroundService(getContext(), serviceIntent);
             } else {
@@ -151,7 +151,7 @@ public class SystemControlPlugin extends Plugin {
         try {
             getContext().getSharedPreferences("mruneel_voice", android.content.Context.MODE_PRIVATE)
                     .edit().putBoolean("wake_word_enabled", false).apply();
-            getContext().stopService(new Intent(getContext(), service.WakeWordForegroundService.class));
+            getContext().stopService(new Intent(getContext(), com.mruneel.assistant.service.WakeWordForegroundService.class));
             JSObject result = new JSObject();
             result.put("enabled", false);
             call.resolve(result);
