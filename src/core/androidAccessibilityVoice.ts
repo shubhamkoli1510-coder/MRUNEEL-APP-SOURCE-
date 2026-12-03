@@ -2,21 +2,14 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export type AccessibilityVoiceAction =
   | { type: 'back' | 'home' | 'recents' | 'notifications' }
-  | { type: 'scroll'; direction: 'up' | 'down' }
-  | { type: 'tap-label'; label: string }
   | { type: 'open-settings' };
 
 interface AccessibilityNativePlugin {
-  status(): Promise<{ enabled: boolean }>;
-  openSettings(): Promise<{ opened: boolean }>;
-  globalAction(options: { action: string }): Promise<{ success: boolean; action: string }>;
-  scroll(options: { direction: 'up' | 'down' }): Promise<{ success: boolean; direction: string }>;
-  tapLabel(options: { label: string }): Promise<{ success: boolean; label: string }>;
+  getStatus(): Promise<{ accessibilityEnabled: boolean; accessibilityConnected: boolean }>;
+  openAccessibilitySettings(): Promise<void>;
+  performAllowedAction(options: { action: string }): Promise<{ success: boolean }>;
 }
-const NativeAccessibility = registerPlugin<AccessibilityNativePlugin>('MruneelAccessibility');
-
-// Conservative, multilingual blocking for risky tap targets.
-const UNSAFE_TAP_LABEL = /\b(delete|remove|send|share|pay|payment|purchase|buy|call|dial|logout|log out|sign out|uninstall|erase|reset|confirm|submit|allow|accept|grant|approve|continue|proceed|ok|okay|yes|done|save|install|enable|disable|permission|password|passcode|otp|verification|transfer|withdraw|cancel subscription)\b|(?:हटव|हटवा|मिटव|पाठव|शेअर|सेंड|कॉल|फोन|खरेदी|पैसे|पेमेंट|परवानगी|मान्य|स्वीकार|पुष्टी|होय|हो|ठीक|चालू ठेव|पुढे|सबमिट|जतन|सेव्ह|इन्स्टॉल|अनइन्स्टॉल|बंद कर|उघड कर|पासवर्ड|ओटीपी|रद्द|डिलीट)/i;
+const NativeAccessibility = registerPlugin<AccessibilityNativePlugin>('SystemControl');
 
 export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceAction | null {
   const normalized = text.trim().toLowerCase().replace(/[.!?]+$/g, '');
@@ -24,15 +17,8 @@ export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceA
   if (/^(home|go home|होम|होमला जा|मुख्य स्क्रीन)$/.test(normalized)) return { type: 'home' };
   if (/^(recent apps|open recents|recents|अलीकडील अॅप्स|recent apps दाखव)$/.test(normalized)) return { type: 'recents' };
   if (/^(notifications|show notifications|सूचना दाखव|notification panel)$/.test(normalized)) return { type: 'notifications' };
-  if (/^(scroll up|वर स्क्रोल|वर जा)$/.test(normalized)) return { type: 'scroll', direction: 'up' };
-  if (/^(scroll down|खाली स्क्रोल|खाली जा)$/.test(normalized)) return { type: 'scroll', direction: 'down' };
-  const labelMatch = normalized.match(/^(?:tap|click|press|टॅप|दाब)\s+(.{1,120})$/);
-  if (labelMatch) {
-    const label = labelMatch[1].trim();
-    if (!label || UNSAFE_TAP_LABEL.test(label)) return null;
-    return { type: 'tap-label', label };
-  }
   if (/^(accessibility settings|open accessibility settings|अॅक्सेसिबिलिटी सेटिंग्स उघड|accessibility उघड)$/.test(normalized)) return { type: 'open-settings' };
+  // Scroll gestures and label taps are intentionally not exposed: the native service does not implement them.
   return null;
 }
 
