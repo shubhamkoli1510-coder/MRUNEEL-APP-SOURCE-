@@ -15,6 +15,7 @@ import { MemoryManager } from '../utils/memoryManager';
 import { isPinConfigured, saveNewPin } from '../utils/security';
 import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
+import { CloudMemoryPanel } from './CloudMemoryPanel';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -275,6 +276,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* TAB 2: AI PERSONAL MEMORY */}
           {activeTab === 'memory' && (
             <div className="space-y-4">
+              <CloudMemoryPanel
+                memories={memories}
+                consent={settings.cloudMemoryConsent}
+                onConsentChange={(value) => handleSettingChange('cloudMemoryConsent', value)}
+              />
               <div className="p-3 bg-amber-950/20 border border-amber-500/20 rounded-xl text-xs text-amber-300">
                 <p>
                   मृणील या स्मृती वापरून तुम्हाला वैयक्तिकृत उत्तरे देतो. ही माहिती थेट तुमच्या फोनमध्ये सुरक्षित साठवली जाते.
