@@ -24,7 +24,7 @@ import { deviceBridge } from './utils/deviceBridge';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
-import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation, openInstalledAppByName, consumePendingWakeWordText } from './core/systemControl';
+import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation, openInstalledAppByName, consumePendingWakeWordText, setNativeWakeWordListening } from './core/systemControl';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -130,6 +130,7 @@ export default function App() {
 
     if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
       speechService.stopWakeWordListener();
+      void setNativeWakeWordListening(settings.wakeWordEnabled && !isLocked && !showCamera && assistantState === 'idle');
       const onNativeWake = () => { void consumeNativeWake(); };
       window.addEventListener('mruneelWakeWord', onNativeWake);
       void consumeNativeWake();
