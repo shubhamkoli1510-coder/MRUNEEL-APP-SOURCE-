@@ -42,7 +42,7 @@ export function findAppKnowledge(question: string): AppKnowledgeEntry | null {
     .filter(item => {
       const name = item.name.toLocaleLowerCase();
       if (/^[a-z0-9 ]+$/i.test(name)) {
-        const escaped = name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\    .filter(item => clean.includes(item.name.toLocaleLowerCase()))');
+        const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(clean);
       }
       return clean.includes(name);
@@ -51,9 +51,9 @@ export function findAppKnowledge(question: string): AppKnowledgeEntry | null {
   if (entry) return entry;
 
   // Generic fallback for any other named app: teach safe navigation without inventing app-specific features.
-  const unknownMatch = clean.match(/(?:how to use|what can i do in)\\s+(.{2,40}?)(?:\\s+app)?[?!.]*$/i)
-    || clean.match(/^(.{2,40}?)\\s+(?:app|अॅप)\\s+(?:कसं|कसे|कसा|वापरायचं|वापरायचे|use|help)/i)
-    || clean.match(/^(.{2,40}?)\\s+(?:कसं|कसे)\\s+वापरायचं/i);
+  const unknownMatch = clean.match(/(?:how to use|what can i do in)\s+(.{2,40}?)(?:\s+app)?[?!.]*$/i)
+    || clean.match(/^(.{2,40}?)\s+(?:app|अॅप)\s+(?:कसं|कसे|कसा|वापरायचं|वापरायचे|use|help)/i)
+    || clean.match(/^(.{2,40}?)\s+(?:कसं|कसे)\s+वापरायचं/i);
   const appName = unknownMatch?.[1]?.trim();
   if (!appName || /^(?:this|that|the|an?)$/i.test(appName)) return null;
   return {
