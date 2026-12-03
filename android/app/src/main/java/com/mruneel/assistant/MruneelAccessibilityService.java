@@ -134,15 +134,13 @@ public class MruneelAccessibilityService extends AccessibilityService {
 
     private static boolean isProtectedActionLabel(String label) {
         String value = label == null ? "" : label.toLowerCase(Locale.ROOT);
-        String[] blocked = {
-                "delete", "send", "pay", "confirm", "allow", "accept", "install",
-                "save", "yes", "ok", "grant", "permission", "buy", "purchase",
-                "transfer", "share", "remove", "logout", "log out", "submit", "call",
+        if (value.matches(".*\\b(delete|send|pay|confirm|allow|accept|install|save|yes|ok|grant|permission|buy|purchase|transfer|share|remove|logout|log out|submit|call|continue)\\b.*")) return true;
+        String[] localizedBlocked = {
                 "हटवा", "पाठवा", "पैसे भरा", "खरेदी", "परवानगी", "मान्य करा",
-                "होय", "जतन करा", "काढून टाका"
+                "होय", "जतन करा", "काढून टाका", "पुढे"
         };
-        for (String term : blocked) {
-            if (value.equals(term) || value.contains(term)) return true;
+        for (String term : localizedBlocked) {
+            if (value.contains(term)) return true;
         }
         return false;
     }
