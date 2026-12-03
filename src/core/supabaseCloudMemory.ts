@@ -90,6 +90,41 @@ export async function consumeCloudMemorySignInLink(): Promise<boolean> {
   return true;
 }
 
+async function getValidSession(): Promise<CloudSession> {
+  const session = readSession();
+  if (!session) throw new Error("Sign in to MRUNEEL Cloud Memory first.");
+  const now = Math.floor(Date.now() / 1000);
+  if (session.expires_at > now + 60) return session;
+
+  const response = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ refresh_token: session.refresh_token }),
+  });
+  if (!response.ok) {
+    clearCloudMemorySession();
+    throw new Error("Your cloud sign-in expired. Please sign in again.");
+  }
+  const refreshed = await response.json() as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+    user?: { id?: string };
+  };
+  if (!refreshed.access_token || !refreshed.refresh_token || !refreshed.user?.id) {
+    clearCloudMemorySession();
+    throw new Error("Could not refresh cloud sign-in. Please sign in again.");
+  }
+  const next: CloudSession = {
+    access_token: refreshed.access_token,
+    refresh_token: refreshed.refresh_token,
+    expires_at: now + Number(refreshed.expires_in || 3600),
+    user_id: refreshed.user.id,
+  };
+  saveSession(next);
+  return next;
+}
+
 export function hasCloudMemorySession(): boolean {
   const session = readSession();
   return Boolean(session && session.expires_at > Math.floor(Date.now() / 1000));
@@ -102,10 +137,7 @@ export async function syncCloudMemories(
 ): Promise<number> {
   if (!explicitConsent) throw new Error("Cloud memory sync requires explicit consent.");
   if (!isCloudMemoryConfigured()) throw new Error("Cloud memory is not configured in this build.");
-  const session = readSession();
-  if (!session || session.expires_at <= Math.floor(Date.now() / 1000)) {
-    throw new Error("Sign in to MRUNEEL Cloud Memory first.");
-  }
+  const session = await getValidSession();
   const rows = memories
     .filter((item) => (item.category === "preference" || item.category === "routine"))
     .map((item) => ({
