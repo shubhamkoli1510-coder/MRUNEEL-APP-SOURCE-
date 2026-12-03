@@ -70,6 +70,54 @@ public class SystemControlPlugin extends Plugin {
         call.resolve(result);
     }
 
+
+    @PluginMethod
+    public void getVisibleScreenLabels(PluginCall call) {
+        if (!MruneelAccessibilityService.isConnected()) {
+            call.reject("MRUNEEL Accessibility service is not enabled");
+            return;
+        }
+        try {
+            JSArray labels = new JSArray();
+            for (String label : MruneelAccessibilityService.readVisibleLabels()) {
+                labels.put(label);
+            }
+            JSObject result = new JSObject();
+            result.put("labels", labels);
+            result.put("count", labels.length());
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Could not read visible screen labels", e);
+        }
+    }
+
+    @PluginMethod
+    public void tapVisibleLabel(PluginCall call) {
+        String label = call.getString("label", "");
+        if (label == null || label.trim().isEmpty() || label.length() > 100) {
+            call.reject("A visible button label of up to 100 characters is required");
+            return;
+        }
+        boolean success = MruneelAccessibilityService.tapVisibleLabel(label);
+        JSObject result = new JSObject();
+        result.put("success", success);
+        if (!success) result.put("reason", "No unique, safe, clickable exact label was found");
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void scrollVisibleScreen(PluginCall call) {
+        String direction = call.getString("direction", "");
+        if (!"forward".equals(direction) && !"backward".equals(direction)) {
+            call.reject("Scroll direction must be forward or backward");
+            return;
+        }
+        boolean success = MruneelAccessibilityService.scrollVisibleScreen("forward".equals(direction));
+        JSObject result = new JSObject();
+        result.put("success", success);
+        call.resolve(result);
+    }
+
     @PluginMethod
     public void setWakeWordListening(PluginCall call) {
         Boolean enabled = call.getBoolean("enabled");
