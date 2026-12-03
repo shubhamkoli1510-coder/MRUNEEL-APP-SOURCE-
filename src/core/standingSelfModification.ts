@@ -28,11 +28,11 @@ const MAX_FILE_CHARS = 20_000;
 const MAX_TOTAL_CHARS = 50_000;
 
 function safeCorePath(path: string): boolean {
-  const normalized = path.trim().replace(/\\\\/g, "/");
+  const normalized = path.trim().split(String.fromCharCode(92)).join("/");
+  const segments = normalized.split("/");
+  const denied = new Set(["security", "auth", "permission", "permissions", "devicebridge", "offlineengine", "speechservice", "memorymanager", "lockscreen"]);
   return normalized.startsWith("src/core/") &&
-    !normalized.split("/").some((part) => !part || part === "." || part === "..") &&
-    !/(^|\\/)(security|auth|permissions?|devicebridge|offlineengine|speechservice|memorymanager|lockscreen)(\\.|$)/i.test(normalized) &&
-    !/(^|\\/)\\.env(?:$|[./])/i.test(normalized);
+    !segments.some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".env" || denied.has(part.replace(/\.[^.]+$/, "").toLowerCase()));
 }
 
 function validateCoreSnapshot(task: string, files: CodingLabSourceFile[]): string | null {
@@ -56,9 +56,7 @@ function validateCoreSnapshot(task: string, files: CodingLabSourceFile[]): strin
  * deny-network sandbox. Authorization is limited to src/core; no Git writes,
  * source replacement, merge, deployment, or release occurs here.
  */
-export async function runStandingSelfModification(
-  input: StandingSelfModificationInput,
-): Promise<StandingSelfModificationResult> {
+export async function runStandingSelfModification(input: StandingSelfModificationInput): Promise<StandingSelfModificationResult> {
   if (input.authorizationMode !== "standing-safe-self-modification") {
     return { status: "blocked", reason: "Standing authorization mode is required.", sandbox: null, liveApplyEnabled: false };
   }
@@ -71,11 +69,8 @@ export async function runStandingSelfModification(
     authorizationMode: input.authorizationMode,
     files: initialChangedPaths.map((path) => ({ path, content: "validated by exact source snapshot and unified diff" })),
   });
-  if (!initialPolicy.allowed) {
-    return { status: "blocked", reason: initialPolicy.errors.join(" "), sandbox: null, liveApplyEnabled: false };
-  }
-  if (initialChangedPaths.some((path) => !safeCorePath(path))) {
-    return { status: "blocked", reason: "Initial proposal changes a path outside src/core.", sandbox: null, liveApplyEnabled: false };
+  if (!initialPolicy.allowed || initialChangedPaths.some((path) => !safeCorePath(path))) {
+    return { status: "blocked", reason: initialPolicy.errors.join(" ") || "Initial proposal changes a path outside src/core.", sandbox: null, liveApplyEnabled: false };
   }
 
   const result = await runSandboxRepairLoop({
@@ -86,8 +81,6 @@ export async function runStandingSelfModification(
     driver: input.driver,
     maxRepairRounds: Math.min(2, Math.max(0, input.maxRepairRounds ?? 2)),
     timeoutSeconds: input.timeoutSeconds,
-    // The standing authorization covers only the exact bounded sandbox plan.
-    // Each generated repair is rechecked before the loop can accept it.
     requestApproval: async (request) => request.planHash.length === 64 &&
       request.changedPaths.length > 0 && request.changedPaths.every(safeCorePath),
     proposeRepair: async (repairInput) => {
@@ -103,6 +96,5 @@ export async function runStandingSelfModification(
       return policy.allowed ? candidate : null;
     },
   });
-
   return { status: result.status, reason: null, sandbox: result, liveApplyEnabled: false };
 }
