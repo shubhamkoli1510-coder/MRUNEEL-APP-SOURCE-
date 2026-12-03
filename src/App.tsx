@@ -26,6 +26,7 @@ import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
 import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation, openInstalledAppByName, consumePendingWakeWordText, setNativeWakeWordListening } from './core/systemControl';
 import { parseAccessibilityVoiceAction, executeAccessibilityVoiceAction } from './core/androidAccessibilityVoice';
+import { parseDeviceControlIntent, executeDeviceControlIntent } from './core/deviceControlEngine';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -169,6 +170,31 @@ export default function App() {
     setMessages(prev => [...prev, userMsg]);
     setAssistantState('thinking');
     setInterimVoiceText('');
+
+    // Unified device-control commands are local and require an explicit user request.
+    const deviceControlIntent = parseDeviceControlIntent(queryText);
+    if (deviceControlIntent) {
+      const spokenResponse = await executeDeviceControlIntent(deviceControlIntent);
+      const botReply: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: 'mruneel',
+        text: spokenResponse,
+        language,
+        timestamp: Date.now(),
+        isOfflineResponse: true,
+        actionsTaken: ['User-requested Android Device Control Engine action'],
+      };
+      setMessages(prev => [...prev, botReply]);
+      setAssistantState('speaking');
+      speechService.speak(
+        spokenResponse,
+        language,
+        settings.voiceSpeed,
+        settings.voicePitch,
+        () => setAssistantState('idle')
+      );
+      return;
+    }
 
     // Accessibility commands are executed locally and only on explicit user request.
     const accessibilityAction = parseAccessibilityVoiceAction(queryText);
