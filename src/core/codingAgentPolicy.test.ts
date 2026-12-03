@@ -29,7 +29,7 @@ test("blocks protected and non-src paths", () => {
 });
 
 test("blocks credentials and duplicate paths", () => {
-  const secret = validateCodingAgentProposal({ ...valid, files: [{ path: "src/config.ts", content: "const key = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCDEF';" }] });
+  const secret = validateCodingAgentProposal({ ...valid, files: [{ path: "src/config.ts", content: "const key = '" + "ghp_" + "abcdefghijklmnopqrstuvwxyz0123456789ABCDEF';" }] });
   assert.equal(secret.allowed, false);
   const duplicate = validateCodingAgentProposal({ ...valid, files: [valid.files[0], valid.files[0]] });
   assert.equal(duplicate.allowed, false);
@@ -65,7 +65,7 @@ test("standing authorization does not override secret scanning, size limits, or 
   const autonomous = {
     task: "Fix a local TypeScript logic bug",
     authorizationMode: "standing-safe-self-modification" as const,
-    files: [{ path: "src/core/exampleEngine.ts", content: "const token = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCDEF';" }],
+    files: [{ path: "src/core/exampleEngine.ts", content: "const token = '" + "ghp_" + "abcdefghijklmnopqrstuvwxyz0123456789ABCDEF';" }],
   };
   assert.equal(validateCodingAgentProposal(autonomous).allowed, false);
   assert.equal(validateCodingAgentProposal({ ...valid, approved: false }).allowed, false);
