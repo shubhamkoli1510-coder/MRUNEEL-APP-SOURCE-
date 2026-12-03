@@ -39,7 +39,14 @@ export function findAppKnowledge(question: string): AppKnowledgeEntry | null {
   if (!asksHow) return null;
   const entry = APP_KNOWLEDGE
     .flatMap(app => app.names.map(name => ({ app, name })))
-    .filter(item => clean.includes(item.name.toLocaleLowerCase()))
+    .filter(item => {
+      const name = item.name.toLocaleLowerCase();
+      if (/^[a-z0-9 ]+$/i.test(name)) {
+        const escaped = name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\    .filter(item => clean.includes(item.name.toLocaleLowerCase()))');
+        return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(clean);
+      }
+      return clean.includes(name);
+    })
     .sort((a, b) => b.name.length - a.name.length)[0]?.app;
   if (entry) return entry;
 
