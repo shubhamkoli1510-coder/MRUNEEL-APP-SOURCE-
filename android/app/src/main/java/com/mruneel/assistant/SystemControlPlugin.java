@@ -69,6 +69,64 @@ public class SystemControlPlugin extends Plugin {
         call.resolve(result);
     }
 
+    @PluginMethod
+    public void openApp(PluginCall call) {
+        String appId = call.getString("appId", "");
+        String packageName;
+        switch (appId) {
+            case "whatsapp": packageName = "com.whatsapp"; break;
+            case "youtube": packageName = "com.google.android.youtube"; break;
+            case "chrome": packageName = "com.android.chrome"; break;
+            case "gmail": packageName = "com.google.android.gm"; break;
+            case "maps": packageName = "com.google.android.apps.maps"; break;
+            default:
+                call.reject("App is not in the MRUNEEL launch allowlist");
+                return;
+        }
+        try {
+            Intent launch = getContext().getPackageManager().getLaunchIntentForPackage(packageName);
+            if (launch == null) {
+                call.reject("The selected app is not installed or Android did not expose its launch intent");
+                return;
+            }
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(launch);
+            JSObject result = new JSObject();
+            result.put("opened", true);
+            result.put("appId", appId);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Android could not launch the selected app", e);
+        }
+    }
+
+    @PluginMethod
+    public void openSystemScreen(PluginCall call) {
+        String target = call.getString("target", "");
+        Intent intent;
+        switch (target) {
+            case "settings": intent = new Intent(Settings.ACTION_SETTINGS); break;
+            case "wifi": intent = new Intent(Settings.ACTION_WIFI_SETTINGS); break;
+            case "bluetooth": intent = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS); break;
+            case "camera": intent = new Intent("android.media.action.IMAGE_CAPTURE"); break;
+            case "dialer": intent = new Intent(Intent.ACTION_DIAL); break;
+            case "messages": intent = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")); break;
+            default:
+                call.reject("System screen is not in the MRUNEEL allowlist");
+                return;
+        }
+        try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject result = new JSObject();
+            result.put("opened", true);
+            result.put("target", target);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Android could not open the requested system screen", e);
+        }
+    }
+
     private boolean isAccessibilityEnabled() {
         String enabled = Settings.Secure.getString(
                 getContext().getContentResolver(),
