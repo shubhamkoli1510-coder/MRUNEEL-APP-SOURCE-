@@ -40,7 +40,7 @@
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="MRUNEEL"
+        android:label="JARVIS"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
@@ -50,7 +50,7 @@
             android:name=".MainActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:exported="true"
-            android:label="MRUNEEL"
+            android:label="JARVIS"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
             android:theme="@style/AppTheme.NoActionBarLaunch">
@@ -74,11 +74,10 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
-
         <!-- User-enabled accessibility automation. Never auto-enable; Android requires explicit consent. -->
         <service
             android:name=".accessibility.MruneelAccessibilityService"
-            android:label="MRUNEEL Accessibility"
+            android:label="JARVIS Accessibility"
             android:description="@string/mruneel_accessibility_description"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
@@ -96,5 +95,4 @@
             android:exported="false" />
 
     </application>
-
 </manifest>

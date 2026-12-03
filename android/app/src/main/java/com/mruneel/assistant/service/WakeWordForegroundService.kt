@@ -39,6 +39,7 @@ class WakeWordForegroundService : Service() {
     private var serviceStarted = false
 
     private val wakePatterns = listOf(
+        "jarvis", "jarvish", "जार्विस", "जार्विश",
         "mruneel", "mrunil", "mrunal", "runeel",
         "मृणील", "मृणाल", "म्रुनील", "मरुनिल", "मृणिल", "हे मृणील"
     )
@@ -178,8 +179,8 @@ class WakeWordForegroundService : Service() {
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("MRUNEEL AI Active")
-            .setContentText("मृणील व्हॉइस कोर सक्रिय आहे • Say 'Mruneel'")
+            .setContentTitle("JARVIS AI Active")
+            .setContentText("जार्विस व्हॉइस कोर सक्रिय आहे • Say 'Jarvis'")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
@@ -191,7 +192,7 @@ class WakeWordForegroundService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "MRUNEEL Background Assistant Service",
+                "JARVIS Background Assistant Service",
                 NotificationManager.IMPORTANCE_LOW
             )
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)

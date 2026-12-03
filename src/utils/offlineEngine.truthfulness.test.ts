@@ -33,3 +33,19 @@ test("alarm request without a time asks for clarification instead of defaulting"
   assert.equal(result.payload?.time, undefined);
   assert.match(result.spokenResponse, /what time/i);
 });
+
+
+test("answers JARVIS identity without cloud access", () => {
+  const result = parseOfflineCommand("तुझं नाव काय?", "mr-IN");
+  assert.equal(result.type, "GENERAL_RESPONSE");
+  assert.match(result.spokenResponse, /मी JARVIS आहे/);
+  assert.doesNotMatch(result.spokenResponse, /MRUNEEL|मृणील/);
+});
+
+test("explains supported phone controls offline without claiming permissions", () => {
+  const result = parseOfflineCommand("तुझ्याकडे माझ्या फोनचे कोणते कंट्रोल आहेत?", "mr-IN");
+  assert.equal(result.type, "GENERAL_RESPONSE");
+  assert.match(result.spokenResponse, /Accessibility/);
+  assert.match(result.spokenResponse, /परवानगी/);
+  assert.match(result.spokenResponse, /JARVIS|फोन/);
+});
