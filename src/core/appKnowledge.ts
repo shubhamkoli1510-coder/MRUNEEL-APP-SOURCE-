@@ -41,7 +41,27 @@ export function findAppKnowledge(question: string): AppKnowledgeEntry | null {
     .flatMap(app => app.names.map(name => ({ app, name })))
     .filter(item => clean.includes(item.name.toLocaleLowerCase()))
     .sort((a, b) => b.name.length - a.name.length)[0]?.app;
-  return entry ?? null;
+  if (entry) return entry;
+
+  // Generic fallback for any other named app: teach safe navigation without inventing app-specific features.
+  const unknownMatch = clean.match(/(?:how to use|what can i do in)\\s+(.{2,40}?)(?:\\s+app)?[?!.]*$/i)
+    || clean.match(/^(.{2,40}?)\\s+(?:app|अॅप)\\s+(?:कसं|कसे|कसा|वापरायचं|वापरायचे|use|help)/i)
+    || clean.match(/^(.{2,40}?)\\s+(?:कसं|कसे)\\s+वापरायचं/i);
+  const appName = unknownMatch?.[1]?.trim();
+  if (!appName || /^(?:this|that|the|an?)$/i.test(appName)) return null;
+  return {
+    id: appName,
+    names: [appName],
+    purpose: 'या अॅपची विशिष्ट माहिती अजून स्थानिक ज्ञानसंचात नाही.',
+    workflows: [
+      'अॅप उघडून त्याचे Home, Search आणि Menu पर्याय समजून घेणे',
+      'काम करण्यापूर्वी योग्य खाते आणि स्क्रीन तपासणे',
+      'Settings मधील permissions, privacy आणि notifications पाहणे',
+      'फॉर्म किंवा कृती submit करण्यापूर्वी तपशील पुन्हा तपासणे',
+      'स्क्रीनवर दिसणारा पर्याय सांगितल्यास MRUNEEL कडून पुढचे मार्गदर्शन घेणे'
+    ],
+    safety: 'पासवर्ड, OTP, पेमेंट, मेसेज पाठवणे, delete आणि account/security बदल वापरकर्त्याच्या पुष्टीशिवाय करू नयेत.'
+  };
 }
 
 export function formatAppKnowledge(entry: AppKnowledgeEntry, language: 'mr-IN' | 'hi-IN' | 'en-US' = 'mr-IN'): string {
