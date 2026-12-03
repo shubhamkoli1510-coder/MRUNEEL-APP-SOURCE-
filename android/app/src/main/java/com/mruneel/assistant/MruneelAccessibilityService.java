@@ -49,14 +49,12 @@ public class MruneelAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) return labels;
         Set<String> unique = new LinkedHashSet<>();
+        service.traversalCount = 0;
         service.collectVisibleLabels(root, 0, 0, unique);
+        service.traversalCount = 0;
         root.recycle();
         labels.addAll(unique);
         return labels;
-    }
-
-    private void collectVisibleLabels(AccessibilityNodeInfo node, int depth, int[] count, Set<String> labels) {
-        // This overload is not used; retained only to keep traversal state local below.
     }
 
     private void collectVisibleLabels(AccessibilityNodeInfo node, int depth, int ignored, Set<String> labels) {
@@ -90,6 +88,7 @@ public class MruneelAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) return false;
         List<AccessibilityNodeInfo> matches = new ArrayList<>();
+        service.traversalCount = 0;
         service.findExactLabelMatches(root, requestedLabel.trim(), 0, matches);
         boolean success = false;
         if (matches.size() == 1) {
@@ -138,6 +137,7 @@ public class MruneelAccessibilityService extends AccessibilityService {
         if (service == null) return false;
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) return false;
+        service.traversalCount = 0;
         boolean success = service.scrollFirstContainer(root, forward, 0);
         root.recycle();
         service.traversalCount = 0;
