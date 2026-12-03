@@ -164,6 +164,7 @@ class WakeWordForegroundService : Service() {
         val now = System.currentTimeMillis()
         if (now - lastWakeTriggeredAt < 8000L) return
         lastWakeTriggeredAt = now
+        listeningPaused = true
         isListening = false
         try {
             speechRecognizer?.cancel()
