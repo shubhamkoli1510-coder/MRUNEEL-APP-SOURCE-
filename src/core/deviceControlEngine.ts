@@ -23,7 +23,7 @@ const SCREEN_COMMANDS: Array<{ target: string; patterns: RegExp[] }> = [
 ];
 
 export function parseDeviceControlIntent(input: string): DeviceControlIntent | null {
-  const value = input.trim().toLowerCase().replace(/[.!?]+$/g, '').replace(/\\s+/g, ' ');
+  const value = input.trim().toLowerCase().replace(/[.!?]+$/g, '').replace(/\s+/g, ' ');
   if (/^(?:open )?(?:developer options|developer settings)$|^developer options उघड$|^डेव्हलपर ऑप्शन्स उघड$/.test(value)) {
     return { type: 'developer-options' };
   }
@@ -32,7 +32,7 @@ export function parseDeviceControlIntent(input: string): DeviceControlIntent | n
   for (const item of SCREEN_COMMANDS) {
     if (item.patterns.some(pattern => pattern.test(value))) return { type: 'open-screen', target: item.target };
   }
-  const app = value.match(/^(?:open app|launch app|अॅप उघड|app ughad)\\s+(.{1,50})$/);
+  const app = value.match(/^(?:open app|launch app|अॅप उघड|app ughad)\s+(.{1,50})$/);
   if (app) return { type: 'open-app', appName: app[1].trim() };
   return null;
 }
