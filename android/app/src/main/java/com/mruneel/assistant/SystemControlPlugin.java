@@ -70,6 +70,35 @@ public class SystemControlPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void adjustMediaVolumeStep(PluginCall call) {
+        Integer direction = call.getInt("direction");
+        if (direction == null || (direction != 1 && direction != -1)) {
+            call.reject("Volume direction must be exactly 1 or -1");
+            return;
+        }
+        try {
+            android.media.AudioManager audio = (android.media.AudioManager)
+                    getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
+            if (audio == null) {
+                call.reject("Android audio service is unavailable");
+                return;
+            }
+            audio.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    direction == 1
+                            ? android.media.AudioManager.ADJUST_RAISE
+                            : android.media.AudioManager.ADJUST_LOWER,
+                    android.media.AudioManager.FLAG_SHOW_UI);
+            JSObject result = new JSObject();
+            result.put("success", true);
+            result.put("direction", direction);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Android could not adjust media volume", e);
+        }
+    }
+
+    @PluginMethod
     public void openApp(PluginCall call) {
         String appId = call.getString("appId", "");
         String packageName;
