@@ -25,10 +25,10 @@ test('does not mistake ordinary app name mention for a how-to request', () => {
   assert.equal(findAppKnowledge('I opened WhatsApp'), null);
 });
 
-test('provides honest generic guidance for an app outside the built-in catalog', () => {
+test('provides specific payment guidance for PhonePe', () => {
   const entry = findAppKnowledge('PhonePe app कसं वापरायचं?');
   assert.equal(entry?.id, 'phonepe');
-  assert.match(formatAppKnowledge(entry!, 'mr-IN'), /स्थानिक ज्ञानसंचात नाही/);
+  assert.match(formatAppKnowledge(entry!, 'mr-IN'), /UPI/);
   assert.match(entry!.safety, /पेमेंट/);
 });
 
