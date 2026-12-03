@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   Camera,
   Bell,
@@ -23,7 +24,7 @@ import { deviceBridge } from './utils/deviceBridge';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
-import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation, openInstalledAppByName } from './core/systemControl';
+import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation, openInstalledAppByName, consumePendingWakeWordText } from './core/systemControl';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -117,9 +118,24 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Continuous Wake Word Listener: active only while MRUNEEL is idle.
-  // Automatically rearms after command capture and assistant speech completion.
+  // Android uses the explicit native foreground service; web speech wake listening is disabled there to prevent two microphones.
   useEffect(() => {
+    const consumeNativeWake = async () => {
+      const spoken = await consumePendingWakeWordText();
+      if (!spoken.trim()) return;
+      const command = spoken.replace(/^(?:hey\\s+)?(?:mruneel|mrunil|मृणील|मृणाल)[,\\s]*/i, '').trim();
+      if (command) handleUserQuery(command);
+      else startVoiceListening();
+    };
+
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
+      speechService.stopWakeWordListener();
+      const onNativeWake = () => { void consumeNativeWake(); };
+      window.addEventListener('mruneelWakeWord', onNativeWake);
+      void consumeNativeWake();
+      return () => window.removeEventListener('mruneelWakeWord', onNativeWake);
+    }
+
     if (isLocked || !settings.wakeWordEnabled || showCamera || assistantState !== 'idle') {
       speechService.stopWakeWordListener();
       return;
@@ -127,18 +143,13 @@ export default function App() {
 
     speechService.startWakeWordListener(
       extractedCommand => {
-        if (extractedCommand) {
-          handleUserQuery(extractedCommand);
-        } else {
-          startVoiceListening();
-        }
+        if (extractedCommand) handleUserQuery(extractedCommand);
+        else startVoiceListening();
       },
       language
     );
 
-    return () => {
-      speechService.stopWakeWordListener();
-    };
+    return () => speechService.stopWakeWordListener();
   }, [isLocked, settings.wakeWordEnabled, language, showCamera, assistantState]);
 
   // Execute Voice Command or Query
