@@ -9,6 +9,9 @@ import {
   X,
   Volume2,
   Lock,
+  AppWindow,
+  RefreshCw,
+  ExternalLink,
 } from 'lucide-react';
 import { AssistantSettings, PersonalMemory, SupportedLanguage } from '../types/assistant';
 import { MemoryManager } from '../utils/memoryManager';
@@ -16,7 +19,7 @@ import { isPinConfigured, saveNewPin } from '../utils/security';
 import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
 import { CloudMemoryPanel } from './CloudMemoryPanel';
-import { setWakeWordForegroundServiceEnabled } from '../core/systemControl';
+import { setWakeWordForegroundServiceEnabled, getInstalledAppNames, openInstalledAppByName } from '../core/systemControl';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -31,7 +34,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   onUpdateSettings,
 }) => {
-  const [activeTab, setActiveTab] = useState<'voice' | 'memory' | 'security'>('voice');
+  const [activeTab, setActiveTab] = useState<'voice' | 'memory' | 'security' | 'apps'>('voice');
   const [memories, setMemories] = useState<PersonalMemory[]>(() => MemoryManager.getMemories());
 
   // Form states for memory
@@ -43,6 +46,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [newPinInput, setNewPinInput] = useState('');
   const [pinChangeMsg, setPinChangeMsg] = useState('');
   const [wakeWordStatus, setWakeWordStatus] = useState('');
+  const [installedApps, setInstalledApps] = useState<string[]>([]);
+  const [appsStatus, setAppsStatus] = useState('फोनमधील अॅप्सची यादी पाहण्यासाठी Refresh दाब.');
+  const [launchingApp, setLaunchingApp] = useState('');
 
   if (!isOpen) return null;
 
@@ -58,6 +64,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const result = await setWakeWordForegroundServiceEnabled(enabled);
     setWakeWordStatus(result.message);
     if (result.success) handleSettingChange('wakeWordEnabled', enabled);
+  };
+
+  const handleRefreshApps = async () => {
+    setAppsStatus('फोनमधील launcher apps शोधत आहे...');
+    const result = await getInstalledAppNames();
+    setInstalledApps(result.apps);
+    setAppsStatus(result.message);
+  };
+
+  const handleLaunchApp = async (appName: string) => {
+    setLaunchingApp(appName);
+    const result = await openInstalledAppByName(appName);
+    setAppsStatus(result.message);
+    setLaunchingApp('');
   };
 
   const handleAddMemory = (e: React.FormEvent) => {
@@ -133,6 +153,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             }`}
           >
             <Brain className="w-4 h-4" /> एआय स्मृती (Memory)
+          </button>
+
+          <button
+            onClick={() => { soundFx.playKeyClick(); setActiveTab('apps'); }}
+            className={`flex-1 py-2.5 text-xs font-mono font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+              activeTab === 'apps'
+                ? 'text-amber-300 border-b-2 border-amber-400 bg-amber-950/30'
+                : 'text-amber-500/60 hover:text-amber-400'
+            }`}
+          >
+            <AppWindow className="w-4 h-4" /> अॅप्स
           </button>
 
           <button
@@ -362,6 +393,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* TAB: INSTALLED APPS */}
+          {activeTab === 'apps' && (
+            <div className="space-y-3 text-xs text-amber-200">
+              <div className="p-3.5 rounded-xl hud-panel space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="font-bold text-amber-300 font-mono">फोनमधील अॅप्स</div>
+                    <p className="text-[11px] text-amber-500/70 mt-1">यादी फक्त फोनवर मागणी केल्यावर वाचली जाते; MRUNEEL ती सर्व्हरवर पाठवत नाही.</p>
+                  </div>
+                  <button onClick={handleRefreshApps} className="shrink-0 px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-black font-bold flex items-center gap-1">
+                    <RefreshCw className="w-3.5 h-3.5" /> Refresh
+                  </button>
+                </div>
+                <p aria-live="polite" className="text-[11px] text-amber-300/90">{appsStatus}</p>
+              </div>
+              {installedApps.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {installedApps.map(appName => (
+                    <div key={appName} className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-black/60 border border-amber-500/20">
+                      <span className="truncate text-amber-200">{appName}</span>
+                      <button
+                        onClick={() => handleLaunchApp(appName)}
+                        disabled={!!launchingApp}
+                        className="shrink-0 px-2.5 py-1.5 rounded-md border border-amber-500/40 text-amber-300 hover:bg-amber-950/50 disabled:opacity-40 flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3 h-3" /> {launchingApp === appName ? 'उघडत आहे' : 'Open'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
