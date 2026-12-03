@@ -23,7 +23,7 @@ import { deviceBridge } from './utils/deviceBridge';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
-import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep } from './core/systemControl';
+import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation } from './core/systemControl';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -165,7 +165,7 @@ export default function App() {
       conversationalContext,
       honorific: settings.honorific,
     });
-    const isDeviceLaunch = preflight.type === 'OPEN_APP' || preflight.type === 'OPEN_SCREEN';
+    const isDeviceLaunch = ['OPEN_APP', 'OPEN_SCREEN', 'ADJUST_VOLUME', 'DIAL_NUMBER', 'COMPOSE_SMS'].includes(preflight.type);
 
     if (!isOnline || isDeviceLaunch) {
       // Device launch intents are handled locally even while internet is available.
@@ -185,7 +185,18 @@ export default function App() {
         actionsTaken.push(`भावना: ${offlineResult.detectedEmotion}`);
       }
 
-      if (offlineResult.type === 'ADJUST_VOLUME') {
+      if (offlineResult.type === 'DIAL_NUMBER') {
+        const result = await openDialerForConfirmation(String(offlineResult.payload?.phoneNumber || ''));
+        spokenResponse = result.message;
+        if (result.opened) actionsTaken.push('Dialer opened; user must confirm call');
+      } else if (offlineResult.type === 'COMPOSE_SMS') {
+        const result = await openSmsComposerForConfirmation(
+          String(offlineResult.payload?.phoneNumber || ''),
+          String(offlineResult.payload?.message || '')
+        );
+        spokenResponse = result.message;
+        if (result.opened) actionsTaken.push('SMS composer opened; user must confirm send');
+      } else if (offlineResult.type === 'ADJUST_VOLUME') {
         const direction = Number(offlineResult.payload?.direction);
         const result = await adjustMediaVolumeStep(direction);
         spokenResponse = result.message;
