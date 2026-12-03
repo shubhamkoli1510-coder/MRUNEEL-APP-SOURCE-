@@ -18,6 +18,7 @@ export interface OfflineAction {
     | 'OPEN_CAMERA'
     | 'OPEN_APP'
     | 'OPEN_SCREEN'
+    | 'ADJUST_VOLUME'
     | 'LOCK_SYSTEM'
     | 'MATHEMATICS'
     | 'GENERAL_KNOWLEDGE'
@@ -235,6 +236,26 @@ export function parseOfflineCommand(
         newContext: { ...context?.conversationalContext, lastTopic: 'alarm' }
       };
     }
+  }
+
+  // 1.5 MEDIA VOLUME: bounded one-step adjustment only.
+  if (/^(?:volume up|increase volume|आवाज वाढव|आवाज मोठा कर)$/.test(clean)) {
+    return {
+      type: 'ADJUST_VOLUME',
+      spokenResponse: lang === 'mr-IN' ? 'मीडिया आवाज एक पायरी वाढवतो.' : 'Increasing media volume by one step.',
+      payload: { direction: 1 },
+      actionTaken: 'Media volume +1 step',
+      newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+    };
+  }
+  if (/^(?:volume down|decrease volume|आवाज कमी कर|आवाज लहान कर)$/.test(clean)) {
+    return {
+      type: 'ADJUST_VOLUME',
+      spokenResponse: lang === 'mr-IN' ? 'मीडिया आवाज एक पायरी कमी करतो.' : 'Decreasing media volume by one step.',
+      payload: { direction: -1 },
+      actionTaken: 'Media volume -1 step',
+      newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+    };
   }
 
   // 2. BATTERY & SYSTEM TELEMETRY
