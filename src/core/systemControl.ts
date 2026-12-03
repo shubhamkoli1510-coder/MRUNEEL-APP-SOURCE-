@@ -4,6 +4,8 @@ interface SystemControlNative {
   openApp(options: { appId: string }): Promise<{ opened: boolean; appId: string }>;
   openSystemScreen(options: { target: string }): Promise<{ opened: boolean; target: string }>;
   adjustMediaVolumeStep(options: { direction: 1 | -1 }): Promise<{ success: boolean; direction: number }>;
+  openDialer(options: { phoneNumber: string }): Promise<{ opened: boolean }>;
+  openSmsComposer(options: { phoneNumber: string; message: string }): Promise<{ opened: boolean }>;
 }
 
 const SystemControl = registerPlugin<SystemControlNative>('SystemControl');
@@ -53,5 +55,41 @@ export async function adjustMediaVolumeStep(direction: number): Promise<{ succes
       : { success: false, message: 'Android ने volume बदलल्याची पुष्टी दिली नाही.' };
   } catch {
     return { success: false, message: 'Android media volume बदलू शकला नाही.' };
+  }
+}
+
+function validPhoneNumber(phoneNumber: string): boolean {
+  return /^\+?\d{7,15}$/.test(phoneNumber);
+}
+
+export async function openDialerForConfirmation(phoneNumber: string): Promise<{ opened: boolean; message: string }> {
+  if (!validPhoneNumber(phoneNumber)) return { opened: false, message: 'फोन नंबर योग्य नाही.' };
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+    return { opened: false, message: 'Dialer सुविधा Android APK मध्येच उपलब्ध आहे.' };
+  }
+  try {
+    const result = await SystemControl.openDialer({ phoneNumber });
+    return result.opened
+      ? { opened: true, message: 'Dialer उघडला आहे. नंबर तपासून Call तूच दाब.' }
+      : { opened: false, message: 'Dialer उघडता आला नाही.' };
+  } catch {
+    return { opened: false, message: 'Android Dialer उघडू शकला नाही.' };
+  }
+}
+
+export async function openSmsComposerForConfirmation(phoneNumber: string, message: string): Promise<{ opened: boolean; message: string }> {
+  if (!validPhoneNumber(phoneNumber) || !message.trim() || message.length > 500) {
+    return { opened: false, message: 'फोन नंबर किंवा SMS मजकूर योग्य नाही.' };
+  }
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+    return { opened: false, message: 'SMS composer Android APK मध्येच उपलब्ध आहे.' };
+  }
+  try {
+    const result = await SystemControl.openSmsComposer({ phoneNumber, message });
+    return result.opened
+      ? { opened: true, message: 'SMS तयार आहे. मजकूर तपासून Send तूच दाब; अजून पाठवलेला नाही.' }
+      : { opened: false, message: 'SMS composer उघडता आला नाही.' };
+  } catch {
+    return { opened: false, message: 'Android Messages उघडू शकला नाही.' };
   }
 }
