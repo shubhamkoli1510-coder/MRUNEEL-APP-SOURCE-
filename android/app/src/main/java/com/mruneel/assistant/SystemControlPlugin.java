@@ -99,6 +99,49 @@ public class SystemControlPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openDialer(PluginCall call) {
+        String phoneNumber = call.getString("phoneNumber", "");
+        if (phoneNumber == null || !phoneNumber.matches("^\\+?[0-9]{7,15}$")) {
+            call.reject("Invalid phone number");
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_DIAL,
+                    android.net.Uri.parse("tel:" + android.net.Uri.encode(phoneNumber)));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject result = new JSObject();
+            result.put("opened", true);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Android dialer could not be opened", e);
+        }
+    }
+
+    @PluginMethod
+    public void openSmsComposer(PluginCall call) {
+        String phoneNumber = call.getString("phoneNumber", "");
+        String message = call.getString("message", "");
+        if (phoneNumber == null || !phoneNumber.matches("^\\+?[0-9]{7,15}$")
+                || message == null || message.trim().isEmpty() || message.length() > 500) {
+            call.reject("Invalid phone number or SMS message");
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_SENDTO,
+                    android.net.Uri.parse("smsto:" + android.net.Uri.encode(phoneNumber)));
+            intent.putExtra("sms_body", message);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject result = new JSObject();
+            result.put("opened", true);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Android SMS composer could not be opened", e);
+        }
+    }
+
+    @PluginMethod
     public void openApp(PluginCall call) {
         String appId = call.getString("appId", "");
         String packageName;
