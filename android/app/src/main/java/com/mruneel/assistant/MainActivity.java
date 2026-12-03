@@ -20,4 +20,17 @@ public class MainActivity extends BridgeActivity {
         // Do not auto-start a second native microphone listener here.
 
     }
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("WAKE_WORD_TRIGGERED", false)) {
+            try {
+                getBridge().triggerJSEvent("mruneelWakeWord", "window", "{}");
+            } catch (Exception ignored) {
+                // The pending transcript remains in SharedPreferences for app startup to consume.
+            }
+        }
+    }
+
 }
