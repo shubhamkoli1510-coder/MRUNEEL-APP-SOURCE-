@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 interface SystemControlNative {
   openApp(options: { appId: string }): Promise<{ opened: boolean; appId: string }>;
+  openInstalledAppByName(options: { appName: string }): Promise<{ opened: boolean; appName: string }>;
   openSystemScreen(options: { target: string }): Promise<{ opened: boolean; target: string }>;
   adjustMediaVolumeStep(options: { direction: 1 | -1 }): Promise<{ success: boolean; direction: number }>;
   openDialer(options: { phoneNumber: string }): Promise<{ opened: boolean }>;
@@ -91,5 +92,21 @@ export async function openSmsComposerForConfirmation(phoneNumber: string, messag
       : { opened: false, message: 'SMS composer उघडता आला नाही.' };
   } catch {
     return { opened: false, message: 'Android Messages उघडू शकला नाही.' };
+  }
+}
+
+export async function openInstalledAppByName(appName: string): Promise<{ opened: boolean; message: string }> {
+  const name = appName.trim();
+  if (!name || name.length > 50) return { opened: false, message: 'अॅपचं नाव योग्य नाही.' };
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+    return { opened: false, message: 'Installed app launch Android APK मध्येच उपलब्ध आहे.' };
+  }
+  try {
+    const result = await SystemControl.openInstalledAppByName({ appName: name });
+    return result.opened
+      ? { opened: true, message: name + ' उघडण्याची विनंती Android ने स्वीकारली.' }
+      : { opened: false, message: name + ' नावाचं launcher app सापडलं नाही.' };
+  } catch {
+    return { opened: false, message: name + ' अॅप उघडता आलं नाही.' };
   }
 }
