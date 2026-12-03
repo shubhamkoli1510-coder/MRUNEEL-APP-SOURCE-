@@ -23,7 +23,7 @@ import { deviceBridge } from './utils/deviceBridge';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
-import { openAllowlistedApp, openAllowedSystemScreen } from './core/systemControl';
+import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep } from './core/systemControl';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -185,7 +185,12 @@ export default function App() {
         actionsTaken.push(`भावना: ${offlineResult.detectedEmotion}`);
       }
 
-      if (offlineResult.type === 'OPEN_APP') {
+      if (offlineResult.type === 'ADJUST_VOLUME') {
+        const direction = Number(offlineResult.payload?.direction);
+        const result = await adjustMediaVolumeStep(direction);
+        spokenResponse = result.message;
+        if (result.success) actionsTaken.push('Android confirmed one-step media volume adjustment');
+      } else if (offlineResult.type === 'OPEN_APP') {
         const appId = String(offlineResult.payload?.appId || '');
         const result = await openAllowlistedApp(appId);
         spokenResponse = result.message;
