@@ -84,3 +84,21 @@ test('recognizes allowlisted YouTube launcher in Marathi', () => {
   assert.equal(result.type, 'OPEN_APP');
   assert.equal(result.payload?.appId, 'youtube');
 });
+
+test('call request opens dialer only and never places a call', () => {
+  const result = parseOfflineCommand('call 9876543210');
+  assert.equal(result.type, 'DIAL_NUMBER');
+  assert.equal(result.payload?.phoneNumber, '9876543210');
+});
+
+test('SMS request opens a draft and never sends automatically', () => {
+  const result = parseOfflineCommand('send sms to 9876543210 message Hello there');
+  assert.equal(result.type, 'COMPOSE_SMS');
+  assert.equal(result.payload?.phoneNumber, '9876543210');
+  assert.equal(result.payload?.message, 'Hello there');
+});
+
+test('rejects short call numbers', () => {
+  const result = parseOfflineCommand('call 123');
+  assert.notEqual(result.type, 'DIAL_NUMBER');
+});
