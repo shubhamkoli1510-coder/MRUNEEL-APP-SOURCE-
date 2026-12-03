@@ -47,6 +47,8 @@ jobs:
         run: npm run lint
       - name: Decision engine unit tests
         run: npm test
+      - name: Standing self-modification sandbox tests
+        run: npx tsx --test src/core/standingSelfModification.test.ts
       - name: Production build
         run: npm run build
 
@@ -74,5 +76,7 @@ jobs:
         run: npm install --legacy-peer-deps
       - name: Type-check
         run: npm run lint
+      - name: Standing self-modification sandbox tests
+        run: npx tsx --test src/core/standingSelfModification.test.ts
       - name: Production build
         run: npm run build
