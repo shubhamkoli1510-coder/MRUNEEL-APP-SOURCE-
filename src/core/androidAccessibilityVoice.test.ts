@@ -7,6 +7,7 @@ test('recognizes English and Marathi navigation commands', () => {
   assert.deepEqual(parseAccessibilityVoiceAction('होमला जा'), { type: 'home' });
   assert.deepEqual(parseAccessibilityVoiceAction('recent apps'), { type: 'recents' });
   assert.deepEqual(parseAccessibilityVoiceAction('सूचना दाखव'), { type: 'notifications' });
+  assert.deepEqual(parseAccessibilityVoiceAction('quick settings उघड'), { type: 'quick-settings' });
 });
 test('recognizes screen inspection, safe taps, and scroll gestures', () => {
   assert.deepEqual(parseAccessibilityVoiceAction('accessibility settings'), { type: 'open-settings' });
