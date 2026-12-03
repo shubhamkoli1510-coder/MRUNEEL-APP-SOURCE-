@@ -70,6 +70,17 @@ public class SystemControlPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void consumePendingWakeWordText(PluginCall call) {
+        android.content.SharedPreferences prefs = getContext().getSharedPreferences(
+                "mruneel_voice", android.content.Context.MODE_PRIVATE);
+        String text = prefs.getString("pending_wake_word_text", "");
+        prefs.edit().remove("pending_wake_word_text").apply();
+        JSObject result = new JSObject();
+        result.put("text", text == null ? "" : text);
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void startWakeWordService(PluginCall call) {
         if (androidx.core.content.ContextCompat.checkSelfPermission(
                 getContext(), android.Manifest.permission.RECORD_AUDIO)
