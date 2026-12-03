@@ -61,6 +61,7 @@ on:
       - feature/mruneel-android-keystore-device-identity-phase1
       - feature/jarvis-single-clean-build-phase55
       - feature/mruneel-device-challenge-verifier-phase1
+      - integration/jarvis-self-development-safe
   pull_request:
     branches:
       - feature/mruneel-safe-launchers-phase1
