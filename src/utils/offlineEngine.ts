@@ -169,7 +169,7 @@ export function parseOfflineCommand(
       spokenResponse: lang === 'mr-IN' ? requestedApp[1] + ' उघडण्याचा प्रयत्न करतो.' : 'Opening ' + requestedApp[1] + '.',
       payload: { appId: requestedApp[1] },
       actionTaken: 'App launch requested: ' + requestedApp[1],
-      newContext: { ...context?.conversationalContext, lastTopic: 'device' }
+      newContext: { ...context?.conversationalContext, lastTopic: 'general' }
     };
   }
   const screenAliases: Array<[RegExp, string]> = [
@@ -187,7 +187,7 @@ export function parseOfflineCommand(
       spokenResponse: lang === 'mr-IN' ? 'Android ' + requestedScreen[1] + ' स्क्रीन उघडतो.' : 'Opening Android ' + requestedScreen[1] + '.',
       payload: { target: requestedScreen[1] },
       actionTaken: 'System screen requested: ' + requestedScreen[1],
-      newContext: { ...context?.conversationalContext, lastTopic: 'device' }
+      newContext: { ...context?.conversationalContext, lastTopic: 'general' }
     };
   }
 
