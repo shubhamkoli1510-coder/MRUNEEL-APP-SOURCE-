@@ -159,15 +159,17 @@ export default function App() {
 
     // Dual-Core Strategy: Check if Offline or Online
     const isOnline = navigator.onLine && !settings.offlineFirstMode;
+    const preflight = parseOfflineCommand(queryText, language, {
+      batteryLevel: telemetry.batteryLevel,
+      isCharging: telemetry.isCharging,
+      conversationalContext,
+      honorific: settings.honorific,
+    });
+    const isDeviceLaunch = preflight.type === 'OPEN_APP' || preflight.type === 'OPEN_SCREEN';
 
-    if (!isOnline) {
-      // Execute Autonomous Offline Engine with conversational & emotional intelligence
-      const offlineResult = parseOfflineCommand(queryText, language, {
-        batteryLevel: telemetry.batteryLevel,
-        isCharging: telemetry.isCharging,
-        conversationalContext,
-        honorific: settings.honorific,
-      });
+    if (!isOnline || isDeviceLaunch) {
+      // Device launch intents are handled locally even while internet is available.
+      const offlineResult = preflight;
 
       if (offlineResult.newContext) {
         setConversationalContext(offlineResult.newContext);
