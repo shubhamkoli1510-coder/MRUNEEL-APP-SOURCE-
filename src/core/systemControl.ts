@@ -7,6 +7,7 @@ interface SystemControlNative {
   adjustMediaVolumeStep(options: { direction: 1 | -1 }): Promise<{ success: boolean; direction: number }>;
   startWakeWordService(): Promise<{ enabled: boolean }>;
   stopWakeWordService(): Promise<{ enabled: boolean }>;
+  consumePendingWakeWordText(): Promise<{ text: string }>;
   openDialer(options: { phoneNumber: string }): Promise<{ opened: boolean }>;
   openSmsComposer(options: { phoneNumber: string; message: string }): Promise<{ opened: boolean }>;
 }
@@ -129,5 +130,15 @@ export async function setWakeWordForegroundServiceEnabled(enabled: boolean): Pro
   } catch (error) {
     const detail = error instanceof Error ? error.message : '';
     return { success: false, message: detail || 'Microphone आणि Notifications परवानगी तपासून पुन्हा प्रयत्न कर.' };
+  }
+}
+
+export async function consumePendingWakeWordText(): Promise<string> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return '';
+  try {
+    const result = await SystemControl.consumePendingWakeWordText();
+    return typeof result.text === 'string' ? result.text : '';
+  } catch {
+    return '';
   }
 }
