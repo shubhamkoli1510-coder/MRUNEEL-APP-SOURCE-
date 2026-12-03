@@ -3,6 +3,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 interface SystemControlNative {
   openApp(options: { appId: string }): Promise<{ opened: boolean; appId: string }>;
   openSystemScreen(options: { target: string }): Promise<{ opened: boolean; target: string }>;
+  adjustMediaVolumeStep(options: { direction: 1 | -1 }): Promise<{ success: boolean; direction: number }>;
 }
 
 const SystemControl = registerPlugin<SystemControlNative>('SystemControl');
@@ -37,5 +38,20 @@ export async function openAllowedSystemScreen(target: string): Promise<{ opened:
       : { opened: false, message: 'Android ने स्क्रीन उघडल्याची पुष्टी दिली नाही.' };
   } catch {
     return { opened: false, message: 'Android ही स्क्रीन उघडू शकला नाही.' };
+  }
+}
+
+export async function adjustMediaVolumeStep(direction: number): Promise<{ success: boolean; message: string }> {
+  if (direction !== 1 && direction !== -1) return { success: false, message: 'फक्त एक पायरी volume बदलता येतो.' };
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+    return { success: false, message: 'Volume control Android APK मध्येच उपलब्ध आहे.' };
+  }
+  try {
+    const result = await SystemControl.adjustMediaVolumeStep({ direction });
+    return result.success
+      ? { success: true, message: direction === 1 ? 'मीडिया आवाज एक पायरी वाढवला.' : 'मीडिया आवाज एक पायरी कमी केला.' }
+      : { success: false, message: 'Android ने volume बदलल्याची पुष्टी दिली नाही.' };
+  } catch {
+    return { success: false, message: 'Android media volume बदलू शकला नाही.' };
   }
 }
