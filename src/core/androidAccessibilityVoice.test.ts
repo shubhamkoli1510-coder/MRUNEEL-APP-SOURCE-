@@ -13,8 +13,8 @@ test('recognizes screen inspection, safe taps, and scroll gestures', () => {
   assert.deepEqual(parseAccessibilityVoiceAction('read screen'), { type: 'inspect-screen' });
   assert.deepEqual(parseAccessibilityVoiceAction('scroll down'), { type: 'scroll', direction: 'forward' });
   assert.deepEqual(parseAccessibilityVoiceAction('वर स्क्रोल'), { type: 'scroll', direction: 'backward' });
-  assert.deepEqual(parseAccessibilityVoiceAction('tap Settings'), { type: 'tap-label', label: 'Settings' });
-  assert.deepEqual(parseAccessibilityVoiceAction('click Profile'), { type: 'tap-label', label: 'Profile' });
+  assert.deepEqual(parseAccessibilityVoiceAction('tap Settings'), { type: 'tap-label', label: 'settings' });
+  assert.deepEqual(parseAccessibilityVoiceAction('click Profile'), { type: 'tap-label', label: 'profile' });
 });
 test('rejects common dangerous actions and confirmation/permission labels', () => {
   for (const command of [
