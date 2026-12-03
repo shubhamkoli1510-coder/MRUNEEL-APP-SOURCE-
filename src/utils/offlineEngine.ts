@@ -19,6 +19,8 @@ export interface OfflineAction {
     | 'OPEN_APP'
     | 'OPEN_SCREEN'
     | 'ADJUST_VOLUME'
+    | 'DIAL_NUMBER'
+    | 'COMPOSE_SMS'
     | 'LOCK_SYSTEM'
     | 'MATHEMATICS'
     | 'GENERAL_KNOWLEDGE'
@@ -153,6 +155,36 @@ export function parseOfflineCommand(
       spokenResponse: reply,
       newContext: { ...context?.conversationalContext, lastTopic: 'greeting', lastQuery: text }
     };
+  }
+
+  // 0.4 CALL / SMS: open Android confirmation UI only; never place/send directly.
+  const normalizedDigits = clean.replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d).toString());
+  const smsMatch = normalizedDigits.match(/(?:send\s+(?:an?\s+)?sms|text|sms|मेसेज\s+पाठव|संदेश\s+भेजो)\s+(?:to\s+)?([+\d][\d\s().-]{6,18})\s+(?:message\s+)?(.{2,})$/i);
+  if (smsMatch) {
+    const phoneNumber = smsMatch[1].replace(/[^\d+]/g, '');
+    const message = smsMatch[2].trim();
+    if (/^\+?\d{7,15}$/.test(phoneNumber) && message.length <= 500) {
+      return {
+        type: 'COMPOSE_SMS',
+        spokenResponse: lang === 'mr-IN' ? 'SMS तयार केला आहे. पाठवण्यापूर्वी Messages मध्ये तपासून तूच Send दाब.' : 'SMS draft opened. Review it and press Send yourself.',
+        payload: { phoneNumber, message },
+        actionTaken: 'Opened SMS composer for user review; not sent',
+        newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+      };
+    }
+  }
+  const dialMatch = normalizedDigits.match(/(?:call|dial|phone|कॉल\s+कर|फोन\s+लाव|नंबर\s+लाव)\s+([+\d][\d\s().-]{6,18})$/i);
+  if (dialMatch) {
+    const phoneNumber = dialMatch[1].replace(/[^\d+]/g, '');
+    if (/^\+?\d{7,15}$/.test(phoneNumber)) {
+      return {
+        type: 'DIAL_NUMBER',
+        spokenResponse: lang === 'mr-IN' ? 'Dialer उघडतो. नंबर तपासून कॉल करण्यासाठी तूच Call दाब.' : 'Opening the dialer. Review the number and press Call yourself.',
+        payload: { phoneNumber },
+        actionTaken: 'Opened dialer for user confirmation; no call placed',
+        newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+      };
+    }
   }
 
   // 0.5 SAFE APP / SYSTEM SCREEN LAUNCH: launch only named, allowlisted destinations.
