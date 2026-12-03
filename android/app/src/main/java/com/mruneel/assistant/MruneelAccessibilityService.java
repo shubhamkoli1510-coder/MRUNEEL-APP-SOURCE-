@@ -84,7 +84,8 @@ public class MruneelAccessibilityService extends AccessibilityService {
     /** Click only one unique, exact visible label; never click editable/password nodes. */
     public static boolean tapVisibleLabel(String requestedLabel) {
         MruneelAccessibilityService service = instance;
-        if (service == null || requestedLabel == null || requestedLabel.trim().isEmpty()) return false;
+        if (service == null || requestedLabel == null || requestedLabel.trim().isEmpty()
+                || isProtectedActionLabel(requestedLabel.trim())) return false;
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) return false;
         List<AccessibilityNodeInfo> matches = new ArrayList<>();
@@ -129,6 +130,21 @@ public class MruneelAccessibilityService extends AccessibilityService {
     private static boolean equalsLabel(CharSequence value, String requested) {
         return value != null && value.toString().trim().toLowerCase(Locale.ROOT)
                 .equals(requested.toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isProtectedActionLabel(String label) {
+        String value = label == null ? "" : label.toLowerCase(Locale.ROOT);
+        String[] blocked = {
+                "delete", "send", "pay", "confirm", "allow", "accept", "install",
+                "save", "yes", "ok", "grant", "permission", "buy", "purchase",
+                "transfer", "share", "remove", "logout", "log out", "submit", "call",
+                "हटवा", "पाठवा", "पैसे भरा", "खरेदी", "परवानगी", "मान्य करा",
+                "होय", "जतन करा", "काढून टाका"
+        };
+        for (String term : blocked) {
+            if (value.equals(term) || value.contains(term)) return true;
+        }
+        return false;
     }
 
     /** Scrolls the first visible scrollable container in the requested direction. */
