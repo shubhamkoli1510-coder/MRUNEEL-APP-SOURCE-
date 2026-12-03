@@ -159,7 +159,7 @@ export function parseOfflineCommand(
   }
 
   // 0.4 CALL / SMS: open Android confirmation UI only; never place/send directly.
-  const normalizedDigits = clean.replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d).toString());
+  const normalizedDigits = text.trim().replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d).toString());
   const smsMatch = normalizedDigits.match(/(?:send\s+(?:an?\s+)?sms|text|sms|मेसेज\s+पाठव|संदेश\s+भेजो)\s+(?:to\s+)?([+\d][\d\s().-]{6,18})\s+(?:message\s+)?(.{2,})$/i);
   if (smsMatch) {
     const phoneNumber = smsMatch[1].replace(/[^\d+]/g, '');
