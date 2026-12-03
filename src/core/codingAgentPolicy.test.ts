@@ -18,7 +18,7 @@ test("allows a reviewed ordinary src change", () => {
 test("blocks missing explicit approval", () => {
   const result = validateCodingAgentProposal({ ...valid, approved: false });
   assert.equal(result.allowed, false);
-  assert.match(result.errors.join(" "), /Explicit approval/);
+  assert.match(result.errors.join(" "), /Explicit human approval/);
 });
 
 test("blocks protected and non-src paths", () => {
