@@ -16,6 +16,8 @@ export interface OfflineAction {
     | 'ADD_NOTE'
     | 'SET_REMINDER'
     | 'OPEN_CAMERA'
+    | 'OPEN_APP'
+    | 'OPEN_SCREEN'
     | 'LOCK_SYSTEM'
     | 'MATHEMATICS'
     | 'GENERAL_KNOWLEDGE'
@@ -149,6 +151,43 @@ export function parseOfflineCommand(
       type: 'GENERAL_RESPONSE',
       spokenResponse: reply,
       newContext: { ...context?.conversationalContext, lastTopic: 'greeting', lastQuery: text }
+    };
+  }
+
+  // 0.5 SAFE APP / SYSTEM SCREEN LAUNCH: launch only named, allowlisted destinations.
+  const appAliases: Array<[string, string]> = [
+    ['whatsapp', 'whatsapp'], ['व्हॉट्सअॅप', 'whatsapp'], ['व्हॉट्सॲप', 'whatsapp'],
+    ['youtube', 'youtube'], ['यूट्यूब', 'youtube'],
+    ['chrome', 'chrome'], ['क्रोम', 'chrome'],
+    ['gmail', 'gmail'], ['जीमेल', 'gmail'],
+    ['google maps', 'maps'], ['maps', 'maps'], ['नकाशे', 'maps']
+  ];
+  const requestedApp = appAliases.find(([alias]) => clean.includes(alias));
+  if (requestedApp && /(?:open|launch|उघड|चालू कर|दाखव)/i.test(clean)) {
+    return {
+      type: 'OPEN_APP',
+      spokenResponse: lang === 'mr-IN' ? requestedApp[1] + ' उघडण्याचा प्रयत्न करतो.' : 'Opening ' + requestedApp[1] + '.',
+      payload: { appId: requestedApp[1] },
+      actionTaken: 'App launch requested: ' + requestedApp[1],
+      newContext: { ...context?.conversationalContext, lastTopic: 'device' }
+    };
+  }
+  const screenAliases: Array<[RegExp, string]> = [
+    [/(?:open|show)\s+(?:android\s+)?settings|सेटिंग्ज?\s+उघड/, 'settings'],
+    [/(?:open|show)\s+(?:wi-?fi)(?:\s+settings)?|वाई.?फाय\s+उघड/, 'wifi'],
+    [/(?:open|show)\s+bluetooth|ब्लूटूथ\s+उघड/, 'bluetooth'],
+    [/(?:open|show)\s+(?:phone\s+)?camera|कॅमेरा\s+उघड/, 'camera'],
+    [/(?:open|show)\s+(?:phone\s+)?dialer|डायलर\s+उघड/, 'dialer'],
+    [/(?:open|show)\s+messages|मेसेजेस?\s+उघड/, 'messages']
+  ];
+  const requestedScreen = screenAliases.find(([pattern]) => pattern.test(clean));
+  if (requestedScreen) {
+    return {
+      type: 'OPEN_SCREEN',
+      spokenResponse: lang === 'mr-IN' ? 'Android ' + requestedScreen[1] + ' स्क्रीन उघडतो.' : 'Opening Android ' + requestedScreen[1] + '.',
+      payload: { target: requestedScreen[1] },
+      actionTaken: 'System screen requested: ' + requestedScreen[1],
+      newContext: { ...context?.conversationalContext, lastTopic: 'device' }
     };
   }
 
