@@ -9,6 +9,7 @@ on:
       - feature/mruneel-brain-router-phase1
       - feature/mruneel-memory-policy-phase1
       - feature/mruneel-memory-storage-phase1
+      - feature/mruneel-supabase-cloud-memory-phase1
   pull_request:
     types: [opened, synchronize, reopened]
     branches:
@@ -23,6 +24,7 @@ on:
       - feature/mruneel-brain-router-phase1
       - feature/mruneel-memory-policy-phase1
       - feature/mruneel-memory-storage-phase1
+      - feature/mruneel-supabase-cloud-memory-phase1
 
 permissions:
   contents: read
