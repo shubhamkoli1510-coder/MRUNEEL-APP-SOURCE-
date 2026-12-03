@@ -26,12 +26,16 @@ export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceA
   if (/^(accessibility settings|open accessibility settings|अॅक्सेसिबिलिटी सेटिंग्स उघड|accessibility उघड)$/.test(normalized)) return { type: 'open-settings' };
   if (/^(read screen|inspect screen|what is on screen|स्क्रीन वाच|स्क्रीनवर काय आहे)$/.test(normalized)) return { type: 'inspect-screen' };
   const tapMatch = normalized.match(/^(?:tap|click|press)\\s+(.{1,100})$/);
-  if (tapMatch) return { type: 'tap-label', label: tapMatch[1].trim() };
+  if (tapMatch && !isProtectedTapLabel(tapMatch[1])) return { type: 'tap-label', label: tapMatch[1].trim() };
   const marathiTap = normalized.match(/^(?:टॅप कर|दाब)\\s+(.{1,100})$/);
-  if (marathiTap) return { type: 'tap-label', label: marathiTap[1].trim() };
+  if (marathiTap && !isProtectedTapLabel(marathiTap[1])) return { type: 'tap-label', label: marathiTap[1].trim() };
   if (/^(scroll down|खाली स्क्रोल|खाली जा)$/.test(normalized)) return { type: 'scroll', direction: 'forward' };
   if (/^(scroll up|वर स्क्रोल|वर जा)$/.test(normalized)) return { type: 'scroll', direction: 'backward' };
   return null;
+}
+
+function isProtectedTapLabel(label: string): boolean {
+  return /\\b(delete|send|pay|confirm|allow|accept|install|save|yes|ok|grant|permission|buy|purchase|transfer|share|remove|logout|log out|submit|call)\\b|हटवा|पाठवा|पैसे भरा|खरेदी|परवानगी|मान्य करा|होय|जतन करा|काढून टाका/i.test(label);
 }
 
 export function accessibilityActionSucceeded(success: boolean, actionDescription: string): string {
