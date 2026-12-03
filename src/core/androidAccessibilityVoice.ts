@@ -32,27 +32,21 @@ export async function executeAccessibilityVoiceAction(action: AccessibilityVoice
   }
   try {
     if (action.type === 'open-settings') {
-      const result = await NativeAccessibility.openSettings();
-      return result.opened
-        ? 'Android Accessibility Settings उघडली. MRUNEEL Accessibility स्वतः enable कर; Android परवानगी आपोआप देत नाही.'
-        : accessibilityActionSucceeded(false, '');
+      await NativeAccessibility.openAccessibilitySettings();
+      return 'Android Accessibility Settings उघडली. MRUNEEL service तू स्वतः enable कर; Android परवानगी आपोआप देत नाही.';
     }
-    const state = await NativeAccessibility.status();
-    if (!state.enabled) {
-      const opened = await NativeAccessibility.openSettings();
-      return opened.opened
-        ? 'MRUNEEL Accessibility बंद आहे. Settings उघडल्या आहेत—तू service manually enable केल्यावर command पुन्हा सांग.'
-        : accessibilityActionSucceeded(false, '');
+    const state = await NativeAccessibility.getStatus();
+    if (!state.accessibilityEnabled || !state.accessibilityConnected) {
+      await NativeAccessibility.openAccessibilitySettings();
+      return 'MRUNEEL Accessibility service बंद किंवा जोडलेली नाही. Settings मध्ये ती manually enable कर आणि पुन्हा command दे.';
     }
-    if (action.type === 'scroll') {
-      const result = await NativeAccessibility.scroll({ direction: action.direction });
-      return accessibilityActionSucceeded(result.success, action.direction === 'up' ? 'स्क्रीन वर scroll केलं.' : 'स्क्रीन खाली scroll केलं.');
-    }
-    if (action.type === 'tap-label') {
-      const result = await NativeAccessibility.tapLabel({ label: action.label });
-      return accessibilityActionSucceeded(result.success, `“${action.label}” या exact दिसणाऱ्या मजकुरावर tap केलं.`);
-    }
-    const result = await NativeAccessibility.globalAction({ action: action.type });
+    const nativeAction: Record<string, string> = {
+      back: 'BACK',
+      home: 'HOME',
+      recents: 'RECENTS',
+      notifications: 'NOTIFICATIONS',
+    };
+    const result = await NativeAccessibility.performAllowedAction({ action: nativeAction[action.type] });
     const replies: Record<string, string> = {
       back: 'Back केलं.',
       home: 'Home स्क्रीन उघडली.',
