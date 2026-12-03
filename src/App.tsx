@@ -22,6 +22,7 @@ import { speechService } from './utils/speechService';
 import { deviceBridge } from './utils/deviceBridge';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
+import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -94,6 +95,13 @@ export default function App() {
   ]);
 
   const activeListenStopRef = useRef<(() => void) | null>(null);
+
+  // Complete a Supabase magic-link sign-in when the user returns to the app.
+  useEffect(() => {
+    consumeCloudMemorySignInLink().catch(error => {
+      console.warn('MRUNEEL Cloud Memory sign-in callback failed:', error);
+    });
+  }, []);
 
   // Sync sound settings with audioSynthesizer
   useEffect(() => {
