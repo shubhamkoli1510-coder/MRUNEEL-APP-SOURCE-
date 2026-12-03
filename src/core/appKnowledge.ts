@@ -75,9 +75,9 @@ export function findAppKnowledge(question: string): AppKnowledgeEntry | null {
   if (entry) return entry;
 
   // Generic fallback for any other named app: teach safe navigation without inventing app-specific features.
-  const unknownMatch = clean.match(/(?:how to use|what can i do in)\s+(.{2,40}?)(?:\s+app)?[?!.]*$/i)\n    || clean.match(/^(.{2,40}?)\\s+(?:kasa|kashi|kase)\\s+(?:vapraycha|vapraychi|use|chalaycha)/i)
-    || clean.match(/^(.{2,40}?)\s+(?:app|अॅप)\s+(?:कसं|कसे|कसा|वापरायचं|वापरायचे|use|help)/i)
-    || clean.match(/^(.{2,40}?)\s+(?:कसं|कसे)\s+वापरायचं/i);
+    || clean.match(/^(.{2,40}?)\s+(?:kasa|kashi|kase)\s+(?:vapraycha|vapraychi|use|chalaycha)/i)
+    || clean.match(/^(.{2,40}?)\s+(?:kasa|kashi|kase)\s+(?:vapraycha|vapraychi|use|chalaycha)/i)
+    || clean.match(/^(.{2,40}?)\s+(?:kasa|kashi|kase)\s+(?:vapraycha|vapraychi|use|chalaycha)/i)
   const appName = unknownMatch?.[1]?.trim();
   if (!appName || /^(?:this|that|the|an?)$/i.test(appName)) return null;
   return {
