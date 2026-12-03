@@ -2,12 +2,18 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export type AccessibilityVoiceAction =
   | { type: 'back' | 'home' | 'recents' | 'notifications' }
-  | { type: 'open-settings' };
+  | { type: 'open-settings' }
+  | { type: 'inspect-screen' }
+  | { type: 'tap-label'; label: string }
+  | { type: 'scroll'; direction: 'forward' | 'backward' };
 
 interface AccessibilityNativePlugin {
   getStatus(): Promise<{ accessibilityEnabled: boolean; accessibilityConnected: boolean }>;
   openAccessibilitySettings(): Promise<void>;
   performAllowedAction(options: { action: string }): Promise<{ success: boolean }>;
+  getVisibleScreenLabels(): Promise<{ labels: string[]; count: number }>;
+  tapVisibleLabel(options: { label: string }): Promise<{ success: boolean; reason?: string }>;
+  scrollVisibleScreen(options: { direction: 'forward' | 'backward' }): Promise<{ success: boolean }>;
 }
 const NativeAccessibility = registerPlugin<AccessibilityNativePlugin>('SystemControl');
 
@@ -18,7 +24,13 @@ export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceA
   if (/^(recent apps|open recents|recents|अलीकडील अॅप्स|recent apps दाखव)$/.test(normalized)) return { type: 'recents' };
   if (/^(notifications|show notifications|सूचना दाखव|notification panel)$/.test(normalized)) return { type: 'notifications' };
   if (/^(accessibility settings|open accessibility settings|अॅक्सेसिबिलिटी सेटिंग्स उघड|accessibility उघड)$/.test(normalized)) return { type: 'open-settings' };
-  // Scroll gestures and label taps are intentionally not exposed: the native service does not implement them.
+  if (/^(read screen|inspect screen|what is on screen|स्क्रीन वाच|स्क्रीनवर काय आहे)$/.test(normalized)) return { type: 'inspect-screen' };
+  const tapMatch = normalized.match(/^(?:tap|click|press)\\s+(.{1,100})$/);
+  if (tapMatch) return { type: 'tap-label', label: tapMatch[1].trim() };
+  const marathiTap = normalized.match(/^(?:टॅप कर|दाब)\\s+(.{1,100})$/);
+  if (marathiTap) return { type: 'tap-label', label: marathiTap[1].trim() };
+  if (/^(scroll down|खाली स्क्रोल|खाली जा)$/.test(normalized)) return { type: 'scroll', direction: 'forward' };
+  if (/^(scroll up|वर स्क्रोल|वर जा)$/.test(normalized)) return { type: 'scroll', direction: 'backward' };
   return null;
 }
 
@@ -39,6 +51,22 @@ export async function executeAccessibilityVoiceAction(action: AccessibilityVoice
     if (!state.accessibilityEnabled || !state.accessibilityConnected) {
       await NativeAccessibility.openAccessibilitySettings();
       return 'MRUNEEL Accessibility service बंद किंवा जोडलेली नाही. Settings मध्ये ती manually enable कर आणि पुन्हा command दे.';
+    }
+    if (action.type === 'inspect-screen') {
+      const snapshot = await NativeAccessibility.getVisibleScreenLabels();
+      return snapshot.labels.length
+        ? 'स्क्रीनवर दिसणारे मजकूर/लेबल: ' + snapshot.labels.slice(0, 40).join(' | ')
+        : 'सध्या वाचता येण्यासारखा मजकूर दिसत नाही.';
+    }
+    if (action.type === 'tap-label') {
+      const result = await NativeAccessibility.tapVisibleLabel({ label: action.label });
+      return result.success
+        ? action.label + ' बटण टॅप केले.'
+        : 'तो एकमेव सुरक्षित clickable बटण म्हणून सापडला नाही; कृती केली नाही.';
+    }
+    if (action.type === 'scroll') {
+      const result = await NativeAccessibility.scrollVisibleScreen({ direction: action.direction });
+      return result.success ? 'स्क्रीन स्क्रोल केली.' : 'स्क्रोल करण्यासारखा भाग सापडला नाही.';
     }
     const nativeAction: Record<string, string> = {
       back: 'BACK',
