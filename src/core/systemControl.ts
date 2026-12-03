@@ -12,12 +12,13 @@ interface SystemControlNative {
   setWakeWordListening(options: { enabled: boolean }): Promise<{ listening: boolean }>;
   openDialer(options: { phoneNumber: string }): Promise<{ opened: boolean }>;
   openSmsComposer(options: { phoneNumber: string; message: string }): Promise<{ opened: boolean }>;
+  openDeveloperOptions(): Promise<void>;
 }
 
 const SystemControl = registerPlugin<SystemControlNative>('SystemControl');
 
 const APP_IDS = new Set(['whatsapp', 'youtube', 'chrome', 'gmail', 'maps']);
-const SCREEN_IDS = new Set(['settings', 'wifi', 'bluetooth', 'camera', 'dialer', 'messages']);
+const SCREEN_IDS = new Set(['settings', 'wifi', 'bluetooth', 'camera', 'dialer', 'messages', 'display', 'sound', 'battery', 'location', 'notifications']);
 
 
 export async function getInstalledAppNames(): Promise<{ apps: string[]; message: string }> {
@@ -64,6 +65,19 @@ export async function openAllowedSystemScreen(target: string): Promise<{ opened:
       : { opened: false, message: 'Android ने स्क्रीन उघडल्याची पुष्टी दिली नाही.' };
   } catch {
     return { opened: false, message: 'Android ही स्क्रीन उघडू शकला नाही.' };
+  }
+}
+
+
+export async function openDeveloperOptionsScreen(): Promise<{ opened: boolean; message: string }> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+    return { opened: false, message: 'Developer Options Android APK मध्येच उपलब्ध आहेत.' };
+  }
+  try {
+    await SystemControl.openDeveloperOptions();
+    return { opened: true, message: 'Developer Options स्क्रीन उघडली. सुरक्षिततेचे switches तू तपासूनच बदल.' };
+  } catch {
+    return { opened: false, message: 'Developer Options उघडता आले नाहीत.' };
   }
 }
 
