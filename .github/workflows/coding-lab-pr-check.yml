@@ -51,6 +51,20 @@ jobs:
         run: npx tsx --test src/core/standingSelfModification.test.ts
       - name: Production build
         run: npm run build
+      - name: Setup Java 21 for Android compile
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Setup Gradle 8.14.3 for Android compile
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+      - name: Compile Android debug APK (no signing)
+        working-directory: android
+        run: gradle assembleDebug --stacktrace
 
   coding-lab-checks:
     if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'mruneel-coding/')
