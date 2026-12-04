@@ -103,9 +103,15 @@ export default function App() {
 
   // Complete a Supabase magic-link sign-in when the user returns to the app.
   useEffect(() => {
-    consumeCloudMemorySignInLink().catch(error => {
-      console.warn('MRUNEEL Cloud Memory sign-in callback failed:', error);
-    });
+    const consumeCallback = (event?: Event) => {
+      const callbackUrl = (event as CustomEvent<{ url?: string }> | undefined)?.detail?.url;
+      consumeCloudMemorySignInLink(callbackUrl).catch(error => {
+        console.warn('MRUNEEL Cloud Memory sign-in callback failed:', error);
+      });
+    };
+    consumeCallback();
+    window.addEventListener('mruneelAuthCallback', consumeCallback);
+    return () => window.removeEventListener('mruneelAuthCallback', consumeCallback);
   }, []);
 
   // Sync sound settings with audioSynthesizer
