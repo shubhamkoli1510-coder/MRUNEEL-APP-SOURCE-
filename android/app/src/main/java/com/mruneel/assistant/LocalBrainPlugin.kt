@@ -57,19 +57,22 @@ class LocalBrainPlugin : Plugin() {
                     modelPath = model.absolutePath,
                     cacheDir = context.cacheDir.absolutePath
                 ))
+                var initialized = false
                 try {
                     candidate.initialize()
+                    initialized = true
                     val chat = candidate.createConversation()
                     engine = candidate
                     conversation = chat
                     resolveStatus(call, true, "Local brain initialized")
                 } catch (error: Exception) {
-                    // Do not close an Engine whose initialize() did not complete.
-                    // If initialization completed but conversation creation failed,
-                    // close the candidate to release its native resources.
-                    try {
-                        candidate.close()
-                    } catch (_: Exception) {
+                    // LiteRT-LM requires that an Engine whose initialize() failed
+                    // is not closed. Close only after successful initialization.
+                    if (initialized) {
+                        try {
+                            candidate.close()
+                        } catch (_: Exception) {
+                        }
                     }
                     throw error
                 }
