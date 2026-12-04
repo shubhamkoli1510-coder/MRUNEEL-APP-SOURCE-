@@ -54,6 +54,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Supabase email magic-link callback; app consumes tokens locally. -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mruneel" android:host="auth" android:path="/callback" />
+            </intent-filter>
+
             <!-- Register as Android Assistant (Long Press Home or Power Button) -->
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
