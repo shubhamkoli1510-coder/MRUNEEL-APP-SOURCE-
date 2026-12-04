@@ -24,7 +24,7 @@ class LocalBrainPlugin : Plugin() {
     private var engine: Engine? = null
     private var conversation: Conversation? = null
 
-    private fun modelFile(): File = File(File(context.filesDir, "models"), "mruneel.litertlm")
+    private fun modelFile(): File = File(File(getContext().filesDir, "models"), "mruneel.litertlm")
 
     @PluginMethod
     fun getStatus(call: PluginCall) {
@@ -55,7 +55,7 @@ class LocalBrainPlugin : Plugin() {
 
                 val candidate = Engine(EngineConfig(
                     modelPath = model.absolutePath,
-                    cacheDir = context.cacheDir.absolutePath
+                    cacheDir = getContext().cacheDir.absolutePath
                 ))
                 var initialized = false
                 try {
