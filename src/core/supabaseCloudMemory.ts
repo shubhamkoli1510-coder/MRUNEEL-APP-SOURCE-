@@ -60,7 +60,7 @@ export async function requestCloudMemorySignIn(email: string): Promise<void> {
   if (!isCloudMemoryConfigured()) throw new Error("Cloud memory is not configured in this build.");
   const normalizedEmail = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) throw new Error("Enter a valid email address.");
-  const response = await fetch(`${url}/auth/v1/otp?redirect_to=${encodeURIComponent(window.location.origin)}`, {
+  const response = await fetch(`${url}/auth/v1/otp?redirect_to=${encodeURIComponent("mruneel://auth/callback")}`, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ email: normalizedEmail, create_user: true }),
@@ -69,9 +69,11 @@ export async function requestCloudMemorySignIn(email: string): Promise<void> {
 }
 
 /** Call once on app startup to exchange the email-link fragment for a local session. */
-export async function consumeCloudMemorySignInLink(): Promise<boolean> {
+export async function consumeCloudMemorySignInLink(callbackUrl?: string): Promise<boolean> {
   if (!isCloudMemoryConfigured() || typeof window === "undefined") return false;
-  const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const callback = callbackUrl || window.location.href;
+  const fragment = callback.includes("#") ? callback.slice(callback.indexOf("#") + 1) : "";
+  const params = new URLSearchParams(fragment);
   const accessToken = params.get("access_token");
   const refreshToken = params.get("refresh_token");
   if (!accessToken || !refreshToken) return false;
@@ -86,7 +88,7 @@ export async function consumeCloudMemorySignInLink(): Promise<boolean> {
     expires_at: Math.floor(Date.now() / 1000) + expiresIn,
     user_id: user.id,
   });
-  window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+  if (!callbackUrl) window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
   return true;
 }
 
@@ -209,10 +211,11 @@ export async function logoutCloudMemory(): Promise<void> {
   const session = readSession();
   try {
     if (session && isCloudMemoryConfigured()) {
-      await fetch(`${url}/auth/v1/logout`, {
+      const response = await fetch(`${url}/auth/v1/logout`, {
         method: "POST",
         headers: headers(session.access_token),
       });
+      if (!response.ok) throw new Error("Supabase server-side session revocation was not confirmed.");
     }
   } finally {
     clearCloudMemorySession();
