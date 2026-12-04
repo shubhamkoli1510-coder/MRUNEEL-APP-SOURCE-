@@ -7,6 +7,7 @@ import {
 } from './marathiConversationalEngine';
 import { solveMathOrLogic } from './localMathAndReasoning';
 import { getLocalGeneralKnowledge } from './localGeneralKnowledge';
+import { findAppKnowledge, formatAppKnowledge } from '../core/appKnowledge';
 
 export interface OfflineAction {
   type:
@@ -16,6 +17,12 @@ export interface OfflineAction {
     | 'ADD_NOTE'
     | 'SET_REMINDER'
     | 'OPEN_CAMERA'
+    | 'OPEN_APP'
+    | 'OPEN_INSTALLED_APP'
+    | 'OPEN_SCREEN'
+    | 'ADJUST_VOLUME'
+    | 'DIAL_NUMBER'
+    | 'COMPOSE_SMS'
     | 'LOCK_SYSTEM'
     | 'MATHEMATICS'
     | 'GENERAL_KNOWLEDGE'
@@ -116,19 +123,33 @@ export function parseOfflineCommand(
   const lang = detectLanguage(text, preferredLanguage);
   const honorific = context?.honorific || (lang === 'mr-IN' ? 'सर' : (lang === 'hi-IN' ? 'श्रीमान' : 'Sir'));
 
+  // APP KNOWLEDGE: explain common workflows locally without claiming arbitrary app control.
+  const appKnowledge = findAppKnowledge(clean);
+  if (appKnowledge) {
+    return {
+      type: 'GENERAL_RESPONSE',
+      spokenResponse: formatAppKnowledge(appKnowledge, lang),
+      actionTaken: 'Answered from the local app knowledge base; no third-party app was controlled',
+      newContext: { ...context?.conversationalContext, lastTopic: 'knowledge', lastQuery: text }
+    };
+  }
+
   // 0. LOCAL SELF-KNOWLEDGE: identity, skills, and honest device-control inventory.
   // This must run before cloud fallback so MRUNEEL can explain itself offline.
-  const asksSkills = /(?:काय\s*काय\s*(?:स्किल|कौशल्य|क्षमता|फीचर्स?)|(?:तुझ्याकडे|तुमच्याकडे|माझ्याकडे)\s*(?:काय\s*काय\s*)?(?:स्किल|कौशल्य|क्षमता|फीचर्स?)|skills?|capabilities|what can you do)/i.test(clean);
+  const asksSkills = /(?:काय\s*काय\s*(?:स्किल|कौशल्य|क्षमता|फीचर्स?)|(?:तुझ्याकडे|तुमच्याकडे|माझ्याकडे)\s*(?:काय\s*काय\s*)?(?:स्किल|कौशल्य|क्षमता|फीचर्स?)|skills?|capabilities|what can you do|तू\s*काय\s*काय\s*करू\s*शकतोस?)/i.test(clean);
   const asksDeviceControl = /(?:डिव्हाइस|फोन|मोबाईल|device|phone).*(?:कंट्रोल|control|नियंत्रण)|(?:कंट्रोल|control|नियंत्रण).*(?:डिव्हाइस|फोन|मोबाईल|device|phone)|काय\s*काय\s*कंट्रोल/i.test(clean);
+  const asksFullProfile = /(?:तुझ्याबद्दल|तुमच्याबद्दल|तुझी\s*(?:पूर्ण|संपूर्ण)\s*माहिती|तुझ्याबद्दलची\s*(?:पूर्ण|संपूर्ण)\s*माहिती|about\s*you|your\s*(?:full\s*)?(?:details|profile|features)|पूर्ण\s*माहिती\s*दे)/i.test(clean);
+  const asksSettings = /(?:तुझ्यात|तुझ्याकडे|तुमच्याकडे|तुझी|तुमची).*(?:सेटिंग|settings?)|(?:सेटिंग|settings?).*(?:काय|कोणते|कोणती|तुझी|तुझ्यात)/i.test(clean);
+  const asksAboutSelf = asksSkills || asksDeviceControl || asksFullProfile || asksSettings;
   const asksCreator = /(?:तुला|तुम्हाला|तुला कोणी|who)\s*(?:कोणी\s*)?(?:बनवलं|बनवले|तयार केलं|created|made)|(?:कोणी|who).*(?:बनवलं|बनवले|तयार केलं|created|made)/i.test(clean);
   const asksIdentity = /(?:तुझं|तुझे|तुमचं|तुमचे|तुझं नाव|your)\s*(?:नाव|name)|(?:नाव काय|who are you|तू कोण)/i.test(clean);
 
-  if (asksSkills || asksDeviceControl) {
+  if (asksAboutSelf) {
     const reply = lang === 'mr-IN'
-      ? 'माझ्याकडे सध्या ही कौशल्ये आहेत: आवाजातून प्रश्न ऐकणे व उत्तर देणे, मराठी-हिंदी-इंग्रजी संभाषण, मूलभूत गणित, काही सामान्य ज्ञान, नोट्स व स्मरणपत्रांची नोंद, अलार्मची विनंती, बॅटरी/नेटवर्क माहिती उपलब्ध असल्यास दाखवणे, आणि कॅमेरा स्क्रीन उघडणे. फोनवरील प्रत्यक्ष नियंत्रण मात्र मर्यादित आहे: टॉर्चसाठी प्रयत्न करू शकतो, कॅमेरा उघडू शकतो, कंपन देऊ शकतो आणि उपलब्ध ब्राउझर परवानग्यांनुसार सूचना किंवा लोकेशन वापरू शकतो. पण पूर्ण फोन कंट्रोल, प्रत्येक अॅप उघडणे, कॉल/मेसेज पाठवणे, सेटिंग्ज बदलणे, स्क्रीन बंद असताना खात्रीशीर सतत ऐकणे आणि पूर्ण ऑफलाइन संवादात्मक AI अजून तयार/पडताळलेले नाहीत. अलार्म व स्मरणपत्रांची नोंद म्हणजे Android ने प्रत्यक्ष सूचना दिली याची हमी नाही.'
+      ? `मी MRUNEEL आहे—तुझा JARVIS-शैलीतील फोन सहाय्यक. माझी ऑनलाइन उत्तरे Render वरील Gemini API कडून येतात; काही ऑफलाइन कामे फोनवरील स्थानिक कोड करतो. माझी कामे: मराठी-हिंदी-इंग्रजी संभाषण, मूलभूत गणित, निवडक स्थानिक सामान्यज्ञान, आवाजातून प्रश्न, नोट्स व स्मरणपत्रांची नोंद, अलार्मची विनंती, उपलब्ध बॅटरी/नेटवर्क माहिती, कॅमेरा स्क्रीन आणि टॉर्च नियंत्रणाचा प्रयत्न. सेटिंग्जमध्ये वापरकर्ता नाव व संबोधन, भाषा, आवाजाचा वेग व pitch, wake word, sound effects, offline-first mode, स्थानिक स्मृती, स्वतंत्र cloud-memory sync संमती, PIN आणि उपलब्ध biometric पर्याय आहेत. Cloud Memory साठी Supabase जोडले आहे; प्रत्यक्ष वापरासाठी sign-in, redirect व build configuration पूर्ण असणे आवश्यक आहे. मर्यादा: निवडक किंवा launcher यादीत दिसणारे अॅप उघडण्याची विनंती करता येते; त्या अॅपमध्ये प्रत्येक काम आपोआप करता येत नाही. कॉलसाठी Dialer आणि SMS साठी draft उघडतो, पण Call/Send तूच दाबतोस. पूर्ण Android OS नियंत्रण, स्क्रीन बंद असताना खात्रीशीर 24/7 wake-word, संपूर्ण generative offline AI आणि स्वतःहून थेट production code बदलणे अजून पूर्ण/पडताळलेले नाही. अलार्म/रिमाइंडरची नोंद झाली म्हणजे Android ने वेळेवर सूचना दिली याची हमी नाही. सेटिंग्ज बदलायच्या असतील तर Settings उघड.`
       : lang === 'hi-IN'
-        ? 'मेरे पास आवाज़ से सवाल सुनना, मराठी-हिंदी-अंग्रेज़ी बातचीत, बुनियादी गणित, कुछ सामान्य ज्ञान, नोट्स और रिमाइंडर दर्ज करना, अलार्म अनुरोध, उपलब्ध बैटरी/नेटवर्क जानकारी दिखाना और कैमरा स्क्रीन खोलना जैसी सुविधाएँ हैं। फोन का पूरा नियंत्रण अभी उपलब्ध या सत्यापित नहीं है।'
-        : 'I can handle voice conversations, Marathi/Hindi/English, basic math, selected offline facts, notes, reminder entries, alarm requests, available battery/network readings, and opening the camera view. Full device control and a fully generative offline AI are not yet implemented or verified.';
+        ? `मैं MRUNEEL हूँ। मैं मराठी, हिंदी और अंग्रेज़ी में बातचीत, बुनियादी गणित, चुना हुआ ऑफलाइन सामान्य ज्ञान, नोट्स और रिमाइंडर दर्ज करना, अलार्म अनुरोध, उपलब्ध बैटरी/नेटवर्क जानकारी, कैमरा स्क्रीन और टॉर्च नियंत्रण का प्रयास कर सकता हूँ। सेटिंग्स में भाषा, आवाज़ की गति/pitch, wake word, sound effects, offline mode, memory, cloud sync consent और PIN शामिल हैं। पूर्ण फोन नियंत्रण, हर ऐप में काम, कॉल/मैसेज भेजना, भरोसेमंद 24/7 wake word और पूर्ण offline generative AI अभी पूरे या सत्यापित नहीं हैं।`
+        : 'I am MRUNEEL. I support Marathi/Hindi/English conversation, basic math, selected offline facts, notes and reminder entries, alarm requests, available battery/network readings, camera view, and attempted torch control. Settings include language, voice speed/pitch, wake word, sound effects, offline-first mode, local memory, separate cloud-sync consent, PIN, and available biometric options. MRUNEEL can request launch of allowlisted apps or apps visible in Android launcher list, but cannot yet perform every task inside every app. It opens the dialer or an SMS draft for review; the user must press Call or Send. Full Android control, reliable 24/7 screen-off wake word, fully generative offline AI, and direct autonomous production-code changes are not yet complete or verified.';
     return {
       type: 'GENERAL_RESPONSE',
       spokenResponse: reply,
@@ -146,6 +167,86 @@ export function parseOfflineCommand(
       type: 'GENERAL_RESPONSE',
       spokenResponse: reply,
       newContext: { ...context?.conversationalContext, lastTopic: 'greeting', lastQuery: text }
+    };
+  }
+
+  // 0.4 CALL / SMS: open Android confirmation UI only; never place/send directly.
+  const normalizedDigits = text.trim().replace(/[०-९]/g, d => '०१२३४५६७८९'.indexOf(d).toString());
+  const smsMatch = normalizedDigits.match(/(?:send\s+(?:an?\s+)?sms|text|sms|मेसेज\s+पाठव|संदेश\s+भेजो)\s+(?:to\s+)?([+\d][\d\s().-]{6,18})\s+(?:message\s+)?(.{2,})$/i);
+  if (smsMatch) {
+    const phoneNumber = smsMatch[1].replace(/[^\d+]/g, '');
+    const message = smsMatch[2].trim();
+    if (/^\+?\d{7,15}$/.test(phoneNumber) && message.length <= 500) {
+      return {
+        type: 'COMPOSE_SMS',
+        spokenResponse: lang === 'mr-IN' ? 'SMS तयार केला आहे. पाठवण्यापूर्वी Messages मध्ये तपासून तूच Send दाब.' : 'SMS draft opened. Review it and press Send yourself.',
+        payload: { phoneNumber, message },
+        actionTaken: 'Opened SMS composer for user review; not sent',
+        newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+      };
+    }
+  }
+  const dialMatch = normalizedDigits.match(/(?:call|dial|phone|कॉल\s+कर|फोन\s+लाव|नंबर\s+लाव)\s+([+\d][\d\s().-]{6,18})$/i);
+  if (dialMatch) {
+    const phoneNumber = dialMatch[1].replace(/[^\d+]/g, '');
+    if (/^\+?\d{7,15}$/.test(phoneNumber)) {
+      return {
+        type: 'DIAL_NUMBER',
+        spokenResponse: lang === 'mr-IN' ? 'Dialer उघडतो. नंबर तपासून कॉल करण्यासाठी तूच Call दाब.' : 'Opening the dialer. Review the number and press Call yourself.',
+        payload: { phoneNumber },
+        actionTaken: 'Opened dialer for user confirmation; no call placed',
+        newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+      };
+    }
+  }
+
+  // 0.5 SAFE APP / SYSTEM SCREEN LAUNCH: launch only named, allowlisted destinations.
+  const appAliases: Array<[string, string]> = [
+    ['whatsapp', 'whatsapp'], ['व्हॉट्सअॅप', 'whatsapp'], ['व्हॉट्सॲप', 'whatsapp'],
+    ['youtube', 'youtube'], ['यूट्यूब', 'youtube'],
+    ['chrome', 'chrome'], ['क्रोम', 'chrome'],
+    ['gmail', 'gmail'], ['जीमेल', 'gmail'],
+    ['google maps', 'maps'], ['maps', 'maps'], ['नकाशे', 'maps']
+  ];
+  const genericAppMatch = clean.match(/^(?:open|launch)\s+app\s+(.{2,50})$/i)
+    || clean.match(/^अॅप\s+उघड\s+(.{2,50})$/i)
+    || clean.match(/^app\s+(.{2,50})\s+उघड$/i);
+  if (genericAppMatch) {
+    const appName = genericAppMatch[1].trim();
+    return {
+      type: 'OPEN_INSTALLED_APP',
+      spokenResponse: lang === 'mr-IN' ? appName + ' अॅप शोधून उघडण्याचा प्रयत्न करतो.' : 'Looking for ' + appName + ' and opening it.',
+      payload: { appName },
+      actionTaken: 'Requested launch of installed app by visible launcher name',
+      newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+    };
+  }
+  const requestedApp = appAliases.find(([alias]) => clean.includes(alias));
+  if (requestedApp && /(?:open|launch|उघड|चालू कर|दाखव)/i.test(clean)) {
+    return {
+      type: 'OPEN_APP',
+      spokenResponse: lang === 'mr-IN' ? requestedApp[1] + ' उघडण्याचा प्रयत्न करतो.' : 'Opening ' + requestedApp[1] + '.',
+      payload: { appId: requestedApp[1] },
+      actionTaken: 'App launch requested: ' + requestedApp[1],
+      newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+    };
+  }
+  const screenAliases: Array<[RegExp, string]> = [
+    [/(?:open|show)\s+(?:android\s+)?settings|सेटिंग्ज?\s+उघड/, 'settings'],
+    [/(?:open|show)\s+(?:wi-?fi)(?:\s+settings)?|वाई.?फाय\s+उघड/, 'wifi'],
+    [/(?:open|show)\s+bluetooth|ब्लूटूथ\s+उघड/, 'bluetooth'],
+    [/(?:open|show)\s+(?:phone\s+)?camera|कॅमेरा\s+उघड/, 'camera'],
+    [/(?:open|show)\s+(?:phone\s+)?dialer|डायलर\s+उघड/, 'dialer'],
+    [/(?:open|show)\s+messages|मेसेजेस?\s+उघड/, 'messages']
+  ];
+  const requestedScreen = screenAliases.find(([pattern]) => pattern.test(clean));
+  if (requestedScreen) {
+    return {
+      type: 'OPEN_SCREEN',
+      spokenResponse: lang === 'mr-IN' ? 'Android ' + requestedScreen[1] + ' स्क्रीन उघडतो.' : 'Opening Android ' + requestedScreen[1] + '.',
+      payload: { target: requestedScreen[1] },
+      actionTaken: 'System screen requested: ' + requestedScreen[1],
+      newContext: { ...context?.conversationalContext, lastTopic: 'general' }
     };
   }
 
@@ -193,6 +294,26 @@ export function parseOfflineCommand(
         newContext: { ...context?.conversationalContext, lastTopic: 'alarm' }
       };
     }
+  }
+
+  // 1.5 MEDIA VOLUME: bounded one-step adjustment only.
+  if (/^(?:volume up|increase volume|आवाज वाढव|आवाज मोठा कर)$/.test(clean)) {
+    return {
+      type: 'ADJUST_VOLUME',
+      spokenResponse: lang === 'mr-IN' ? 'मीडिया आवाज एक पायरी वाढवतो.' : 'Increasing media volume by one step.',
+      payload: { direction: 1 },
+      actionTaken: 'Media volume +1 step',
+      newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+    };
+  }
+  if (/^(?:volume down|decrease volume|आवाज कमी कर|आवाज लहान कर)$/.test(clean)) {
+    return {
+      type: 'ADJUST_VOLUME',
+      spokenResponse: lang === 'mr-IN' ? 'मीडिया आवाज एक पायरी कमी करतो.' : 'Decreasing media volume by one step.',
+      payload: { direction: -1 },
+      actionTaken: 'Media volume -1 step',
+      newContext: { ...context?.conversationalContext, lastTopic: 'general' }
+    };
   }
 
   // 2. BATTERY & SYSTEM TELEMETRY

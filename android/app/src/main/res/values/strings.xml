@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="mruneel_accessibility_description">MRUNEEL uses this user-enabled service only for explicitly requested navigation actions such as Back, Home, Recents, Notifications, and Quick Settings. It does not read screen text or capture window content.</string>
+    <string name="mruneel_accessibility_description">MRUNEEL reads visible screen labels only when you explicitly ask. It can tap one unique, exact, non-sensitive visible label or scroll a visible container. It skips password and editable fields and does not continuously inspect, store, or upload screen content.</string>
 </resources>

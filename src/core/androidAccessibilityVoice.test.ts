@@ -7,12 +7,18 @@ test('recognizes English and Marathi navigation commands', () => {
   assert.deepEqual(parseAccessibilityVoiceAction('होमला जा'), { type: 'home' });
   assert.deepEqual(parseAccessibilityVoiceAction('recent apps'), { type: 'recents' });
   assert.deepEqual(parseAccessibilityVoiceAction('सूचना दाखव'), { type: 'notifications' });
+  assert.deepEqual(parseAccessibilityVoiceAction('quick settings उघड'), { type: 'quick-settings' });
 });
-test('recognizes scroll, exact-label tap and settings intents', () => {
-  assert.deepEqual(parseAccessibilityVoiceAction('scroll down'), { type: 'scroll', direction: 'down' });
-  assert.deepEqual(parseAccessibilityVoiceAction('वर स्क्रोल'), { type: 'scroll', direction: 'up' });
-  assert.deepEqual(parseAccessibilityVoiceAction('tap Settings'), { type: 'tap-label', label: 'settings' });
+test('recognizes screen inspection, safe taps, and scroll gestures', () => {
   assert.deepEqual(parseAccessibilityVoiceAction('accessibility settings'), { type: 'open-settings' });
+  assert.deepEqual(parseAccessibilityVoiceAction('read screen'), { type: 'inspect-screen' });
+  assert.deepEqual(parseAccessibilityVoiceAction('screen var kay ahe'), { type: 'inspect-screen' });
+  assert.deepEqual(parseAccessibilityVoiceAction('scroll down'), { type: 'scroll', direction: 'forward' });
+  assert.deepEqual(parseAccessibilityVoiceAction('वर स्क्रोल'), { type: 'scroll', direction: 'backward' });
+  assert.deepEqual(parseAccessibilityVoiceAction('khali scroll'), { type: 'scroll', direction: 'forward' });
+  assert.deepEqual(parseAccessibilityVoiceAction('tap Settings'), { type: 'tap-label', label: 'settings' });
+  assert.deepEqual(parseAccessibilityVoiceAction('click Profile'), { type: 'tap-label', label: 'profile' });
+  assert.deepEqual(parseAccessibilityVoiceAction('tap kar settings'), { type: 'tap-label', label: 'settings' });
 });
 test('rejects common dangerous actions and confirmation/permission labels', () => {
   for (const command of [

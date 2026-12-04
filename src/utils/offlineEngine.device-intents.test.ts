@@ -32,6 +32,17 @@ test('recognizes dialer but never a call request', () => {
   assert.equal(result.payload?.target, 'dialer');
 });
 
+test('recognizes allowlisted Chrome launcher', () => {
+  const result = parseOfflineCommand('open Chrome');
+  assert.equal(result.type, 'OPEN_APP');
+  assert.equal(result.payload?.appId, 'chrome');
+});
+
+
+
+
+
+
 test('volume commands are bounded single-step intents', () => {
   assert.equal(parseOfflineCommand('volume up').payload?.direction, 1);
   assert.equal(parseOfflineCommand('आवाज कमी कर').payload?.direction, -1);
@@ -47,4 +58,28 @@ test('recognizes allowlisted YouTube launcher in Marathi', () => {
   const result = parseOfflineCommand('यूट्यूब उघड');
   assert.equal(result.type, 'OPEN_APP');
   assert.equal(result.payload?.appId, 'youtube');
+});
+
+test('call request opens dialer only and never places a call', () => {
+  const result = parseOfflineCommand('call 9876543210');
+  assert.equal(result.type, 'DIAL_NUMBER');
+  assert.equal(result.payload?.phoneNumber, '9876543210');
+});
+
+test('SMS request opens a draft and never sends automatically', () => {
+  const result = parseOfflineCommand('send sms to 9876543210 message Hello there');
+  assert.equal(result.type, 'COMPOSE_SMS');
+  assert.equal(result.payload?.phoneNumber, '9876543210');
+  assert.equal(result.payload?.message, 'Hello there');
+});
+
+test('rejects short call numbers', () => {
+  const result = parseOfflineCommand('call 123');
+  assert.notEqual(result.type, 'DIAL_NUMBER');
+});
+
+test('recognizes generic app launch by visible name', () => {
+  const result = parseOfflineCommand('open app Calculator');
+  assert.equal(result.type, 'OPEN_INSTALLED_APP');
+  assert.equal(result.payload?.appName, 'calculator');
 });

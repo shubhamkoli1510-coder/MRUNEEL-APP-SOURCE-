@@ -11,8 +11,11 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test:decision": "tsx --test src/core/decisionEngine.test.ts",
+    "test:supabase-cloud-memory": "tsx --test src/core/supabaseCloudMemory.test.ts",
+    "test:offline-self-knowledge": "tsx --test src/utils/offlineEngine.selfKnowledge.test.ts",
     "test:accessibility-voice": "tsx --test src/core/androidAccessibilityVoice.test.ts",
-    "test": "npm run test:accessibility-voice && npm run test:autonomous-improvement-proposal && npm run test:autonomous-sandbox-bridge && npm run test:proposal-patch-apply && npm run test:proposal-sandbox-plan && npm run test:proposal-sandbox-repair-review && npm run test:sandbox-repair-loop && npm run test:decision && npm run test:registry && npm run test:router && npm run test:memory && npm run test:memory-store && npm run test:memory-commands && npm run test:research-grounding && npm run test:jarvis-parity && npm run test:agent-kernel && npm run test:task-executor && npm run test:security-truthfulness && npm run test:memory-privacy && npm run test:coding-agent-policy && npm run test:coding-lab-approval && npm run test:autonomous-coding-loop && npm run test:coding-proposal-diff && npm run test:sandbox-policy && npm run test:render-sandbox-adapter && npm run test:sandbox-execution-plan && npm run test:sandbox-lifecycle-policy && npm run test:sandbox-lifecycle-executor && npm run test:self-improvement && npm run test:self-improvement-handoff && npm run test:render-sandbox-repair-loop && npm run test:agent-runtime && npm run test:explicit-consent && npm run test:server-consent-policy && npm run test:device-challenge",
+    "test:device-control-engine": "tsx --test src/core/deviceControlEngine.test.ts",
+    "test": "npm run test:offline-self-knowledge && npm run test:app-knowledge && npm run test:offline-device-intents && npm run test:supabase-cloud-memory && npm run test:accessibility-voice && npm run test:device-control-engine && npm run test:capability-engine && npm run test:autonomous-improvement-proposal && npm run test:autonomous-sandbox-bridge && npm run test:proposal-patch-apply && npm run test:proposal-sandbox-plan && npm run test:proposal-sandbox-repair-review && npm run test:sandbox-repair-loop && npm run test:decision && npm run test:registry && npm run test:router && npm run test:memory && npm run test:memory-store && npm run test:memory-commands && npm run test:research-grounding && npm run test:jarvis-parity && npm run test:agent-kernel && npm run test:task-executor && npm run test:security-truthfulness && npm run test:memory-privacy && npm run test:coding-agent-policy && npm run test:coding-lab-approval && npm run test:autonomous-coding-loop && npm run test:coding-proposal-diff && npm run test:sandbox-policy && npm run test:render-sandbox-adapter && npm run test:sandbox-execution-plan && npm run test:sandbox-lifecycle-policy && npm run test:sandbox-lifecycle-executor && npm run test:self-improvement && npm run test:self-improvement-handoff && npm run test:render-sandbox-repair-loop && npm run test:agent-runtime && npm run test:explicit-consent && npm run test:server-consent-policy && npm run test:device-challenge",
     "test:registry": "tsx --test src/core/toolsRegistry.test.ts",
     "test:router": "tsx --test src/core/brainRouter.test.ts",
     "test:memory": "tsx --test src/core/memoryPolicy.test.ts",
@@ -45,7 +48,10 @@
     "test:agent-runtime": "tsx --test src/core/agentRuntime.test.ts",
     "test:explicit-consent": "tsx --test src/core/explicitConsent.test.ts",
     "test:server-consent-policy": "tsx --test src/core/serverConsentPolicy.test.ts",
-    "test:device-challenge": "tsx --test src/core/deviceChallenge.test.ts"
+    "test:device-challenge": "tsx --test src/core/deviceChallenge.test.ts",
+    "test:offline-device-intents": "tsx --test src/utils/offlineEngine.device-intents.test.ts",
+    "test:app-knowledge": "tsx --test src/core/appKnowledge.test.ts",
+    "test:capability-engine": "tsx --test src/core/capabilityEngine.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",

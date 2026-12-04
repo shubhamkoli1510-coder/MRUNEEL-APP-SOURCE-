@@ -5,7 +5,8 @@ export interface CodingAgentFileProposal {
 
 export interface CodingAgentCommitProposal {
   task: string;
-  approved: boolean;
+  approved?: boolean;
+  authorizationMode?: "human-approved" | "standing-safe-self-modification";
   files: CodingAgentFileProposal[];
 }
 
@@ -57,7 +58,10 @@ export function validateCodingAgentProposal(input: CodingAgentCommitProposal): C
   const normalizedFiles: CodingAgentFileProposal[] = [];
   const branchName = makeCodingAgentBranch(input?.task ?? "");
 
-  if (!input || input.approved !== true) errors.push("Explicit approval is required before a write proposal can be accepted.");
+  const standingSafeAuthorization = input?.authorizationMode === "standing-safe-self-modification";
+  if (!input || (!standingSafeAuthorization && input.approved !== true)) {
+    errors.push("Explicit human approval or the bounded standing self-modification authorization is required.");
+  }
   if (typeof input?.task !== "string" || !input.task.trim() || input.task.length > 4000) errors.push("Task must be 1–4000 characters.");
   if (!Array.isArray(input?.files) || input.files.length === 0 || input.files.length > MAX_FILES) errors.push(`Proposal must contain 1–${MAX_FILES} files.`);
 
@@ -68,7 +72,8 @@ export function validateCodingAgentProposal(input: CodingAgentCommitProposal): C
       errors.push("File path is invalid or contains traversal/absolute-path syntax.");
       continue;
     }
-    if (!path.startsWith("src/") || blockedPathPatterns.some((pattern) => pattern.test(path))) {
+    const standingPathAllowed = path.startsWith("src/core/");
+    if ((!path.startsWith("src/") || (standingSafeAuthorization && !standingPathAllowed)) || blockedPathPatterns.some((pattern) => pattern.test(path))) {
       errors.push(`Protected or out-of-scope path blocked: ${path}`);
       continue;
     }

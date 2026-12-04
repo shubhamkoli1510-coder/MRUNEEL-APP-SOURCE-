@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   Camera,
   Bell,
@@ -22,6 +23,11 @@ import { speechService } from './utils/speechService';
 import { deviceBridge } from './utils/deviceBridge';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
+import { consumeCloudMemorySignInLink } from './core/supabaseCloudMemory';
+import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, openDialerForConfirmation, openSmsComposerForConfirmation, openInstalledAppByName, consumePendingWakeWordText, setNativeWakeWordListening } from './core/systemControl';
+import { parseAccessibilityVoiceAction, executeAccessibilityVoiceAction } from './core/androidAccessibilityVoice';
+import { parseDeviceControlIntent, executeDeviceControlIntent } from './core/deviceControlEngine';
+import { parseCapabilityQuestion, getCapabilityAnswer } from './core/capabilityEngine';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -95,6 +101,19 @@ export default function App() {
 
   const activeListenStopRef = useRef<(() => void) | null>(null);
 
+  // Complete a Supabase magic-link sign-in when the user returns to the app.
+  useEffect(() => {
+    const consumeCallback = (event?: Event) => {
+      const callbackUrl = (event as CustomEvent<{ url?: string }> | undefined)?.detail?.url;
+      consumeCloudMemorySignInLink(callbackUrl).catch(error => {
+        console.warn('MRUNEEL Cloud Memory sign-in callback failed:', error);
+      });
+    };
+    consumeCallback();
+    window.addEventListener('mruneelAuthCallback', consumeCallback);
+    return () => window.removeEventListener('mruneelAuthCallback', consumeCallback);
+  }, []);
+
   // Sync sound settings with audioSynthesizer
   useEffect(() => {
     soundFx.setSoundEnabled(soundEnabled);
@@ -108,9 +127,25 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Continuous Wake Word Listener: active only while MRUNEEL is idle.
-  // Automatically rearms after command capture and assistant speech completion.
+  // Android uses the explicit native foreground service; web speech wake listening is disabled there to prevent two microphones.
   useEffect(() => {
+    const consumeNativeWake = async () => {
+      const spoken = await consumePendingWakeWordText();
+      if (!spoken.trim()) return;
+      const command = spoken.replace(/^(?:hey\s+)?(?:mruneel|mrunil|मृणील|मृणाल)[,\s]*/i, '').trim();
+      if (command) handleUserQuery(command);
+      else startVoiceListening();
+    };
+
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
+      speechService.stopWakeWordListener();
+      void setNativeWakeWordListening(settings.wakeWordEnabled && !isLocked && !showCamera && assistantState === 'idle');
+      const onNativeWake = () => { void consumeNativeWake(); };
+      window.addEventListener('mruneelWakeWord', onNativeWake);
+      void consumeNativeWake();
+      return () => window.removeEventListener('mruneelWakeWord', onNativeWake);
+    }
+
     if (isLocked || !settings.wakeWordEnabled || showCamera || assistantState !== 'idle') {
       speechService.stopWakeWordListener();
       return;
@@ -118,18 +153,13 @@ export default function App() {
 
     speechService.startWakeWordListener(
       extractedCommand => {
-        if (extractedCommand) {
-          handleUserQuery(extractedCommand);
-        } else {
-          startVoiceListening();
-        }
+        if (extractedCommand) handleUserQuery(extractedCommand);
+        else startVoiceListening();
       },
       language
     );
 
-    return () => {
-      speechService.stopWakeWordListener();
-    };
+    return () => speechService.stopWakeWordListener();
   }, [isLocked, settings.wakeWordEnabled, language, showCamera, assistantState]);
 
   // Execute Voice Command or Query
@@ -148,17 +178,93 @@ export default function App() {
     setAssistantState('thinking');
     setInterimVoiceText('');
 
+    // Capability and settings questions are answered locally, even without cloud access.
+    const capabilityQuestion = parseCapabilityQuestion(queryText);
+    if (capabilityQuestion) {
+      const spokenResponse = getCapabilityAnswer(capabilityQuestion, language);
+      const botReply: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: 'mruneel',
+        text: spokenResponse,
+        language,
+        timestamp: Date.now(),
+        isOfflineResponse: true,
+      };
+      setMessages(prev => [...prev, botReply]);
+      setAssistantState('speaking');
+      speechService.speak(
+        spokenResponse,
+        language,
+        settings.voiceSpeed,
+        settings.voicePitch,
+        () => setAssistantState('idle')
+      );
+      return;
+    }
+
+    // Unified device-control commands are local and require an explicit user request.
+    const deviceControlIntent = parseDeviceControlIntent(queryText);
+    if (deviceControlIntent) {
+      const spokenResponse = await executeDeviceControlIntent(deviceControlIntent);
+      const botReply: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: 'mruneel',
+        text: spokenResponse,
+        language,
+        timestamp: Date.now(),
+        isOfflineResponse: true,
+        actionsTaken: ['User-requested Android Device Control Engine action'],
+      };
+      setMessages(prev => [...prev, botReply]);
+      setAssistantState('speaking');
+      speechService.speak(
+        spokenResponse,
+        language,
+        settings.voiceSpeed,
+        settings.voicePitch,
+        () => setAssistantState('idle')
+      );
+      return;
+    }
+
+    // Accessibility commands are executed locally and only on explicit user request.
+    const accessibilityAction = parseAccessibilityVoiceAction(queryText);
+    if (accessibilityAction) {
+      const spokenResponse = await executeAccessibilityVoiceAction(accessibilityAction);
+      const botReply: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: 'mruneel',
+        text: spokenResponse,
+        language,
+        timestamp: Date.now(),
+        isOfflineResponse: true,
+        actionsTaken: ['User-requested Android Accessibility action'],
+      };
+      setMessages(prev => [...prev, botReply]);
+      setAssistantState('speaking');
+      speechService.speak(
+        spokenResponse,
+        language,
+        settings.voiceSpeed,
+        settings.voicePitch,
+        () => setAssistantState('idle')
+      );
+      return;
+    }
+
     // Dual-Core Strategy: Check if Offline or Online
     const isOnline = navigator.onLine && !settings.offlineFirstMode;
+    const preflight = parseOfflineCommand(queryText, language, {
+      batteryLevel: telemetry.batteryLevel,
+      isCharging: telemetry.isCharging,
+      conversationalContext,
+      honorific: settings.honorific,
+    });
+    const isDeviceLaunch = ['OPEN_APP', 'OPEN_INSTALLED_APP', 'OPEN_SCREEN', 'ADJUST_VOLUME', 'DIAL_NUMBER', 'COMPOSE_SMS'].includes(preflight.type);
 
-    if (!isOnline) {
-      // Execute Autonomous Offline Engine with conversational & emotional intelligence
-      const offlineResult = parseOfflineCommand(queryText, language, {
-        batteryLevel: telemetry.batteryLevel,
-        isCharging: telemetry.isCharging,
-        conversationalContext,
-        honorific: settings.honorific,
-      });
+    if (!isOnline || isDeviceLaunch) {
+      // Device launch intents are handled locally even while internet is available.
+      const offlineResult = preflight;
 
       if (offlineResult.newContext) {
         setConversationalContext(offlineResult.newContext);
@@ -174,7 +280,37 @@ export default function App() {
         actionsTaken.push(`भावना: ${offlineResult.detectedEmotion}`);
       }
 
-      if (offlineResult.type === 'TOGGLE_TORCH') {
+      if (offlineResult.type === 'DIAL_NUMBER') {
+        const result = await openDialerForConfirmation(String(offlineResult.payload?.phoneNumber || ''));
+        spokenResponse = result.message;
+        if (result.opened) actionsTaken.push('Dialer opened; user must confirm call');
+      } else if (offlineResult.type === 'COMPOSE_SMS') {
+        const result = await openSmsComposerForConfirmation(
+          String(offlineResult.payload?.phoneNumber || ''),
+          String(offlineResult.payload?.message || '')
+        );
+        spokenResponse = result.message;
+        if (result.opened) actionsTaken.push('SMS composer opened; user must confirm send');
+      } else if (offlineResult.type === 'ADJUST_VOLUME') {
+        const direction = Number(offlineResult.payload?.direction);
+        const result = await adjustMediaVolumeStep(direction);
+        spokenResponse = result.message;
+        if (result.success) actionsTaken.push('Android confirmed one-step media volume adjustment');
+      } else if (offlineResult.type === 'OPEN_INSTALLED_APP') {
+        const result = await openInstalledAppByName(String(offlineResult.payload?.appName || ''));
+        spokenResponse = result.message;
+        if (result.opened) actionsTaken.push('Android confirmed installed app launch request');
+      } else if (offlineResult.type === 'OPEN_APP') {
+        const appId = String(offlineResult.payload?.appId || '');
+        const result = await openAllowlistedApp(appId);
+        spokenResponse = result.message;
+        if (result.opened) actionsTaken.push('Android confirmed app launch request');
+      } else if (offlineResult.type === 'OPEN_SCREEN') {
+        const target = String(offlineResult.payload?.target || '');
+        const result = await openAllowedSystemScreen(target);
+        spokenResponse = result.message;
+        if (result.opened) actionsTaken.push('Android confirmed screen launch request');
+      } else if (offlineResult.type === 'TOGGLE_TORCH') {
         const next = offlineResult.payload?.state as boolean;
         const confirmed = await deviceBridge.toggleTorch(next);
         setIsTorchActive(confirmed);
@@ -221,7 +357,7 @@ export default function App() {
       setAssistantState('speaking');
 
       speechService.speak(
-        offlineResult.spokenResponse,
+        spokenResponse,
         language,
         settings.voiceSpeed,
         settings.voicePitch,
@@ -294,6 +430,16 @@ export default function App() {
         const actionsTaken: string[] = ['स्थानिक ऑफलाइन कोर'];
         if (fallback.actionTaken) {
           actionsTaken.push(fallback.actionTaken);
+        }
+
+        if (fallback.type === 'OPEN_APP') {
+          const result = await openAllowlistedApp(String(fallback.payload?.appId || ''));
+          spokenText = result.message;
+          if (result.opened) actionsTaken.push('Android confirmed app launch request');
+        } else if (fallback.type === 'OPEN_SCREEN') {
+          const result = await openAllowedSystemScreen(String(fallback.payload?.target || ''));
+          spokenText = result.message;
+          if (result.opened) actionsTaken.push('Android confirmed screen launch request');
         }
 
         // If the query was purely online-dependent and failed to connect

@@ -34,6 +34,8 @@ class WakeWordForegroundService : Service() {
     private var recognizerIntent: Intent? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var isListening = false
+    private var listeningPaused = false
+    private var lastWakeTriggeredAt = 0L
 
     private val CHANNEL_ID = "mruneel_service_channel"
     private val NOTIFICATION_ID = 1001
@@ -47,7 +49,7 @@ class WakeWordForegroundService : Service() {
         super.onCreate()
         createNotificationChannel()
 
-        // Acquire partial WakeLock to keep audio processing alive during screen-off
+        // Acquire partial WakeLock only while this user-enabled foreground service is active.
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MRUNEEL::WakeWordListenerLock")
         wakeLock?.acquire(24 * 60 * 60 * 1000L) // 24 hours max
@@ -57,13 +59,29 @@ class WakeWordForegroundService : Service() {
         val notification = createNotification()
         startForeground(NOTIFICATION_ID, notification)
 
-        // Initialize Android SpeechRecognizer on main thread
-        mainHandler.post {
-            initSpeechRecognizer()
-            startListening()
+        when (intent?.action) {
+            ACTION_PAUSE -> {
+                listeningPaused = true
+                isListening = false
+                try { speechRecognizer?.cancel() } catch (ignored: Exception) {}
+            }
+            ACTION_RESUME -> {
+                listeningPaused = false
+                mainHandler.post {
+                    if (speechRecognizer == null) initSpeechRecognizer()
+                    startListening()
+                }
+            }
+            else -> mainHandler.post {
+                listeningPaused = false
+                initSpeechRecognizer()
+                startListening()
+            }
         }
 
-        return START_STICKY
+        val enabled = getSharedPreferences("mruneel_voice", Context.MODE_PRIVATE)
+            .getBoolean("wake_word_enabled", false)
+        return if (enabled) START_STICKY else START_NOT_STICKY
     }
 
     private fun initSpeechRecognizer() {
@@ -100,9 +118,7 @@ class WakeWordForegroundService : Service() {
             override fun onError(error: Int) {
                 isListening = false
                 // Auto-restart listening after momentary delay (handles network or no-match pauses)
-                mainHandler.postDelayed({
-                    startListening()
-                }, 1000)
+                if (!listeningPaused) mainHandler.postDelayed({ startListening() }, 1000)
             }
 
             override fun onResults(results: Bundle?) {
@@ -110,9 +126,7 @@ class WakeWordForegroundService : Service() {
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 checkMatches(matches)
                 // Restart listening loop
-                mainHandler.postDelayed({
-                    startListening()
-                }, 500)
+                if (!listeningPaused) mainHandler.postDelayed({ startListening() }, 500)
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
@@ -125,7 +139,7 @@ class WakeWordForegroundService : Service() {
     }
 
     private fun startListening() {
-        if (isListening || speechRecognizer == null || recognizerIntent == null) return
+        if (listeningPaused || isListening || speechRecognizer == null || recognizerIntent == null) return
         try {
             speechRecognizer?.startListening(recognizerIntent)
         } catch (e: Exception) {
@@ -147,8 +161,19 @@ class WakeWordForegroundService : Service() {
     }
 
     private fun onWakeWordDetected(spokenText: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastWakeTriggeredAt < 8000L) return
+        lastWakeTriggeredAt = now
+        listeningPaused = true
+        isListening = false
+        try {
+            speechRecognizer?.cancel()
+        } catch (ignored: Exception) {}
         // 1. Haptic feedback pulse on Samsung Galaxy A15
         triggerHapticFeedback()
+
+        getSharedPreferences("mruneel_voice", Context.MODE_PRIVATE)
+            .edit().putString("pending_wake_word_text", spokenText).apply()
 
         // 2. Bring MRUNEEL MainActivity to foreground
         val launchIntent = Intent(this, MainActivity::class.java).apply {
@@ -157,6 +182,7 @@ class WakeWordForegroundService : Service() {
             putExtra("INITIAL_SPEECH_TEXT", spokenText)
         }
         startActivity(launchIntent)
+        // Avoid repeated launches from partial + final recognition results.
     }
 
     private fun triggerHapticFeedback() {
@@ -213,4 +239,9 @@ class WakeWordForegroundService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_PAUSE = "com.mruneel.assistant.action.PAUSE_WAKE_WORD"
+        const val ACTION_RESUME = "com.mruneel.assistant.action.RESUME_WAKE_WORD"
+    }
 }
