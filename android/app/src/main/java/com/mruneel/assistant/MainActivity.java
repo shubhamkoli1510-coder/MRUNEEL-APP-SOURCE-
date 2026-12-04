@@ -36,4 +36,16 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void dispatchAuthCallback(android.content.Intent intent) {
+        if (intent == null || intent.getData() == null) return;
+        String callbackUrl = intent.getData().toString();
+        if (!callbackUrl.startsWith("mruneel://auth/callback")) return;
+        try {
+            JSObject payload = new JSObject();
+            payload.put("url", callbackUrl);
+            getBridge().triggerJSEvent("mruneelAuthCallback", "window", payload.toString());
+        } catch (Exception ignored) {
+            // The callback can be retried by reopening the email link.
+        }
+    }
 }
