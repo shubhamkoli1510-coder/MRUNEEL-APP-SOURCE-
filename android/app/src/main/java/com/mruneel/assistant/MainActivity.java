@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.WindowManager;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.JSObject;
 
 public class MainActivity extends BridgeActivity {
 
@@ -18,12 +19,14 @@ public class MainActivity extends BridgeActivity {
 
         // Wake-word listening is controlled by the app's foreground listener.
         // Do not auto-start a second native microphone listener here.
+        dispatchAuthCallback(getIntent());
 
     }
     @Override
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        dispatchAuthCallback(intent);
         if (intent != null && intent.getBooleanExtra("WAKE_WORD_TRIGGERED", false)) {
             try {
                 getBridge().triggerJSEvent("mruneelWakeWord", "window", "{}");
