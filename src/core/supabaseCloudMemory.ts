@@ -162,6 +162,63 @@ export async function syncCloudMemories(
   return rows.length;
 }
 
+
+/** Parse only the two permitted cloud-memory categories into local memory records. */
+export function parseCloudMemoryRows(rows: unknown[]): CloudMemoryRecord[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((raw) => {
+    if (!raw || typeof raw !== "object") return [];
+    const row = raw as Partial<CloudMemoryRecord>;
+    if (typeof row.id !== "string" || typeof row.memory_text !== "string") return [];
+    if (row.category !== "preference" && row.category !== "routine") return [];
+    const splitAt = row.memory_text.indexOf(":");
+    if (splitAt < 1) return [];
+    const key = row.memory_text.slice(0, splitAt).trim();
+    const value = row.memory_text.slice(splitAt + 1).trim();
+    if (!key || !value) return [];
+    return [{
+      id: row.id,
+      memory_text: `${key}: ${value}`,
+      category: row.category,
+      created_at: typeof row.created_at === "string" ? row.created_at : new Date(0).toISOString(),
+      updated_at: typeof row.updated_at === "string" ? row.updated_at : new Date(0).toISOString(),
+    }];
+  });
+}
+
+/** Pull the signed-in user's rows; RLS remains the authoritative user boundary. */
+export async function pullCloudMemories(): Promise<CloudMemoryRecord[]> {
+  if (!isCloudMemoryConfigured()) throw new Error("Cloud memory is not configured in this build.");
+  const session = await getValidSession();
+  const query = new URLSearchParams({
+    select: "id,memory_text,category,created_at,updated_at",
+    user_id: `eq.${session.user_id}`,
+    order: "updated_at.desc",
+    limit: "500",
+  });
+  const response = await fetch(`${url}/rest/v1/mruneel_cloud_memories?${query.toString()}`, {
+    headers: headers(session.access_token),
+  });
+  if (!response.ok) throw new Error("Could not restore cloud memories. Local memories are unchanged.");
+  const rows = await response.json() as unknown[];
+  return parseCloudMemoryRows(rows);
+}
+
+/** Revoke the current Supabase session server-side, then clear it locally even on network failure. */
+export async function logoutCloudMemory(): Promise<void> {
+  const session = readSession();
+  try {
+    if (session && isCloudMemoryConfigured()) {
+      await fetch(`${url}/auth/v1/logout`, {
+        method: "POST",
+        headers: headers(session.access_token),
+      });
+    }
+  } finally {
+    clearCloudMemorySession();
+  }
+}
+
 export async function getCloudMemoryStatus(): Promise<{ configured: boolean; signedIn: boolean }> {
   return { configured: isCloudMemoryConfigured(), signedIn: hasCloudMemorySession() };
 }
