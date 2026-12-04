@@ -1,10 +1,13 @@
 import React, { useState } from "react";
 import { PersonalMemory } from "../types/assistant";
+import { MemoryManager } from "../utils/memoryManager";
 import {
   hasCloudMemorySession,
   isCloudMemoryConfigured,
   requestCloudMemorySignIn,
   syncCloudMemories,
+  pullCloudMemories,
+  logoutCloudMemory,
 } from "../core/supabaseCloudMemory";
 
 interface Props {
@@ -29,6 +32,55 @@ export const CloudMemoryPanel: React.FC<Props> = ({ memories, syncConsent, onCon
       setMessage("Sign-in link sent. Open the email on this phone to finish signing in.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not send sign-in link.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restore = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const cloudRows = await pullCloudMemories();
+      const local = MemoryManager.getMemories();
+      const restored: PersonalMemory[] = cloudRows.map((row) => {
+        const splitAt = row.memory_text.indexOf(":");
+        return {
+          id: `cloud-${row.id}`,
+          key: row.memory_text.slice(0, splitAt).trim(),
+          value: row.memory_text.slice(splitAt + 1).trim(),
+          category: row.category,
+          lastUpdated: Date.parse(row.updated_at) || Date.now(),
+        };
+      });
+      const merged = [...restored, ...local];
+      const seen = new Set<string>();
+      const unique = merged.filter((item) => {
+        const key = `${item.category}| ${item.key.trim().toLowerCase()}| ${item.value.trim().toLowerCase()}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      MemoryManager.saveMemories(unique);
+      setMessage(`${restored.length} cloud memories restored. Existing local memories were kept.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Cloud restore failed.");
+    } finally {
+      setSignedIn(hasCloudMemorySession());
+      setBusy(false);
+    }
+  };
+
+  const logout = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      await logoutCloudMemory();
+      setSignedIn(false);
+      setMessage("Cloud account signed out. Local memories remain on this phone.");
+    } catch {
+      setSignedIn(false);
+      setMessage("Local cloud session cleared. Server revocation could not be confirmed.");
     } finally {
       setBusy(false);
     }
@@ -88,14 +140,20 @@ export const CloudMemoryPanel: React.FC<Props> = ({ memories, syncConsent, onCon
           </form>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-amber-300">{signedIn ? "Cloud account signed in" : "Not signed in"}</span>
-            <button
-              type="button"
-              onClick={sync}
-              disabled={busy || !syncConsent || !signedIn}
-              className="px-3 py-2 rounded-lg border border-amber-500/40 text-amber-200 text-xs disabled:opacity-40"
-            >
-              Sync approved memories
-            </button>
+            <div className="flex flex-wrap gap-2 justify-end">
+              <button type="button" onClick={restore} disabled={busy || !signedIn}
+                className="px-3 py-2 rounded-lg border border-amber-500/40 text-amber-200 text-xs disabled:opacity-40">
+                Restore cloud memories
+              </button>
+              <button type="button" onClick={sync} disabled={busy || !syncConsent || !signedIn}
+                className="px-3 py-2 rounded-lg border border-amber-500/40 text-amber-200 text-xs disabled:opacity-40">
+                Sync approved memories
+              </button>
+              <button type="button" onClick={logout} disabled={busy || !signedIn}
+                className="px-3 py-2 rounded-lg border border-red-500/40 text-red-200 text-xs disabled:opacity-40">
+                Sign out
+              </button>
+            </div>
           </div>
         </>
       )}
