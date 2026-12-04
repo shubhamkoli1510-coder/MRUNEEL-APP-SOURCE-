@@ -1,0 +1,62 @@
+export type BrainProvider = "local-model" | "offline-rules" | "remote-consultant";
+
+export interface BrainReply {
+  text: string;
+  provider: BrainProvider;
+  offline: boolean;
+}
+
+export interface LocalBrainAdapter {
+  isAvailable(): Promise<boolean>;
+  generate(prompt: string, options?: { language?: string; maxTokens?: number }): Promise<string>;
+}
+
+export interface RemoteBrainAdapter {
+  generate(prompt: string, options?: { language?: string }): Promise<string>;
+}
+
+export interface IndependentBrainInput {
+  prompt: string;
+  local?: LocalBrainAdapter;
+  offlineFallback: (prompt: string) => string | Promise<string>;
+  remote?: RemoteBrainAdapter;
+  /** Remote providers are never contacted unless the user explicitly enables consultation. */
+  allowRemoteConsultation?: boolean;
+  language?: string;
+}
+
+/**
+ * Local-first provider boundary for MRUNEEL.
+ * The local model is authoritative when available. Remote AI is an optional,
+ * explicit consultation path; offline rules remain the final fallback.
+ */
+export async function answerWithIndependentBrain(input: IndependentBrainInput): Promise<BrainReply> {
+  const prompt = input.prompt.trim();
+  if (!prompt) return { text: "काय विचारायचं आहे ते सांग.", provider: "offline-rules", offline: true };
+
+  if (input.local) {
+    try {
+      if (await input.local.isAvailable()) {
+        const text = (await input.local.generate(prompt, { language: input.language, maxTokens: 512 })).trim();
+        if (text) return { text, provider: "local-model", offline: true };
+      }
+    } catch {
+      // A local runtime failure must not prevent the deterministic offline fallback.
+    }
+  }
+
+  if (input.allowRemoteConsultation === true && input.remote) {
+    try {
+      const text = (await input.remote.generate(prompt, { language: input.language })).trim();
+      if (text) return { text, provider: "remote-consultant", offline: false };
+    } catch {
+      // Fall through to local deterministic behavior. Do not leak errors or prompt data.
+    }
+  }
+
+  return {
+    text: await input.offlineFallback(prompt),
+    provider: "offline-rules",
+    offline: true,
+  };
+}
