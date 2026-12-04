@@ -65,6 +65,8 @@ dependencies {
 
     implementation project(':capacitor-android')
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    // Pinned local generative AI runtime; keep aligned with Kotlin 2.4.x metadata.
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.19.1'
 }
 
 apply from: 'capacitor.build.gradle'
