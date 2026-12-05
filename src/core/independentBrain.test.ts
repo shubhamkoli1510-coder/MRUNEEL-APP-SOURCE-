@@ -116,3 +116,21 @@ test("remote consultant receives only the user message, not local-only context",
   assert.equal(remotePrompt, "Explain this");
   assert.doesNotMatch(remotePrompt, /PRIVATE LOCAL MEMORY/);
 });
+
+
+test("bounds local-only context to the native 12000-character prompt limit", async () => {
+  let localPrompt = "";
+  const userMessage = "CURRENT REQUEST";
+  const result = await answerWithIndependentBrain({
+    prompt: userMessage,
+    localContext: "x".repeat(20000),
+    local: {
+      isAvailable: async () => true,
+      generate: async prompt => { localPrompt = prompt; return "ok"; },
+    },
+    offlineFallback: () => "offline",
+  });
+  assert.equal(result.provider, "local-model");
+  assert.ok(localPrompt.length <= 12000);
+  assert.ok(localPrompt.endsWith(userMessage));
+});
