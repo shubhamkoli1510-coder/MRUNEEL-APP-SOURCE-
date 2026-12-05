@@ -310,6 +310,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className="w-5 h-5 accent-amber-500 cursor-pointer"
                   />
                 </div>
+                <div className="flex items-center justify-between border-t border-amber-500/10 pt-2">
+                  <div className="pr-3">
+                    <span className="font-semibold text-amber-200">बाह्य AI सल्लागार (Gemini / OpenAI)</span>
+                    <p className="text-[11px] text-amber-500/60">Off by default. Turn on only when you want prompts sent to a remote AI provider.</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.allowRemoteConsultation}
+                    onChange={e => handleSettingChange('allowRemoteConsultation', e.target.checked)}
+                    className="w-5 h-5 accent-amber-500 cursor-pointer"
+                  />
+                </div>
               </div>
             </div>
           )}
