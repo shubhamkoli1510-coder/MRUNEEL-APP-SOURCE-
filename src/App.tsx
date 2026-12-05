@@ -94,8 +94,8 @@ export default function App() {
       sender: 'mruneel',
       text:
         settings.defaultLanguage === 'mr-IN'
-          ? `हा बछा, मी इथंच आहे, बोल! "मृणील" म्हणा किंवा कोरवर टॅप करा.`
-          : `Online. I am MRUNEEL. All Android core subsystems calibrated and standing by. Say "Mruneel" or tap the core.`,
+          ? `मी MRUNEEL आहे. बोल, काय मदत करू?`
+          : `MRUNEEL is ready. What can I help you with?`,
       language: settings.defaultLanguage,
       timestamp: Date.now(),
     },
@@ -421,10 +421,7 @@ export default function App() {
             honorific: settings.honorific,
           });
           if (fallback.newContext) setConversationalContext(fallback.newContext);
-          if (fallback.type !== 'UNKNOWN') return fallback.spokenResponse;
-          return language === 'mr-IN'
-            ? 'माझं स्थानिक AI मॉडेल अजून install केलेलं नाही. सध्या मी गणित, फोनवरील commands, notes, alarms आणि reminders offline करू शकतो. Gemini/OpenAI सल्ला हवा असल्यास Settings मधून बाह्य AI सल्लागार सुरू कर.'
-            : 'My on-device language model is not installed yet. Basic offline commands, calculations, notes, alarms and reminders still work. Enable the external AI consultant in Settings only if you want remote AI replies.';
+          return fallback.spokenResponse;
         },
       });
 
