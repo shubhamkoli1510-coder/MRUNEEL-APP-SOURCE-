@@ -264,7 +264,7 @@ export default function App() {
     });
     const isDeviceLaunch = ['OPEN_APP', 'OPEN_INSTALLED_APP', 'OPEN_SCREEN', 'ADJUST_VOLUME', 'DIAL_NUMBER', 'COMPOSE_SMS'].includes(preflight.type);
 
-    if (!isOnline || isDeviceLaunch) {
+    if (isDeviceLaunch || (!isOnline && preflight.type !== 'UNKNOWN')) {
       // Device launch intents are handled locally even while internet is available.
       const offlineResult = preflight;
 
@@ -400,7 +400,7 @@ export default function App() {
               },
             }
           : undefined,
-        allowRemoteConsultation: settings.allowRemoteConsultation,
+        allowRemoteConsultation: settings.allowRemoteConsultation && navigator.onLine && !settings.offlineFirstMode,
         language,
         offlineFallback: prompt => {
           const fallback = parseOfflineCommand(prompt, language, {
