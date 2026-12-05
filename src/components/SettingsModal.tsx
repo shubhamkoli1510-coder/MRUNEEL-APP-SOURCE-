@@ -50,7 +50,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [installedApps, setInstalledApps] = useState<string[]>([]);
   const [appsStatus, setAppsStatus] = useState('फोनमधील अॅप्सची यादी पाहण्यासाठी Refresh दाब.');
   const [launchingApp, setLaunchingApp] = useState('');
-  const [modelChecksum, setModelChecksum] = useState('');
+  const [modelChecksum, setModelChecksum] = useState('1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be');
   const [modelImportStatus, setModelImportStatus] = useState('Model अजून install केलेला आहे का ते तपासण्यासाठी Refresh करा.');
   const [modelImportBusy, setModelImportBusy] = useState(false);
 
@@ -224,7 +224,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-4 text-xs text-amber-200">
               <div className="p-4 rounded-xl hud-panel space-y-3">
                 <div className="font-bold text-amber-300 font-mono">MRUNEEL LOCAL BRAIN • ON-DEVICE AI</div>
-                <p className="text-amber-200/80">Model फक्त फोनच्या private storage मध्ये install होईल. हा import flow model चा SHA-256 checksum जुळल्याशिवाय file स्वीकारत नाही.</p>
+                <p className="text-amber-200/80">पहिला candidate: Gemma 3 1B INT4, साधारण 584 MB. Galaxy A15 वर वेगाची हमी नाही; प्रत्यक्ष device test आवश्यक आहे.</p>
+                <a
+                  href="https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-lg border border-amber-500/30 px-3 py-2 text-amber-300 underline"
+                >
+                  Official LiteRT Community model download
+                </a>
+                <p className="text-[11px] text-amber-400/70">Hugging Face वर Gemma license अटी स्वीकारून model download कर. Official model repo चा file hash खाली prefilled आहे; download केलेल्या याच file शी जुळल्यावरच import होईल.</p>
                 <div>
                   <label className="block text-[11px] text-amber-400/80 mb-1">Official model SHA-256 checksum (64 hex characters)</label>
                   <input
