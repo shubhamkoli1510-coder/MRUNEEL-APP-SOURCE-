@@ -26,6 +26,9 @@ import java.util.concurrent.Executors
  */
 @CapacitorPlugin(name = "LocalBrain")
 class LocalBrainPlugin : Plugin() {
+    // Pin the expected upstream Gemma 3 1B INT4 model digest in native code;
+    // a caller-provided checksum alone is not a trust anchor.
+    private val trustedModelSha256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var engine: Engine? = null
     @Volatile private var conversation: Conversation? = null
@@ -47,8 +50,8 @@ class LocalBrainPlugin : Plugin() {
     @PluginMethod
     fun importModel(call: PluginCall) {
         val expectedHash = call.getString("expectedSha256")?.trim()?.lowercase().orEmpty()
-        if (!expectedHash.matches(Regex("^[a-f0-9]{64}$"))) {
-            call.reject("A trusted 64-character SHA-256 checksum is required before importing a model")
+        if (!expectedHash.matches(Regex("^[a-f0-9]{64}$")) || expectedHash != trustedModelSha256) {
+            call.reject("The selected model must match the pinned official Gemma 3 1B INT4 SHA-256 checksum")
             return
         }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -76,8 +79,8 @@ class LocalBrainPlugin : Plugin() {
             val modelsDir = File(getContext().filesDir, "models")
             val temp = File(modelsDir, "mruneel.litertlm.part")
             try {
-                if (!expectedHash.matches(Regex("^[a-f0-9]{64}$"))) {
-                    throw IllegalArgumentException("Trusted SHA-256 checksum is missing")
+                if (!expectedHash.matches(Regex("^[a-f0-9]{64}$")) || expectedHash != trustedModelSha256) {
+                    throw SecurityException("Model checksum does not match the pinned official Gemma 3 1B INT4 digest")
                 }
                 var displayName = ""
                 getContext().contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
