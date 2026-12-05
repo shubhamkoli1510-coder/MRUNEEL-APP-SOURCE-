@@ -53,6 +53,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [modelChecksum, setModelChecksum] = useState('1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be');
   const [modelImportStatus, setModelImportStatus] = useState('Model अजून install केलेला आहे का ते तपासण्यासाठी Refresh करा.');
   const [modelImportBusy, setModelImportBusy] = useState(false);
+  const [modelInitBusy, setModelInitBusy] = useState(false);
 
   if (!isOpen) return null;
 
@@ -107,6 +108,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setModelImportStatus(status?.modelInstalled
       ? `Model installed: ${(status.modelBytes / (1024 * 1024)).toFixed(0)} MB. Initialized: ${status.initialized ? 'Yes' : 'No'}.`
       : 'या Android app च्या private storage मध्ये model install नाही.');
+  };
+
+  const handleInitializeLocalModel = async () => {
+    setModelInitBusy(true);
+    setModelImportStatus('Local Brain initialize होत आहे. पहिल्यांदा काही वेळ लागू शकतो...');
+    try {
+      const result = await localBrainAdapter.initialize();
+      setModelImportStatus(result.ready
+        ? 'Local Brain READY. आता offline generative AI वापरता येईल.'
+        : `Model install आहे, पण initialize झाले नाही: ${result.message}`);
+    } catch (error) {
+      setModelImportStatus(error instanceof Error ? error.message : 'Local Brain initialization failed.');
+    } finally {
+      setModelInitBusy(false);
+    }
   };
 
   const handleAddMemory = (e: React.FormEvent) => {
@@ -258,6 +274,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="w-full rounded-lg border border-amber-500/20 px-3 py-2 text-amber-300"
                 >
                   Refresh model status
+                </button>
+                <button
+                  onClick={handleInitializeLocalModel}
+                  disabled={modelInitBusy || modelImportBusy}
+                  className="w-full rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3 py-2 text-emerald-300 disabled:opacity-50"
+                >
+                  {modelInitBusy ? 'INITIALIZING…' : 'INITIALIZE LOCAL BRAIN'}
                 </button>
                 <p className="text-[11px] text-amber-300/80 break-words">{modelImportStatus}</p>
               </div>
