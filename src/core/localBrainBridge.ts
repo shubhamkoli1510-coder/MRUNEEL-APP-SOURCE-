@@ -38,6 +38,10 @@ export const localBrainAdapter = {
     }
   },
 
+  async initialize(): Promise<{ ready: boolean; message: string }> {
+    return LocalBrain.initialize();
+  },
+
   async generate(prompt: string): Promise<string> {
     const result = await LocalBrain.generate({ prompt });
     if (result.provider !== 'local-model' || result.offline !== true) {
