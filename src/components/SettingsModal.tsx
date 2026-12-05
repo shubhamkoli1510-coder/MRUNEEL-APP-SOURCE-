@@ -270,17 +270,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {modelImportBusy ? 'IMPORTING…' : 'SELECT .LITERTLM MODEL & VERIFY'}
                 </button>
                 <button
-                  onClick={handleRefreshLocalModel}
-                  className="w-full rounded-lg border border-amber-500/20 px-3 py-2 text-amber-300"
-                >
-                  Refresh model status
-                </button>
-                <button
                   onClick={handleInitializeLocalModel}
                   disabled={modelInitBusy || modelImportBusy}
                   className="w-full rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3 py-2 text-emerald-300 disabled:opacity-50"
                 >
                   {modelInitBusy ? 'INITIALIZING…' : 'INITIALIZE LOCAL BRAIN'}
+                </button>
+                <button
+                  onClick={handleRefreshLocalModel}
+                  className="w-full rounded-lg border border-amber-500/20 px-3 py-2 text-amber-300"
+                >
+                  Refresh model status
                 </button>
                 <p className="text-[11px] text-amber-300/80 break-words">{modelImportStatus}</p>
               </div>
