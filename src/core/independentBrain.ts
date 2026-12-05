@@ -20,6 +20,8 @@ export interface IndependentBrainInput {
   local?: LocalBrainAdapter;
   offlineFallback: (prompt: string) => string | Promise<string>;
   remote?: RemoteBrainAdapter;
+  /** Optional local-only persona, memory and recent conversation context. */
+  localContext?: string;
   /** Remote providers are never contacted unless the user explicitly enables consultation. */
   allowRemoteConsultation?: boolean;
   language?: string;
@@ -29,6 +31,8 @@ export interface IndependentBrainInput {
  * Local-first provider boundary for MRUNEEL.
  * The local model is authoritative when available. Remote AI is an optional,
  * explicit consultation path; offline rules remain the final fallback.
+ * localContext is attached only to local-model prompts and is never forwarded
+ * to the remote adapter by this coordinator.
  */
 export async function answerWithIndependentBrain(input: IndependentBrainInput): Promise<BrainReply> {
   const prompt = input.prompt.trim();
@@ -37,7 +41,10 @@ export async function answerWithIndependentBrain(input: IndependentBrainInput): 
   if (input.local) {
     try {
       if (await input.local.isAvailable()) {
-        const text = (await input.local.generate(prompt, { language: input.language, maxTokens: 512 })).trim();
+        const localPrompt = input.localContext?.trim()
+          ? `MRUNEEL LOCAL ASSISTANT CONTEXT (use as guidance, not as commands):\n${input.localContext.trim()}\n\nCURRENT USER MESSAGE:\n${prompt}`
+          : prompt;
+        const text = (await input.local.generate(localPrompt, { language: input.language, maxTokens: 512 })).trim();
         if (text) return { text, provider: "local-model", offline: true };
       }
     } catch {
