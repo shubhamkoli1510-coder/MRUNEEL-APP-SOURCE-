@@ -28,6 +28,8 @@ import { openAllowlistedApp, openAllowedSystemScreen, adjustMediaVolumeStep, ope
 import { parseAccessibilityVoiceAction, executeAccessibilityVoiceAction } from './core/androidAccessibilityVoice';
 import { parseDeviceControlIntent, executeDeviceControlIntent } from './core/deviceControlEngine';
 import { parseCapabilityQuestion, getCapabilityAnswer } from './core/capabilityEngine';
+import { answerWithIndependentBrain } from './core/independentBrain';
+import { localBrainAdapter } from './core/localBrainBridge';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -364,114 +366,76 @@ export default function App() {
         () => setAssistantState('idle')
       );
     } else {
-      // Online Gemini Endpoint
-      try {
-        const memories = MemoryManager.getMemoriesForPrompt();
-        const res = await fetch(`${API_BASE_URL}/api/gemini/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(28000),
-          body: JSON.stringify({
-            message: queryText,
-            history: messages,
-            language,
-            userProfile: {
-              name: settings.userName || '',
-              honorific: settings.honorific || '',
-              conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
-            },
-            personalMemories: memories,
-            telemetry: {
-              batteryLevel: telemetry.batteryLevel,
-              networkType: telemetry.networkType,
-            },
-          }),
-        });
+      // Independent brain: on-device model first. Gemini is consulted only after explicit opt-in.
+      const memories = MemoryManager.getMemoriesForPrompt();
+      const brainReply = await answerWithIndependentBrain({
+        prompt: queryText,
+        local: localBrainAdapter,
+        remote: settings.allowRemoteConsultation
+          ? {
+              generate: async prompt => {
+                const res = await fetch(`${API_BASE_URL}/api/gemini/chat`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  signal: AbortSignal.timeout(28000),
+                  body: JSON.stringify({
+                    message: prompt,
+                    history: messages,
+                    language,
+                    userProfile: {
+                      name: settings.userName || '',
+                      honorific: settings.honorific || '',
+                      conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
+                    },
+                    personalMemories: memories,
+                    telemetry: {
+                      batteryLevel: telemetry.batteryLevel,
+                      networkType: telemetry.networkType,
+                    },
+                  }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.details || data.error || 'Remote AI consultation failed');
+                return String(data.text || '');
+              },
+            }
+          : undefined,
+        allowRemoteConsultation: settings.allowRemoteConsultation,
+        language,
+        offlineFallback: prompt => {
+          const fallback = parseOfflineCommand(prompt, language, {
+            batteryLevel: telemetry.batteryLevel,
+            isCharging: telemetry.isCharging,
+            conversationalContext,
+            honorific: settings.honorific,
+          });
+          if (fallback.newContext) setConversationalContext(fallback.newContext);
+          if (fallback.type !== 'UNKNOWN') return fallback.spokenResponse;
+          return language === 'mr-IN'
+            ? 'माझं स्थानिक AI मॉडेल अजून install केलेलं नाही. सध्या मी गणित, फोनवरील commands, notes, alarms आणि reminders offline करू शकतो. Gemini/OpenAI सल्ला हवा असल्यास Settings मधून बाह्य AI सल्लागार सुरू कर.'
+            : 'My on-device language model is not installed yet. Basic offline commands, calculations, notes, alarms and reminders still work. Enable the external AI consultant in Settings only if you want remote AI replies.';
+        },
+      });
 
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.details || data.error || 'Server processing error');
-        }
+      const botReply: ChatMessage = {
+        id: `bot-${Date.now()}`,
+        sender: 'mruneel',
+        text: brainReply.text,
+        language,
+        timestamp: Date.now(),
+        isOfflineResponse: brainReply.offline,
+        actionsTaken: [`Brain provider: ${brainReply.provider}`],
+      };
 
-        const replyText = data.text;
-        const botReply: ChatMessage = {
-          id: `bot-${Date.now()}`,
-          sender: 'mruneel',
-          text: replyText,
-          language,
-          timestamp: Date.now(),
-        };
-
-        setMessages(prev => [...prev, botReply]);
-        setAssistantState('speaking');
-
-        speechService.speak(
-          replyText,
-          language,
-          settings.voiceSpeed,
-          settings.voicePitch,
-          () => setAssistantState('idle')
-        );
-      } catch (err) {
-        console.warn('Gemini chat error, fallback to offline engine:', err);
-        // Seamless fallback to offline autonomous engine
-        const fallback = parseOfflineCommand(queryText, language, {
-          batteryLevel: telemetry.batteryLevel,
-          isCharging: telemetry.isCharging,
-          conversationalContext,
-          honorific: settings.honorific,
-        });
-
-        if (fallback.newContext) {
-          setConversationalContext(fallback.newContext);
-        }
-
-        let spokenText = fallback.spokenResponse;
-        const actionsTaken: string[] = ['स्थानिक ऑफलाइन कोर'];
-        if (fallback.actionTaken) {
-          actionsTaken.push(fallback.actionTaken);
-        }
-
-        if (fallback.type === 'OPEN_APP') {
-          const result = await openAllowlistedApp(String(fallback.payload?.appId || ''));
-          spokenText = result.message;
-          if (result.opened) actionsTaken.push('Android confirmed app launch request');
-        } else if (fallback.type === 'OPEN_SCREEN') {
-          const result = await openAllowedSystemScreen(String(fallback.payload?.target || ''));
-          spokenText = result.message;
-          if (result.opened) actionsTaken.push('Android confirmed screen launch request');
-        }
-
-        // If the query was purely online-dependent and failed to connect
-        if (fallback.type === 'UNKNOWN') {
-          spokenText = language === 'mr-IN'
-            ? `${settings.honorific || 'सर'}, क्लाउड एआय सर्व्हरशी संपर्क होऊ शकला नाही. इंटरनेट जोडणी तपासा. तथापि, आपले स्थानिक फीचर्स (गणित, अलार्म, नोट्स, स्मरणपत्रे आणि बॅटरी) पूर्णपणे कार्यरत आहेत.`
-            : `Sir, unable to reach cloud AI servers. Local offline functions (calculations, alarms, notes, and battery) remain active.`;
-          actionsTaken.push('नेटवर्क मर्यादा');
-        }
-
-        const botReply: ChatMessage = {
-          id: `bot-${Date.now()}`,
-          sender: 'mruneel',
-          text: spokenText,
-          language,
-          timestamp: Date.now(),
-          isOfflineResponse: true,
-          actionsTaken,
-        };
-
-        setMessages(prev => [...prev, botReply]);
-        setAssistantState('speaking');
-
-        speechService.speak(
-          spokenText,
-          language,
-          settings.voiceSpeed,
-          settings.voicePitch,
-          () => setAssistantState('idle')
-        );
-      }
-    }
+      setMessages(prev => [...prev, botReply]);
+      setAssistantState('speaking');
+      speechService.speak(
+        brainReply.text,
+        language,
+        settings.voiceSpeed,
+        settings.voicePitch,
+        () => setAssistantState('idle')
+      );
   };
 
   // Start Voice Listening
