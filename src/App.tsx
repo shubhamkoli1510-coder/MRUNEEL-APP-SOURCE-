@@ -385,20 +385,11 @@ export default function App() {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   signal: AbortSignal.timeout(28000),
+                  // Remote consultation receives only the current user message and language.
+                  // Local chat history, profile, memories and device telemetry stay on-device.
                   body: JSON.stringify({
                     message: prompt,
-                    history: messages,
                     language,
-                    userProfile: {
-                      name: settings.userName || '',
-                      honorific: settings.honorific || '',
-                      conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
-                    },
-                    personalMemories: memories,
-                    telemetry: {
-                      batteryLevel: telemetry.batteryLevel,
-                      networkType: telemetry.networkType,
-                    },
                   }),
                 });
                 const data = await res.json();
