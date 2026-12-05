@@ -96,7 +96,7 @@ class LocalBrainPlugin : Plugin() {
                     ?: throw IllegalStateException("Local brain is not initialized")
                 val response = activeConversation.sendMessage(prompt)
                 val result = JSObject()
-                result.put("text", response.text)
+                result.put("text", response.toString())
                 result.put("provider", "local-model")
                 result.put("offline", true)
                 call.resolve(result)
