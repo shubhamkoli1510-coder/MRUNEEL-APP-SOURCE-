@@ -129,6 +129,21 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
+  // Warm the installed on-device model automatically after the app is unlocked.
+  // The verified model stays in app-private storage; only its in-memory runtime is recreated.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android' || isLocked) return;
+    let cancelled = false;
+    void localBrainAdapter.isAvailable().then(ready => {
+      if (!cancelled && ready) {
+        console.info('MRUNEEL Local Brain is ready.');
+      }
+    }).catch(error => {
+      if (!cancelled) console.warn('MRUNEEL Local Brain auto-initialization failed:', error);
+    });
+    return () => { cancelled = true; };
+  }, [isLocked]);
+
   // Android uses the explicit native foreground service; web speech wake listening is disabled there to prevent two microphones.
   useEffect(() => {
     const consumeNativeWake = async () => {
