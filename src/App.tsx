@@ -436,6 +436,7 @@ export default function App() {
         settings.voicePitch,
         () => setAssistantState('idle')
       );
+    }
   };
 
   // Start Voice Listening
