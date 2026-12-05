@@ -62,6 +62,20 @@ jobs:
           set -o pipefail
           gradle assembleRelease --stacktrace --info 2>&1 | tee gradle-build.log
 
+      - name: Verify APK signature and package identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT" || { echo "ERROR: Android SDK root is unavailable"; exit 1; }
+          BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -n "$BUILD_TOOLS" || { echo "ERROR: Android build-tools not found"; exit 1; }
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.mruneel.assistant.bluejarvis' versionCode='1' versionName='3.8.0'"
+          echo "SUCCESS: APK signature verified and package identity matches the production app."
+
       - name: Upload Gradle Diagnostic Log
         if: always()
         uses: actions/upload-artifact@v4
