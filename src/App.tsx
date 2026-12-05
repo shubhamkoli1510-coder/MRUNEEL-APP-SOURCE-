@@ -30,6 +30,8 @@ import { parseDeviceControlIntent, executeDeviceControlIntent } from './core/dev
 import { parseCapabilityQuestion, getCapabilityAnswer } from './core/capabilityEngine';
 import { answerWithIndependentBrain } from './core/independentBrain';
 import { localBrainAdapter } from './core/localBrainBridge';
+import { decide } from './core/decisionEngine';
+import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -394,7 +396,8 @@ export default function App() {
         remote: settings.allowRemoteConsultation
           ? {
               generate: async prompt => {
-                const res = await fetch(`${API_BASE_URL}/api/gemini/chat`, {
+                const isResearch = decide(prompt).intent === 'research';
+                const res = await fetch(`${API_BASE_URL}${isResearch ? '/api/gemini/research' : '/api/gemini/chat'}`, {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   signal: AbortSignal.timeout(28000),
@@ -407,11 +410,18 @@ export default function App() {
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.details || data.error || 'Remote AI consultation failed');
+                if (isResearch) {
+                  const sources = Array.isArray(data.sources)
+                    ? data.sources.filter((item: any) => item && typeof item.title === 'string' && typeof item.url === 'string') as ResearchSource[]
+                    : [];
+                  return formatResearchResponse(String(data.text || ''), sources, Array.isArray(data.searchQueries) ? data.searchQueries : []);
+                }
                 return String(data.text || '');
               },
             }
           : undefined,
         allowRemoteConsultation: settings.allowRemoteConsultation && navigator.onLine && !settings.offlineFirstMode,
+        preferRemoteConsultation: decide(queryText).intent === 'research',
         language,
         offlineFallback: prompt => {
           const fallback = parseOfflineCommand(prompt, language, {
