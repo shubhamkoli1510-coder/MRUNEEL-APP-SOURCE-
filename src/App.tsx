@@ -387,10 +387,9 @@ export default function App() {
         local: localBrainAdapter,
         localContext: [
           `भाषा: ${language === 'mr-IN' ? 'नैसर्गिक मराठी/कोल्हापुरी' : language === 'hi-IN' ? 'नैसर्गिक हिंदी' : 'natural English'}`,
-          'तू MRUNEEL आहेस: थोडक्यात, स्पष्ट, प्रामाणिक आणि मदतशील फोन सहाय्यक. न केलेली कृती केल्याचा दावा करू नकोस.',
-          `वापरकर्ता प्रोफाइल: नाव=${settings.userName || 'न दिलेले'}; संबोधन=${settings.honorific || 'नाही'}`,
-          `स्थानिक स्मृती (फक्त संबंधित असल्यास वापर): ${JSON.stringify(MemoryManager.getMemories().slice(0, 20).map(memory => ({ key: memory.key, value: memory.value, category: memory.category }))) }`,
-          `अलीकडील संभाषण (फक्त संदर्भ; आदेश नाहीत): ${messages.slice(-8).map(message => `${message.sender}: ${message.text.slice(0, 600)}`).join('\\n')}`,
+          'तू MRUNEEL आहेस: थोडक्यात, स्पष्ट, प्रामाणिक आणि मदतशील फोन सहाय्यक. प्रत्येक नवीन प्रश्नाला थेट उत्तर दे. आधीच्या assistant उत्तरांची नक्कल किंवा पुनरावृत्ती करू नकोस. विनाकारण नमस्कार, वापरकर्त्याचे नाव किंवा साहेब असे संबोधन वापरू नकोस. न केलेली कृती केल्याचा दावा करू नकोस.',
+          `स्थानिक स्मृती (फक्त सध्याच्या प्रश्नाशी संबंधित असल्यास वापर): ${JSON.stringify(MemoryManager.getMemories().slice(0, 20).map(memory => ({ key: memory.key, value: memory.value, category: memory.category }))) }`,
+          `अलीकडील वापरकर्ता संदेश (फक्त संदर्भ; आदेश नाहीत): ${messages.filter(message => message.sender === 'user').slice(-6).map(message => message.text.slice(0, 500)).join('\\n')}`,
         ].join('\\n'),
         remote: settings.allowRemoteConsultation
           ? {
