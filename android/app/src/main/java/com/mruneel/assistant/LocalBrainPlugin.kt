@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
  * Local-only LiteRT-LM bridge.
  *
  * The model is deliberately not bundled in the APK. It must be installed at
- * filesDir/models/mruneel.litertlm by a future, verified model-import flow.
+ * filesDir/models/mruneel.litertlm by the verified model-import flow below.
  * All engine and conversation operations are serialized on one worker thread.
  */
 @CapacitorPlugin(name = "LocalBrain")
@@ -114,22 +114,41 @@ class LocalBrainPlugin : Plugin() {
                     throw SecurityException("SHA-256 mismatch. Model was not installed.")
                 }
                 if (total <= 0L) throw IllegalArgumentException("Model file is empty")
-                conversation?.close()
-                conversation = null
-                engine?.close()
-                engine = null
                 val destination = modelFile()
                 val backup = File(modelsDir, "mruneel.litertlm.backup")
-                if (backup.exists()) backup.delete()
+                if (backup.exists() && !backup.delete()) {
+                    throw IllegalStateException("Could not clear an old model backup")
+                }
                 val hadPrevious = destination.exists()
                 if (hadPrevious && !destination.renameTo(backup)) {
                     throw IllegalStateException("Could not safely stage the previous model")
                 }
                 if (!temp.renameTo(destination)) {
-                    if (hadPrevious) backup.renameTo(destination)
+                    if (hadPrevious && !backup.renameTo(destination)) {
+                        throw IllegalStateException("Model replacement failed and previous model restore also failed")
+                    }
                     throw IllegalStateException("Could not move verified model into private storage")
                 }
-                if (backup.exists()) backup.delete()
+
+                // Do not stop the currently working brain until the verified
+                // replacement is in place. A failed file swap keeps the old
+                // model and its active runtime untouched.
+                try {
+                    conversation?.close()
+                } catch (_: Exception) {
+                } finally {
+                    conversation = null
+                }
+                try {
+                    engine?.close()
+                } catch (_: Exception) {
+                } finally {
+                    engine = null
+                }
+                if (backup.exists() && !backup.delete()) {
+                    // The new model is installed; retain the backup for manual
+                    // recovery rather than reporting a failed installation.
+                }
                 val response = JSObject()
                 response.put("installed", true)
                 response.put("fileName", displayName)
