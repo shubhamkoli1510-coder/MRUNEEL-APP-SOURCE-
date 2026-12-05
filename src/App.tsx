@@ -367,7 +367,6 @@ export default function App() {
       );
     } else {
       // Independent brain: on-device model first. Gemini is consulted only after explicit opt-in.
-      const memories = MemoryManager.getMemoriesForPrompt();
       const brainReply = await answerWithIndependentBrain({
         prompt: queryText,
         local: localBrainAdapter,
