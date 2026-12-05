@@ -106,7 +106,7 @@ class LocalBrainPlugin : Plugin() {
                         }
                     }
                 } ?: throw IllegalStateException("Could not open selected model file")
-                val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+                val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
                 if (actualHash != expectedHash) {
                     throw SecurityException("SHA-256 mismatch. Model was not installed.")
                 }
@@ -116,12 +116,17 @@ class LocalBrainPlugin : Plugin() {
                 engine?.close()
                 engine = null
                 val destination = modelFile()
-                if (destination.exists() && !destination.delete()) {
-                    throw IllegalStateException("Could not replace existing model")
+                val backup = File(modelsDir, "mruneel.litertlm.backup")
+                if (backup.exists()) backup.delete()
+                val hadPrevious = destination.exists()
+                if (hadPrevious && !destination.renameTo(backup)) {
+                    throw IllegalStateException("Could not safely stage the previous model")
                 }
                 if (!temp.renameTo(destination)) {
+                    if (hadPrevious) backup.renameTo(destination)
                     throw IllegalStateException("Could not move verified model into private storage")
                 }
+                if (backup.exists()) backup.delete()
                 val response = JSObject()
                 response.put("installed", true)
                 response.put("fileName", displayName)
