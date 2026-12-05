@@ -22,6 +22,24 @@ jobs:
       - name: Install Dependencies
         run: npm install --legacy-peer-deps
 
+      - name: Capture npm security audit (diagnostic only)
+        if: always()
+        run: |
+          set +e
+          npm audit --json > npm-audit.json
+          AUDIT_EXIT=$?
+          node -e "const fs=require('fs');const p='npm-audit.json';if(!fs.existsSync(p)){console.log('npm audit report unavailable');process.exit(0)};try{const a=JSON.parse(fs.readFileSync(p,'utf8'));console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, advisories:Object.entries(a.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==='string'?x:{name:x.name,title:x.title,url:x.url,range:x.range})}))},null,2))}catch(e){console.log('Could not parse npm audit report:',e.message)}"
+          echo "npm audit exit code: $AUDIT_EXIT (diagnostic only; does not fail the build)"
+          
+      - name: Upload npm security audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MRUNEEL-npm-security-audit
+          path: npm-audit.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Build Web App
         run: npm run build
 
