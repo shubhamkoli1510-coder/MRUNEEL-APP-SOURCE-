@@ -20,6 +20,7 @@ import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
 import { CloudMemoryPanel } from './CloudMemoryPanel';
 import { setWakeWordForegroundServiceEnabled, getInstalledAppNames, openInstalledAppByName } from '../core/systemControl';
+import { localBrainAdapter } from '../core/localBrainBridge';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -34,7 +35,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   onUpdateSettings,
 }) => {
-  const [activeTab, setActiveTab] = useState<'voice' | 'memory' | 'security' | 'apps'>('voice');
+  const [activeTab, setActiveTab] = useState<'voice' | 'memory' | 'security' | 'apps' | 'brain'>('voice');
   const [memories, setMemories] = useState<PersonalMemory[]>(() => MemoryManager.getMemories());
 
   // Form states for memory
@@ -49,6 +50,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [installedApps, setInstalledApps] = useState<string[]>([]);
   const [appsStatus, setAppsStatus] = useState('फोनमधील अॅप्सची यादी पाहण्यासाठी Refresh दाब.');
   const [launchingApp, setLaunchingApp] = useState('');
+  const [modelChecksum, setModelChecksum] = useState('1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be');
+  const [modelImportStatus, setModelImportStatus] = useState('Model अजून install केलेला आहे का ते तपासण्यासाठी Refresh करा.');
+  const [modelImportBusy, setModelImportBusy] = useState(false);
+  const [modelInitBusy, setModelInitBusy] = useState(false);
 
   if (!isOpen) return null;
 
@@ -78,6 +83,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const result = await openInstalledAppByName(appName);
     setAppsStatus(result.message);
     setLaunchingApp('');
+  };
+
+  const handleImportLocalModel = async () => {
+    if (!/^[a-fA-F0-9]{64}$/.test(modelChecksum.trim())) {
+      setModelImportStatus('Official model source कडील 64-character SHA-256 checksum आधी टाका.');
+      return;
+    }
+    setModelImportBusy(true);
+    setModelImportStatus('Android file picker उघडत आहे...');
+    try {
+      const imported = await localBrainAdapter.importModel(modelChecksum.trim());
+      setModelImportStatus(`Verified model installed: ${imported.fileName} (${(imported.modelBytes / (1024 * 1024)).toFixed(0)} MB). SHA-256 verified.`);
+      setModelChecksum('');
+    } catch (error) {
+      setModelImportStatus(error instanceof Error ? error.message : 'Model import failed.');
+    } finally {
+      setModelImportBusy(false);
+    }
+  };
+
+  const handleRefreshLocalModel = async () => {
+    const status = await localBrainAdapter.getStatus();
+    setModelImportStatus(status?.modelInstalled
+      ? `Model installed: ${(status.modelBytes / (1024 * 1024)).toFixed(0)} MB. Initialized: ${status.initialized ? 'Yes' : 'No'}.`
+      : 'या Android app च्या private storage मध्ये model install नाही.');
+  };
+
+  const handleInitializeLocalModel = async () => {
+    setModelInitBusy(true);
+    setModelImportStatus('Local Brain initialize होत आहे. पहिल्यांदा काही वेळ लागू शकतो...');
+    try {
+      const result = await localBrainAdapter.initialize();
+      setModelImportStatus(result.ready
+        ? 'Local Brain READY. आता offline generative AI वापरता येईल.'
+        : `Model install आहे, पण initialize झाले नाही: ${result.message}`);
+    } catch (error) {
+      setModelImportStatus(error instanceof Error ? error.message : 'Local Brain initialization failed.');
+    } finally {
+      setModelInitBusy(false);
+    }
   };
 
   const handleAddMemory = (e: React.FormEvent) => {
@@ -145,6 +190,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
 
           <button
+            onClick={() => { soundFx.playKeyClick(); setActiveTab('brain'); }}
+            className={`flex-1 py-2.5 text-xs font-mono font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+              activeTab === 'brain'
+                ? 'text-amber-300 border-b-2 border-amber-400 bg-amber-950/30'
+                : 'text-amber-500/60 hover:text-amber-400'
+            }`}
+          >
+            <Brain className="w-4 h-4" /> Local Brain
+          </button>
+
+          <button
             onClick={() => { soundFx.playKeyClick(); setActiveTab('memory'); }}
             className={`flex-1 py-2.5 text-xs font-mono font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
               activeTab === 'memory'
@@ -180,6 +236,60 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Tab Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {activeTab === 'brain' && (
+            <div className="space-y-4 text-xs text-amber-200">
+              <div className="p-4 rounded-xl hud-panel space-y-3">
+                <div className="font-bold text-amber-300 font-mono">MRUNEEL LOCAL BRAIN • ON-DEVICE AI</div>
+                <p className="text-amber-200/80">पहिला candidate: Gemma 3 1B INT4, साधारण 584 MB. Galaxy A15 वर वेगाची हमी नाही; प्रत्यक्ष device test आवश्यक आहे.</p>
+                <a
+                  href="https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-lg border border-amber-500/30 px-3 py-2 text-amber-300 underline"
+                >
+                  Official LiteRT Community model download
+                </a>
+                <p className="text-[11px] text-amber-400/70">Hugging Face वर Gemma license अटी स्वीकारून model download कर. Official model repo चा file hash खाली prefilled आहे; download केलेल्या याच file शी जुळल्यावरच import होईल.</p>
+                <div>
+                  <label className="block text-[11px] text-amber-400/80 mb-1">Official model SHA-256 checksum (64 hex characters)</label>
+                  <input
+                    type="text"
+                    value={modelChecksum}
+                    onChange={e => setModelChecksum(e.target.value)}
+                    placeholder="64-character SHA-256"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="w-full bg-black/80 border border-amber-500/30 rounded-lg px-3 py-2 text-amber-200 font-mono focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <button
+                  onClick={handleImportLocalModel}
+                  disabled={modelImportBusy}
+                  className="w-full rounded-lg border border-amber-400/50 bg-amber-950/40 px-3 py-2.5 text-amber-200 font-bold disabled:opacity-50"
+                >
+                  {modelImportBusy ? 'IMPORTING…' : 'SELECT .LITERTLM MODEL & VERIFY'}
+                </button>
+                <button
+                  onClick={handleInitializeLocalModel}
+                  disabled={modelInitBusy || modelImportBusy}
+                  className="w-full rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3 py-2 text-emerald-300 disabled:opacity-50"
+                >
+                  {modelInitBusy ? 'INITIALIZING…' : 'INITIALIZE LOCAL BRAIN'}
+                </button>
+                <button
+                  onClick={handleRefreshLocalModel}
+                  className="w-full rounded-lg border border-amber-500/20 px-3 py-2 text-amber-300"
+                >
+                  Refresh model status
+                </button>
+                <p className="text-[11px] text-amber-300/80 break-words">{modelImportStatus}</p>
+              </div>
+              <div className="p-3 rounded-xl border border-amber-500/20 bg-black/30 text-[11px] text-amber-400/80">
+                योग्य model file आणि त्याचा checksum अधिकृत model source वरून घ्यावा लागेल. चुकीचा checksum दिल्यास import नाकारला जाईल. Model install झाल्यानंतरच offline generative AI सुरू होईल.
+              </div>
+            </div>
+          )}
+
           {/* TAB 1: VOICE & PREFERENCES */}
           {activeTab === 'voice' && (
             <div className="space-y-4 text-xs text-amber-200">
@@ -307,6 +417,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="checkbox"
                     checked={settings.offlineFirstMode}
                     onChange={e => handleSettingChange('offlineFirstMode', e.target.checked)}
+                    className="w-5 h-5 accent-amber-500 cursor-pointer"
+                  />
+                </div>
+                <div className="flex items-center justify-between border-t border-amber-500/10 pt-2">
+                  <div className="pr-3">
+                    <span className="font-semibold text-amber-200">बाह्य AI सल्लागार (Gemini / OpenAI)</span>
+                    <p className="text-[11px] text-amber-500/60">Off by default. Turn on only when you want prompts sent to a remote AI provider.</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.allowRemoteConsultation}
+                    onChange={e => handleSettingChange('allowRemoteConsultation', e.target.checked)}
                     className="w-5 h-5 accent-amber-500 cursor-pointer"
                   />
                 </div>
