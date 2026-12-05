@@ -80,3 +80,39 @@ test("empty prompt never calls any provider", async () => {
   assert.equal(result.provider, "offline-rules");
   assert.equal(localCalls, 0);
 });
+test("adds persona and memory context to the local model prompt only", async () => {
+  let localPrompt = "";
+  let remotePrompt = "";
+  const result = await answerWithIndependentBrain({
+    prompt: "माझी आवड काय आहे?",
+    localContext: "वापरकर्त्याची आवड: कोल्हापुरी भाषा",
+    local: {
+      isAvailable: async () => true,
+      generate: async prompt => { localPrompt = prompt; return "कोल्हापुरी भाषा"; },
+    },
+    remote: {
+      generate: async prompt => { remotePrompt = prompt; return "remote"; },
+    },
+    allowRemoteConsultation: true,
+    offlineFallback: () => "offline",
+  });
+  assert.equal(result.provider, "local-model");
+  assert.match(localPrompt, /कोल्हापुरी भाषा/);
+  assert.match(localPrompt, /माझी आवड काय आहे/);
+  assert.equal(remotePrompt, "");
+});
+
+test("remote consultant receives only the user message, not local-only context", async () => {
+  let remotePrompt = "";
+  const result = await answerWithIndependentBrain({
+    prompt: "Explain this",
+    localContext: "PRIVATE LOCAL MEMORY",
+    local: { isAvailable: async () => false, generate: async () => "unused" },
+    remote: { generate: async prompt => { remotePrompt = prompt; return "remote answer"; } },
+    allowRemoteConsultation: true,
+    offlineFallback: () => "offline",
+  });
+  assert.equal(result.provider, "remote-consultant");
+  assert.equal(remotePrompt, "Explain this");
+  assert.doesNotMatch(remotePrompt, /PRIVATE LOCAL MEMORY/);
+});
