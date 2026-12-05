@@ -15,6 +15,14 @@ interface NativeTTSPlugin {
 
 const NativeTTS = registerPlugin<NativeTTSPlugin>('NativeTTS');
 
+interface NativeSpeechRecognitionPlugin {
+  getCapabilities(): Promise<{ onDeviceAvailable: boolean; apiLevel: number }>;
+  startListening(options: { language: string }): Promise<{ transcript: string; offline: boolean }>;
+  stopListening(): Promise<void>;
+}
+
+const NativeSpeechRecognition = registerPlugin<NativeSpeechRecognitionPlugin>('NativeSpeechRecognition');
+
 
 // Type definitions for Web Speech API
 interface SpeechRecognitionEvent extends Event {
@@ -72,8 +80,10 @@ class SpeechService {
   }
 
   public isSpeechSupported(): boolean {
-    return typeof window !== 'undefined' &&
-      !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    return Capacitor.getPlatform() === 'android' || (
+      typeof window !== 'undefined' &&
+      !!(window.SpeechRecognition || window.webkitSpeechRecognition)
+    );
   }
 
   /**
@@ -195,6 +205,38 @@ class SpeechService {
   ): () => void {
     this.stopWakeWordListener();
     this.isListeningForCommand = true;
+
+    if (Capacitor.getPlatform() === 'android') {
+      let cancelled = false;
+      let ended = false;
+      const finish = () => {
+        if (ended) return;
+        ended = true;
+        this.isListeningForCommand = false;
+        onEnd();
+      };
+
+      NativeSpeechRecognition.startListening({ language: lang })
+        .then(result => {
+          if (!cancelled && result.transcript) onResult(result.transcript, true);
+        })
+        .catch(error => {
+          if (!cancelled) {
+            const detail = error instanceof Error ? error.message : String(error);
+            onError(lang === 'mr-IN'
+              ? `फोनवरील offline आवाज ओळखता आले नाही: ${detail}`
+              : `On-device speech recognition failed: ${detail}`);
+          }
+        })
+        .finally(finish);
+
+      return () => {
+        cancelled = true;
+        this.isListeningForCommand = false;
+        NativeSpeechRecognition.stopListening().catch(() => {});
+        finish();
+      };
+    }
 
     const SpeechClass = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechClass) {
