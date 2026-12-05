@@ -83,3 +83,18 @@ test('recognizes generic app launch by visible name', () => {
   assert.equal(result.type, 'OPEN_INSTALLED_APP');
   assert.equal(result.payload?.appName, 'calculator');
 });
+
+test('unknown Marathi questions get an honest fallback without fake offline claims or forced honorifics', () => {
+  const result = parseOfflineCommand('क्वांटम संगणकांच्या पुढील दशकातील प्रगतीचा अंदाज काय आहे?');
+  assert.equal(result.type, 'UNKNOWN');
+  assert.match(result.spokenResponse, /स्थानिक ज्ञानात/);
+  assert.doesNotMatch(result.spokenResponse, /डिव्हाइस ऑफलाइन|सर्व स्थानिक प्रोटोकॉल पूर्णपणे सक्रिय|सर,/);
+  assert.match(result.spokenResponse, /बाह्य AI सल्लागार/);
+});
+
+test('unknown English questions do not claim device controls are fully operational', () => {
+  const result = parseOfflineCommand('What are the newest breakthroughs in room-temperature superconductors?');
+  assert.equal(result.type, 'UNKNOWN');
+  assert.match(result.spokenResponse, /local knowledge/);
+  assert.doesNotMatch(result.spokenResponse, /operating in autonomous offline mode|remain fully operational|Sir/);
+});
