@@ -216,6 +216,67 @@ SELF-IMPROVEMENT FEEDBACK
   }
 });
 
+// Live web research: Google Search grounding is enabled only when the app explicitly opts into remote consultation.
+app.post('/api/gemini/research', async (req: Request, res: Response) => {
+  try {
+    const { message, language = 'mr-IN' } = req.body || {};
+    if (typeof message !== 'string' || !message.trim() || message.length > 4000) {
+      res.status(400).json({ error: 'A research question of 1–4000 characters is required.' });
+      return;
+    }
+    if (!ai) {
+      res.status(503).json({ error: 'Live research is unavailable: Gemini is not configured.' });
+      return;
+    }
+    const langInstruction = language === 'hi-IN'
+      ? 'Answer in natural Hindi.'
+      : language === 'en-US'
+        ? 'Answer in clear conversational English.'
+        : 'उत्तर नैसर्गिक, बोलक्या मराठीत दे. गरज असेल तिथे कोल्हापुरी भाषा सहज वापर.';
+    const response = await Promise.race([
+      ai.models.generateContent({
+        model: 'gemini-3.1-flash-lite',
+        contents: message.trim(),
+        config: {
+          systemInstruction: [
+            'You are MRUNEEL live research assistant.',
+            'Use Google Search grounding to retrieve current, verifiable information.',
+            'Prioritize primary and authoritative sources; distinguish confirmed facts from uncertainty.',
+            'Do not invent facts, dates, quotes, search results or source links.',
+            'If search evidence is insufficient, say so clearly.',
+            'Keep the answer concise and include relevant dates.',
+            langInstruction,
+          ].join(' '),
+          tools: [{ googleSearch: {} }],
+        },
+      }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Research request timed out')), 25000)),
+    ]);
+    const answer = response.text?.trim();
+    if (!answer) {
+      res.status(503).json({ error: 'Live research returned no answer.' });
+      return;
+    }
+    const metadata = (response as any).candidates?.[0]?.groundingMetadata;
+    const chunks = Array.isArray(metadata?.groundingChunks) ? metadata.groundingChunks : [];
+    const sources = chunks.flatMap((chunk: any) => {
+      const uri = chunk?.web?.uri;
+      if (typeof uri !== 'string' || !/^https:\/\//i.test(uri)) return [];
+      try {
+        const parsed = new URL(uri);
+        return [{ title: typeof chunk.web.title === 'string' && chunk.web.title.trim() ? chunk.web.title.trim().slice(0, 240) : parsed.hostname, url: uri }];
+      } catch { return []; }
+    }).filter((source: any, index: number, all: any[]) => all.findIndex((item: any) => item.url === source.url) === index).slice(0, 8);
+    const searchQueries = Array.isArray(metadata?.webSearchQueries)
+      ? metadata.webSearchQueries.filter((item: unknown) => typeof item === 'string').slice(0, 5)
+      : [];
+    res.json({ text: answer, sources, searchQueries, provider: 'gemini-google-search', timestamp: Date.now() });
+  } catch (error) {
+    console.warn('Gemini live research failed:', (error as Error).message);
+    res.status(503).json({ error: 'Live research is temporarily unavailable. No current facts are being claimed.' });
+  }
+});
+
 // Coding Lab: read-only access to a strict allowlist of public source files.
 const codingRequestTimes = new Map<string, number>();
 const CODING_REPO = 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-';

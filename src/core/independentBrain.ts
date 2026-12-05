@@ -24,6 +24,8 @@ export interface IndependentBrainInput {
   localContext?: string;
   /** Remote providers are never contacted unless the user explicitly enables consultation. */
   allowRemoteConsultation?: boolean;
+  /** For explicit live-research requests, consult the opted-in remote search provider before local generation. */
+  preferRemoteConsultation?: boolean;
   language?: string;
 }
 
@@ -37,6 +39,21 @@ export interface IndependentBrainInput {
 export async function answerWithIndependentBrain(input: IndependentBrainInput): Promise<BrainReply> {
   const prompt = input.prompt.trim();
   if (!prompt) return { text: "काय विचारायचं आहे ते सांग.", provider: "offline-rules", offline: true };
+
+  const consultRemote = async (): Promise<string | null> => {
+    if (input.allowRemoteConsultation !== true || !input.remote) return null;
+    try {
+      const text = (await input.remote.generate(prompt, { language: input.language })).trim();
+      return text || null;
+    } catch {
+      return null;
+    }
+  };
+
+  if (input.preferRemoteConsultation === true) {
+    const remoteText = await consultRemote();
+    if (remoteText) return { text: remoteText, provider: "remote-consultant", offline: false };
+  }
 
   if (input.local) {
     try {
@@ -57,13 +74,9 @@ export async function answerWithIndependentBrain(input: IndependentBrainInput): 
     }
   }
 
-  if (input.allowRemoteConsultation === true && input.remote) {
-    try {
-      const text = (await input.remote.generate(prompt, { language: input.language })).trim();
-      if (text) return { text, provider: "remote-consultant", offline: false };
-    } catch {
-      // Fall through to local deterministic behavior. Do not leak errors or prompt data.
-    }
+  if (input.preferRemoteConsultation !== true) {
+    const remoteText = await consultRemote();
+    if (remoteText) return { text: remoteText, provider: "remote-consultant", offline: false };
   }
 
   return {

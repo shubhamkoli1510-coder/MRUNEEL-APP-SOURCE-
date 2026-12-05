@@ -2,7 +2,7 @@ name: Build Android APK (MRUNEEL)
 
 on:
   push:
-    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/mruneel-supabase-cloud-memory-phase1, feature/mruneel-independent-local-brain-phase1 ]
+    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/mruneel-supabase-cloud-memory-phase1, feature/mruneel-independent-local-brain-phase1, feature/mruneel-native-offline-speech-phase1 ]
   workflow_dispatch:
 
 jobs:

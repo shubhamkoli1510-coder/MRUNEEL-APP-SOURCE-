@@ -26,6 +26,7 @@ on:
       - feature/mruneel-memory-policy-phase1
       - feature/mruneel-memory-storage-phase1
       - feature/mruneel-supabase-cloud-memory-phase1
+      - feature/mruneel-independent-local-brain-phase1
 
 permissions:
   contents: read

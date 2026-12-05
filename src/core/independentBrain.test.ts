@@ -134,3 +134,32 @@ test("bounds local-only context to the native 12000-character prompt limit", asy
   assert.ok(localPrompt.length <= 12000);
   assert.ok(localPrompt.endsWith(userMessage));
 });
+
+test("explicit live research preference consults the opted-in remote before local generation", async () => {
+  const calls: string[] = [];
+  const result = await answerWithIndependentBrain({
+    prompt: "latest space news",
+    preferRemoteConsultation: true,
+    allowRemoteConsultation: true,
+    local: { isAvailable: async () => true, generate: async () => { calls.push("local"); return "local answer"; } },
+    remote: { generate: async () => { calls.push("remote"); return "grounded research with sources"; } },
+    offlineFallback: () => "offline",
+  });
+  assert.equal(result.provider, "remote-consultant");
+  assert.equal(result.text, "grounded research with sources");
+  assert.deepEqual(calls, ["remote"]);
+});
+
+test("research preference never bypasses remote-consultation opt-in", async () => {
+  let remoteCalls = 0;
+  const result = await answerWithIndependentBrain({
+    prompt: "latest space news",
+    preferRemoteConsultation: true,
+    allowRemoteConsultation: false,
+    local: { isAvailable: async () => true, generate: async () => "local answer" },
+    remote: { generate: async () => { remoteCalls++; return "remote"; } },
+    offlineFallback: () => "offline",
+  });
+  assert.equal(result.provider, "local-model");
+  assert.equal(remoteCalls, 0);
+});

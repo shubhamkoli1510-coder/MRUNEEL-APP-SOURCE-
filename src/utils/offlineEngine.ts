@@ -121,7 +121,7 @@ export function parseOfflineCommand(
 ): OfflineAction {
   const clean = text.toLowerCase().trim();
   const lang = detectLanguage(text, preferredLanguage);
-  const honorific = context?.honorific || (lang === 'mr-IN' ? 'सर' : (lang === 'hi-IN' ? 'श्रीमान' : 'Sir'));
+  const honorific = context?.honorific || '';
 
   // APP KNOWLEDGE: explain common workflows locally without claiming arbitrary app control.
   const appKnowledge = findAppKnowledge(clean);
@@ -559,7 +559,7 @@ export function parseOfflineCommand(
     } else {
       return {
         type: 'GENERAL_RESPONSE',
-        spokenResponse: 'Greetings, Sir. I am MRUNEEL, your personal AI assistant inspired by JARVIS, built with dual-core online intelligence and offline autonomy.',
+        spokenResponse: 'नमस्कार! मी MRUNEEL आहे. काय मदत करू?',
         newContext: { ...context?.conversationalContext, lastTopic: 'greeting' }
       };
     }
@@ -621,25 +621,25 @@ export function parseOfflineCommand(
     };
   }
 
-  // 10. NON-REPETITIVE CONTEXT-AWARE INTELLIGENT FALLBACK
-  // Never repeat the same command menu! Address the user's specific statement thoughtfully.
-  const emotion = detectEmotion(text);
+  // 10. HONEST FALLBACK
+  // Do not claim the device is offline or that unrelated device features are operational.
+  // The caller can offer the user an explicit opt-in to remote AI consultation.
   if (lang === 'mr-IN') {
     return {
       type: 'UNKNOWN',
-      spokenResponse: `${honorific}, मी आपले म्हणणे ("${text}") ऐकले. सध्या डिव्हाइस ऑफलाइन असल्याने या विषयावर सखोल माहिती देण्यासाठी क्लाउड नेटवर्क उपलब्ध नाही. मी खोटे उत्तर देणार नाही; तरीही आपले गजर, बॅटरी, स्मरणपत्रे किंवा नोट्स यासारखे सर्व स्थानिक प्रोटोकॉल पूर्णपणे सक्रिय आहेत.`,
+      spokenResponse: `हा प्रश्न समजला: "${text}". माझ्या स्थानिक ज्ञानात याचं खात्रीशीर उत्तर नाही. ऑनलाइन AI सल्ला हवा असल्यास Settings मध्ये बाह्य AI सल्लागार सुरू कर; अन्यथा मी अंदाजाने उत्तर देणार नाही.`,
       newContext: { ...context?.conversationalContext, lastTopic: 'general', lastQuery: text }
     };
   } else if (lang === 'hi-IN') {
     return {
       type: 'UNKNOWN',
-      spokenResponse: `${honorific}, मैंने आपका संदेश ("${text}") सुना। वर्तमान में ऑफलाइन होने के कारण इस विषय पर विस्तृत उत्तर सीमित है, लेकिन आपके सभी डिवाइस कमांड्स सक्रिय हैं।`,
+      spokenResponse: `आपका सवाल समझ गया: "${text}"। मेरी स्थानीय जानकारी में इसका भरोसेमंद जवाब नहीं है। ऑनलाइन AI सलाह चाहिए तो Settings में बाहरी AI सलाहकार चालू करें; वरना मैं अनुमान से जवाब नहीं दूँगा।`,
       newContext: { ...context?.conversationalContext, lastTopic: 'general', lastQuery: text }
     };
   } else {
     return {
       type: 'UNKNOWN',
-      spokenResponse: `Understood, Sir. While operating in autonomous offline mode, cloud database access for "${text}" is restricted. Device hardware controls, alarms, and personal notes remain fully operational.`,
+      spokenResponse: `I understood: "${text}". My local knowledge does not contain a reliable answer. Enable the external AI consultant in Settings if you want an online answer; otherwise I will not guess.`,
       newContext: { ...context?.conversationalContext, lastTopic: 'general', lastQuery: text }
     };
   }
