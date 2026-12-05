@@ -58,6 +58,28 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Apply compatible npm security fixes in CI workspace
+        if: always()
+        run: |
+          set +e
+          npm audit fix --legacy-peer-deps
+          FIX_EXIT=$?
+          npm audit --json > npm-audit-after-fix.json
+          AUDIT_EXIT=$?
+          node -e "const fs=require('fs');try{const a=JSON.parse(fs.readFileSync('npm-audit-after-fix.json','utf8'));console.log('Post-fix vulnerability counts:',JSON.stringify(a.metadata?.vulnerabilities||{}))}catch(e){console.log('Post-fix audit report unavailable:',e.message)}"
+          echo "npm audit fix exit code: $FIX_EXIT; post-fix audit exit code: $AUDIT_EXIT"
+          
+      - name: Upload post-fix lockfile and audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MRUNEEL-npm-security-fixed-lockfile
+          path: |
+            package-lock.json
+            npm-audit-after-fix.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Build Web App
         run: npm run build
 
