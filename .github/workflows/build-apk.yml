@@ -44,7 +44,7 @@ jobs:
         if: always()
         run: |
           set +e
-          npm audit fix --dry-run --json > npm-audit-fix-preview.json
+          npm audit fix --dry-run --json --legacy-peer-deps > npm-audit-fix-preview.json
           PREVIEW_EXIT=$?
           node -e "const fs=require('fs');try{const a=JSON.parse(fs.readFileSync('npm-audit-fix-preview.json','utf8'));console.log(JSON.stringify({added:a.added,removed:a.removed,changed:a.changed,audit:a.audit?.metadata?.vulnerabilities,exitCode:process.env.PREVIEW_EXIT},null,2))}catch(e){console.log('Dry-run output captured; parser note:',e.message)}" 
           echo "npm audit fix dry-run exit code: $PREVIEW_EXIT (no files are modified by this step)"
