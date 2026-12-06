@@ -6,7 +6,7 @@ import type { Render } from "@renderinc/sdk";
 test("reports missing Render credentials without exposing secret values", () => {
   const readiness = getRenderSandboxReadiness({});
   assert.equal(readiness.configured, false);
-  assert.deepEqual(readiness.missing, ["RENDER_API_KEY", "RENDER_WORKSPACE_ID"]);
+  assert.deepEqual(readiness.missing, ["RENDER_API_KEY", "RENDER_WORKSPACE_ID", "RENDER_SANDBOX_SNAPSHOT_ID", "RENDER_SANDBOX_GROUP_ID"]);
   assert.equal(JSON.stringify(readiness).includes("secret"), false);
 });
 
@@ -16,22 +16,25 @@ test("rejects malformed workspace identifiers", () => {
     RENDER_WORKSPACE_ID: "not-a-workspace",
   });
   assert.equal(readiness.configured, false);
-  assert.deepEqual(readiness.missing, ["RENDER_WORKSPACE_ID"]);
+  assert.deepEqual(readiness.missing, ["RENDER_WORKSPACE_ID", "RENDER_SANDBOX_SNAPSHOT_ID", "RENDER_SANDBOX_GROUP_ID"]);
 });
 
 test("accepts configured server-side credentials", () => {
   const readiness = getRenderSandboxReadiness({
     RENDER_API_KEY: "test-token",
     RENDER_WORKSPACE_ID: "tea-dbotcbhsrm7s73d24jrg",
+    RENDER_SANDBOX_SNAPSHOT_ID: "snp-abcdefghijklmnopqrst",
+    RENDER_SANDBOX_GROUP_ID: "sbg-abcdefghijklmnopqrst",
   });
   assert.equal(readiness.configured, true);
   assert.deepEqual(readiness.missing, []);
+  assert.equal(readiness.runtimeSnapshotPresent, true);
 });
 
 test("fails closed before constructing a client when credentials are absent", () => {
   assert.throws(
     () => createRenderSandboxClient({}),
-    /RENDER_API_KEY, RENDER_WORKSPACE_ID/,
+    /client credentials/,
   );
 });
 
@@ -39,6 +42,8 @@ test("constructs an SDK client without making a network request", () => {
   const client = createRenderSandboxClient({
     RENDER_API_KEY: "test-token",
     RENDER_WORKSPACE_ID: "tea-dbotcbhsrm7s73d24jrg",
+    RENDER_SANDBOX_SNAPSHOT_ID: "snp-abcdefghijklmnopqrst",
+    RENDER_SANDBOX_GROUP_ID: "sbg-abcdefghijklmnopqrst",
   });
   assert.ok(client.sandboxes);
 });
@@ -58,7 +63,10 @@ test("maps lifecycle driver operations to Render SDK v1.9.0 without eager calls"
       terminate: async (id: string) => { calls.push(["terminate", id]); },
     },
   } as unknown as Render;
-  const driver = createRenderSandboxDriver(fake);
+  const driver = createRenderSandboxDriver(fake, {
+    RENDER_API_KEY: "test-token", RENDER_WORKSPACE_ID: "tea-dbotcbhsrm7s73d24jrg",
+    RENDER_SANDBOX_SNAPSHOT_ID: "snp-abcdefghijklmnopqrst", RENDER_SANDBOX_GROUP_ID: "sbg-abcdefghijklmnopqrst",
+  });
   assert.deepEqual(calls, []);
 
   assert.deepEqual(await driver.create({
@@ -74,6 +82,8 @@ test("maps lifecycle driver operations to Render SDK v1.9.0 without eager calls"
     "create", "wait", "upload", "exec", "terminate",
   ]);
   assert.deepEqual(calls[0][1], {
+    snapshotId: "snp-abcdefghijklmnopqrst",
+    sandboxGroupId: "sbg-abcdefghijklmnopqrst",
     timeoutSeconds: 30,
     networkPolicy: { type: "deny-all" },
     wait: false,
