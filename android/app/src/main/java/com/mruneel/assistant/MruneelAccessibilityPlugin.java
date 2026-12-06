@@ -41,6 +41,7 @@ public class MruneelAccessibilityPlugin extends Plugin {
     public void tapLabel(PluginCall call) {
         String label = call.getString("label", "");
         if (label.trim().isEmpty() || label.length() > 120) { call.reject("Provide an exact visible label (max 120 characters)"); return; }
+        if (!MruneelAccessibilityService.isSafeTapLabel(label)) { call.reject("This label may trigger a sensitive action; tap was blocked"); return; }
         if (!MruneelAccessibilityService.isEnabled(getContext())) {
             call.reject("Enable MRUNEEL Accessibility in Android Settings first"); return;
         }
