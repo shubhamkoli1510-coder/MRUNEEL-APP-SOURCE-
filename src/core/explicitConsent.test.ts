@@ -28,3 +28,26 @@ test("prompt names the data categories and one-request scope", () => {
   assert.match(prompt, /वैयक्तिक memory/);
   assert.match(prompt, /एका request/);
 });
+
+test("consent preview shows the exact personal-memory payload", () => {
+  const prompt = formatCloudConsentPrompt({
+    provider: "MRUNEEL Core",
+    purpose: "answer",
+    endpoint: "/chat",
+    categories: ["user_message", "personal_memory"],
+    preview: JSON.stringify({ personalMemories: "- favourite language: Marathi" }),
+  });
+  assert.match(prompt, /favourite language: Marathi/);
+  assert.doesNotMatch(prompt, /personalMemoryIncluded/);
+});
+
+test("long consent preview is explicitly marked as truncated", () => {
+  const prompt = formatCloudConsentPrompt({
+    provider: "MRUNEEL Core",
+    purpose: "answer",
+    endpoint: "/chat",
+    categories: ["user_message"],
+    preview: "x".repeat(3600),
+  });
+  assert.match(prompt, /Preview truncated/);
+});
