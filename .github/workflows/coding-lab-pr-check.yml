@@ -19,6 +19,7 @@ on:
       - main
       - master
       - feature/mruneel-blue-jarvis-new-install
+      - feature/mruneel-native-offline-speech-phase1
       - feature/native-wakeword-bridge
       - feature/autonomous-coding-lab
       - feature/coding-lab-review-test-workflow
