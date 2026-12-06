@@ -36,3 +36,24 @@ test("auto-approval remains opt-in and fails closed for unsafe changed paths",as
  assert.equal(r.status,"approval-required");
  assert.deepEqual(calls,[]);
 });
+
+test("auto-repairs and retests one safe source-only failure without a manual approval callback",async()=>{
+ const calls:string[]=[];
+ let proposals=0;
+ const r=await runSandboxRepairLoop({
+  task:"Fix verified retry behavior",
+  initialProposal:proposal,
+  sourceFiles,
+  commands,
+  driver:driver([1,0],calls),
+  autoApproveSafePlans:true,
+  maxRepairRounds:1,
+  proposeRepair:async()=>{proposals++;return repair;}
+ });
+ assert.equal(r.status,"passed");
+ assert.equal(r.repairRounds,1);
+ assert.equal(r.attempts.length,2);
+ assert.equal(proposals,1);
+ assert.deepEqual(calls,["create","terminate","create","terminate"]);
+ assert.equal(r.liveApplyEnabled,false);
+});
