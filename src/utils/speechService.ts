@@ -231,7 +231,7 @@ class SpeechService {
             : detail.includes('ON_DEVICE_SERVICE_UNAVAILABLE')
               ? (mr ? 'फोनवर On-device Speech Recognition सेवा उपलब्ध नाही. ऑफलाइन आवाज ओळखण्यासाठी समर्थित सेवा आवश्यक आहे.' : 'No on-device speech recognition provider is available on this phone.')
               : detail.includes('LANGUAGE_NOT_SUPPORTED')
-                ? (mr ? 'या Android Speech Provider मध्ये निवडलेली भाषा offline ओळखण्यासाठी समर्थित नाही. Speech recognition मधील भाषा-पॅक तपास किंवा Hindi/English निवडून पाह.' : 'The selected language is not supported by this Android speech provider in offline mode. Check its language packs or try another language.')
+                ? (mr ? 'Android Speech Provider ही भाषा ओळखू शकत नाही. Internet तपास किंवा Speech Recognition provider मधील भाषा-पॅक तपास.' : 'This Android speech provider does not support the selected language. Check Internet connectivity or the provider's language support.')
                 : detail.includes('LANGUAGE_UNAVAILABLE')
                   ? (mr ? 'या भाषेचा Speech Recognition पॅक फोनमध्ये उपलब्ध नाही किंवा डाउनलोड पूर्ण झालेले नाही.' : 'The speech recognition language pack is not installed or has not finished downloading.')
                   : detail.includes('LANGUAGE_SUPPORT_CHECK_FAILED')
@@ -253,10 +253,6 @@ class SpeechService {
           }
           if (!capabilities.recognitionServiceAvailable) {
             reportError('RECOGNITION_SERVICE_MISSING');
-            return null;
-          }
-          if (!capabilities.onDeviceAvailable) {
-            reportError('ON_DEVICE_SERVICE_UNAVAILABLE');
             return null;
           }
           return NativeSpeechRecognition.startListening({ language: lang });
