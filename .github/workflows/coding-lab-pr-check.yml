@@ -12,6 +12,7 @@ on:
       - feature/mruneel-independent-local-brain-phase1
       - feature/mruneel-native-offline-speech-phase1
       - feature/mruneel-voice-diagnostics-phase2
+      - feature/mruneel-speech-main-thread-fix
       - feature/mruneel-supabase-cloud-memory-phase1
   pull_request:
     types: [opened, synchronize, reopened]
@@ -30,6 +31,8 @@ on:
       - feature/mruneel-memory-storage-phase1
       - feature/mruneel-supabase-cloud-memory-phase1
       - feature/mruneel-independent-local-brain-phase1
+      - feature/mruneel-voice-diagnostics-phase2
+      - feature/mruneel-speech-main-thread-fix
 
 permissions:
   contents: read

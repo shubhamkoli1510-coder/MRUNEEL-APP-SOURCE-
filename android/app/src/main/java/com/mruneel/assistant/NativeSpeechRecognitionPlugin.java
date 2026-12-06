@@ -47,6 +47,16 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
 
     @PluginMethod
     public void startListening(PluginCall call) {
+        // Capacitor plugin methods may be invoked from its bridge thread. Android requires
+        // every SpeechRecognizer instance operation to run on the application's main thread.
+        if (getActivity() == null) {
+            call.reject("ACTIVITY_UNAVAILABLE: cannot start speech recognition without an active Android activity");
+            return;
+        }
+        getActivity().runOnUiThread(() -> startListeningOnMainThread(call));
+    }
+
+    private void startListeningOnMainThread(PluginCall call) {
         if (Build.VERSION.SDK_INT < 31) {
             call.reject("ANDROID_VERSION_UNSUPPORTED: on-device recognition requires Android 12 or newer");
             return;
@@ -65,14 +75,8 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
                 call.reject("ON_DEVICE_SERVICE_UNAVAILABLE: this phone currently reports no on-device speech recognition provider");
                 return;
             }
-        } catch (RuntimeException error) {
-            call.reject("CAPABILITY_CHECK_FAILED: " + error.getClass().getSimpleName()
-                    + ": " + String.valueOf(error.getMessage()));
-            return;
-        }
 
-        stopRecognizer();
-        try {
+            stopRecognizer();
             recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
             pendingCall = call;
             String language = call.getString("language", "mr-IN");
@@ -136,19 +140,30 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
             case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "speech service is busy; wait a moment and retry";
             case SpeechRecognizer.ERROR_SERVER: return "speech provider failed to process audio";
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "no speech was detected before timeout";
+            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED: return "LANGUAGE_NOT_SUPPORTED: this speech provider does not support the requested language (including offline mode)";
+            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE: return "LANGUAGE_UNAVAILABLE: the language pack is not installed or is still downloading";
+            case SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT: return "LANGUAGE_SUPPORT_CHECK_FAILED: Android could not verify support for the requested language";
+            case SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS: return "LANGUAGE_DOWNLOAD_STATUS_UNAVAILABLE: Android could not monitor the language pack download";
             default: return "Android speech provider returned an unclassified error";
         }
     }
 
     @PluginMethod
     public void stopListening(PluginCall call) {
-        PluginCall active = pendingCall;
-        pendingCall = null;
-        stopRecognizer();
-        if (active != null) active.reject("SPEECH_CANCELLED: listening was cancelled");
-        call.resolve();
+        if (getActivity() == null) {
+            call.resolve();
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            PluginCall active = pendingCall;
+            pendingCall = null;
+            stopRecognizer();
+            if (active != null) active.reject("SPEECH_CANCELLED: listening was cancelled");
+            call.resolve();
+        });
     }
 
+    // Call only from the Android main thread.
     private void stopRecognizer() {
         if (recognizer != null) {
             try { recognizer.cancel(); } catch (Exception ignored) {}
@@ -159,6 +174,7 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        // Activity lifecycle callbacks run on the main thread.
         PluginCall active = pendingCall;
         pendingCall = null;
         stopRecognizer();

@@ -230,9 +230,17 @@ class SpeechService {
             ? (mr ? 'फोनमध्ये Speech Recognition सेवा उपलब्ध नाही. Android मधील Speech recognition provider तपास.' : 'No Android speech recognition provider is enabled on this phone.')
             : detail.includes('ON_DEVICE_SERVICE_UNAVAILABLE')
               ? (mr ? 'फोनवर On-device Speech Recognition सेवा उपलब्ध नाही. ऑफलाइन आवाज ओळखण्यासाठी समर्थित सेवा आवश्यक आहे.' : 'No on-device speech recognition provider is available on this phone.')
-              : detail.includes('SPEECH_ERROR_')
-                ? (mr ? `Android आवाज सेवा: ${detail}` : `Android speech service: ${detail}`)
-                : (mr ? `आवाज सेवा सुरू होऊ शकली नाही: ${detail}` : `Could not start speech service: ${detail}`);
+              : detail.includes('LANGUAGE_NOT_SUPPORTED')
+                ? (mr ? 'या Android Speech Provider मध्ये निवडलेली भाषा offline ओळखण्यासाठी समर्थित नाही. Speech recognition मधील भाषा-पॅक तपास किंवा Hindi/English निवडून पाह.' : 'The selected language is not supported by this Android speech provider in offline mode. Check its language packs or try another language.')
+                : detail.includes('LANGUAGE_UNAVAILABLE')
+                  ? (mr ? 'या भाषेचा Speech Recognition पॅक फोनमध्ये उपलब्ध नाही किंवा डाउनलोड पूर्ण झालेले नाही.' : 'The speech recognition language pack is not installed or has not finished downloading.')
+                  : detail.includes('LANGUAGE_SUPPORT_CHECK_FAILED')
+                    ? (mr ? 'Android निवडलेल्या भाषेचा offline support तपासू शकला नाही.' : 'Android could not verify offline support for the selected language.')
+                    : detail.includes('LANGUAGE_DOWNLOAD_STATUS_UNAVAILABLE')
+                      ? (mr ? 'Android भाषा-पॅक डाउनलोडची स्थिती तपासू शकला नाही.' : 'Android could not check the language-pack download status.')
+                      : detail.includes('SPEECH_ERROR_')
+                        ? (mr ? `Android आवाज सेवा: ${detail}` : `Android speech service: ${detail}`)
+                        : (mr ? `आवाज सेवा सुरू होऊ शकली नाही: ${detail}` : `Could not start speech service: ${detail}`);
         onError(friendly);
       };
 
