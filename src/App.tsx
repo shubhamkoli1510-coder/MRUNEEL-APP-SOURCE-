@@ -114,10 +114,10 @@ export default function App() {
       sender: 'mruneel',
       text:
         settings.defaultLanguage === 'mr-IN'
-          ? `हा, JARVIS तयार आहे. "Jarvis" म्हणा किंवा कोरवर टॅप करा. बोल, काय मदत करू?`
+          ? `हा, MRUNEEL तयार आहे. "Mruneel" म्हणा किंवा कोरवर टॅप करा. बोल, काय मदत करू?`
           : settings.defaultLanguage === 'hi-IN'
-            ? `JARVIS तैयार है। "Jarvis" कहें या कोर पर टैप करें। बताइए, क्या मदद करूँ?`
-            : `JARVIS ready. Say "Jarvis" or tap the core. Phone actions depend on supported integrations and permissions.`,
+            ? `MRUNEEL तैयार है। "Mruneel" कहें या कोर पर टैप करें। बताइए, क्या मदद करूँ?`
+            : `MRUNEEL ready. Say "Mruneel" or tap the core. Phone actions depend on supported integrations and permissions.`,
       language: settings.defaultLanguage,
       timestamp: Date.now(),
     },
@@ -522,7 +522,7 @@ export default function App() {
       try {
         const memories = MemoryManager.getMemoriesForPrompt();
         const cloudApproved = requestCloudApproval({
-          provider: 'JARVIS Core → Gemini (OpenAI fallback may be used by server)',
+          provider: 'MRUNEEL Core → Gemini (OpenAI fallback may be used by server)',
           purpose: 'तुझ्या प्रश्नाचं AI उत्तर तयार करणे',
           endpoint: '/api/gemini/chat',
           categories: ['user_message', 'conversation_history', 'profile', ...(settings.cloudMemoryConsent ? ['personal_memory' as const] : []), 'device_telemetry'],
