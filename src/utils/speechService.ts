@@ -15,6 +15,19 @@ interface NativeTTSPlugin {
 
 const NativeTTS = registerPlugin<NativeTTSPlugin>('NativeTTS');
 
+interface NativeSpeechRecognitionPlugin {
+  getCapabilities(): Promise<{
+    onDeviceAvailable: boolean;
+    recognitionServiceAvailable: boolean;
+    microphonePermission: boolean;
+    apiLevel: number;
+  }>;
+  startListening(options: { language: string }): Promise<{ transcript: string; offline: boolean }>;
+  stopListening(): Promise<void>;
+}
+
+const NativeSpeechRecognition = registerPlugin<NativeSpeechRecognitionPlugin>('NativeSpeechRecognition');
+
 
 // Type definitions for Web Speech API
 interface SpeechRecognitionEvent extends Event {
@@ -72,8 +85,10 @@ class SpeechService {
   }
 
   public isSpeechSupported(): boolean {
-    return typeof window !== 'undefined' &&
-      !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    return Capacitor.getPlatform() === 'android' || (
+      typeof window !== 'undefined' &&
+      !!(window.SpeechRecognition || window.webkitSpeechRecognition)
+    );
   }
 
   /**
@@ -195,6 +210,75 @@ class SpeechService {
   ): () => void {
     this.stopWakeWordListener();
     this.isListeningForCommand = true;
+
+    if (Capacitor.getPlatform() === 'android') {
+      let cancelled = false;
+      let ended = false;
+      const finish = () => {
+        if (ended) return;
+        ended = true;
+        this.isListeningForCommand = false;
+        onEnd();
+      };
+
+      const reportError = (detail: string) => {
+        if (cancelled) return;
+        const mr = lang === 'mr-IN';
+        const friendly = detail.includes('MICROPHONE_PERMISSION_MISSING')
+          ? (mr ? 'MRUNEEL ला मायक्रोफोन परवानगी नाही. Android App info मध्ये Microphone परवानगी Allow कर.' : 'Microphone permission is disabled for MRUNEEL. Allow it in Android App info.')
+          : detail.includes('RECOGNITION_SERVICE_MISSING')
+            ? (mr ? 'फोनमध्ये Speech Recognition सेवा उपलब्ध नाही. Android मधील Speech recognition provider तपास.' : 'No Android speech recognition provider is enabled on this phone.')
+            : detail.includes('ON_DEVICE_SERVICE_UNAVAILABLE')
+              ? (mr ? 'फोनवर On-device Speech Recognition सेवा उपलब्ध नाही. ऑफलाइन आवाज ओळखण्यासाठी समर्थित सेवा आवश्यक आहे.' : 'No on-device speech recognition provider is available on this phone.')
+              : detail.includes('LANGUAGE_NOT_SUPPORTED')
+                ? (mr ? 'या Android Speech Provider मध्ये निवडलेली भाषा offline ओळखण्यासाठी समर्थित नाही. Speech recognition मधील भाषा-पॅक तपास किंवा Hindi/English निवडून पाह.' : 'The selected language is not supported by this Android speech provider in offline mode. Check its language packs or try another language.')
+                : detail.includes('LANGUAGE_UNAVAILABLE')
+                  ? (mr ? 'या भाषेचा Speech Recognition पॅक फोनमध्ये उपलब्ध नाही किंवा डाउनलोड पूर्ण झालेले नाही.' : 'The speech recognition language pack is not installed or has not finished downloading.')
+                  : detail.includes('LANGUAGE_SUPPORT_CHECK_FAILED')
+                    ? (mr ? 'Android निवडलेल्या भाषेचा offline support तपासू शकला नाही.' : 'Android could not verify offline support for the selected language.')
+                    : detail.includes('LANGUAGE_DOWNLOAD_STATUS_UNAVAILABLE')
+                      ? (mr ? 'Android भाषा-पॅक डाउनलोडची स्थिती तपासू शकला नाही.' : 'Android could not check the language-pack download status.')
+                      : detail.includes('SPEECH_ERROR_')
+                        ? (mr ? `Android आवाज सेवा: ${detail}` : `Android speech service: ${detail}`)
+                        : (mr ? `आवाज सेवा सुरू होऊ शकली नाही: ${detail}` : `Could not start speech service: ${detail}`);
+        onError(friendly);
+      };
+
+      NativeSpeechRecognition.getCapabilities()
+        .then(capabilities => {
+          if (cancelled) return null;
+          if (!capabilities.microphonePermission) {
+            reportError('MICROPHONE_PERMISSION_MISSING');
+            return null;
+          }
+          if (!capabilities.recognitionServiceAvailable) {
+            reportError('RECOGNITION_SERVICE_MISSING');
+            return null;
+          }
+          if (!capabilities.onDeviceAvailable) {
+            reportError('ON_DEVICE_SERVICE_UNAVAILABLE');
+            return null;
+          }
+          return NativeSpeechRecognition.startListening({ language: lang });
+        })
+        .then(result => {
+          if (!cancelled && result?.transcript) onResult(result.transcript, true);
+        })
+        .catch(error => {
+          const detail = error && typeof error === 'object' && 'message' in error
+            ? String((error as { message?: unknown }).message || error)
+            : String(error);
+          reportError(detail);
+        })
+        .finally(finish);
+
+      return () => {
+        cancelled = true;
+        this.isListeningForCommand = false;
+        NativeSpeechRecognition.stopListening().catch(() => {});
+        finish();
+      };
+    }
 
     const SpeechClass = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechClass) {

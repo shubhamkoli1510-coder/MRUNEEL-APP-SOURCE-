@@ -9,6 +9,7 @@ on:
       - feature/mruneel-brain-router-phase1
       - feature/mruneel-memory-policy-phase1
       - feature/mruneel-memory-storage-phase1
+      - integration/mruneel-unified-brain-voice-phase1
   pull_request:
     types: [opened, synchronize, reopened]
     branches:

@@ -23,6 +23,7 @@ import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
 import { androidSettings } from '../utils/androidSettings';
 import { androidDeviceActions } from '../utils/androidDeviceActions';
+import { localBrainAdapter } from '../core/localBrainBridge';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -37,7 +38,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   onUpdateSettings,
 }) => {
-  const [activeTab, setActiveTab] = useState<'voice' | 'memory' | 'security' | 'device'>('voice');
+  const [activeTab, setActiveTab] = useState<'voice' | 'memory' | 'security' | 'device' | 'brain'>('voice');
   const [memories, setMemories] = useState<PersonalMemory[]>(() => MemoryManager.getMemories());
 
   // Form states for memory
@@ -51,6 +52,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [nativeTorch, setNativeTorch] = useState(false);
   const [deviceActionMsg, setDeviceActionMsg] = useState('');
   const [deviceStatus, setDeviceStatus] = useState<{batteryLevel:number|null; isCharging:boolean; isOnline:boolean; networkType:string; musicVolume:number; musicVolumeMax:number} | null>(null);
+  const [modelChecksum, setModelChecksum] = useState('1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be');
+  const [modelImportStatus, setModelImportStatus] = useState('Model status तपासण्यासाठी Refresh करा.');
+  const [modelBusy, setModelBusy] = useState(false);
 
   if (!isOpen) return null;
 
@@ -80,6 +84,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     soundFx.playKeyClick();
     MemoryManager.deleteMemory(id);
     setMemories(MemoryManager.getMemories());
+  };
+
+  const handleRefreshLocalModel = async () => {
+    const status = await localBrainAdapter.getStatus();
+    setModelImportStatus(status?.modelInstalled
+      ? `Model installed: ${(status.modelBytes / (1024 * 1024)).toFixed(0)} MB. Initialized: ${status.initialized ? 'Yes' : 'No'}.`
+      : 'या App च्या private storage मध्ये model install नाही.');
+  };
+
+  const handleImportLocalModel = async () => {
+    setModelBusy(true);
+    setModelImportStatus('Android file picker उघडत आहे...');
+    try {
+      const imported = await localBrainAdapter.importModel(modelChecksum.trim());
+      setModelImportStatus(`Verified model installed: ${imported.fileName} (${(imported.modelBytes / (1024 * 1024)).toFixed(0)} MB).`);
+    } catch (error) {
+      setModelImportStatus(error instanceof Error ? error.message : 'Model import failed.');
+    } finally {
+      setModelBusy(false);
+    }
+  };
+
+  const handleInitializeLocalModel = async () => {
+    setModelBusy(true);
+    setModelImportStatus('Local Brain initialize होत आहे...');
+    try {
+      const result = await localBrainAdapter.initialize();
+      setModelImportStatus(result.ready ? 'Local Brain READY.' : `Initialize failed: ${result.message}`);
+    } catch (error) {
+      setModelImportStatus(error instanceof Error ? error.message : 'Initialization failed.');
+    } finally {
+      setModelBusy(false);
+    }
   };
 
   const handleUpdatePin = async (e: React.FormEvent) => {
@@ -130,6 +167,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
 
           <button
+            onClick={() => { soundFx.playKeyClick(); setActiveTab('brain'); }}
+            className={`flex-1 py-2.5 text-xs font-mono font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${activeTab === 'brain' ? 'text-amber-300 border-b-2 border-amber-400 bg-amber-950/30' : 'text-amber-500/60 hover:text-amber-400'}`}
+          >
+            <Brain className="w-4 h-4" /> Local Brain
+          </button>
+
+          <button
             onClick={() => { soundFx.playKeyClick(); setActiveTab('memory'); }}
             className={`flex-1 py-2.5 text-xs font-mono font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
               activeTab === 'memory'
@@ -160,6 +204,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Tab Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {activeTab === 'brain' && (
+            <div className="space-y-4 text-xs text-amber-200">
+              <div className="p-4 rounded-xl hud-panel space-y-3">
+                <div className="font-bold text-amber-300 font-mono">MRUNEEL LOCAL BRAIN • ON-DEVICE AI</div>
+                <p className="text-amber-200/80">Gemma 3 1B INT4 model साधारण 584 MB. Galaxy A15 वर वेग व Marathi quality प्रत्यक्ष तपासणे आवश्यक आहे.</p>
+                <a href="https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm" target="_blank" rel="noreferrer" className="block rounded-lg border border-amber-500/30 px-3 py-2 text-amber-300 underline">Official LiteRT model download</a>
+                <label className="block text-[11px] text-amber-400/80">Pinned SHA-256 checksum</label>
+                <input type="text" value={modelChecksum} onChange={e => setModelChecksum(e.target.value)} className="w-full bg-black/80 border border-amber-500/30 rounded-lg px-3 py-2 text-amber-200 font-mono" />
+                <button onClick={handleImportLocalModel} disabled={modelBusy} className="w-full rounded-lg border border-amber-400/50 px-3 py-2.5 text-amber-200 disabled:opacity-50">{modelBusy ? 'PLEASE WAIT…' : 'SELECT MODEL & VERIFY'}</button>
+                <button onClick={handleInitializeLocalModel} disabled={modelBusy} className="w-full rounded-lg border border-emerald-500/30 px-3 py-2 text-emerald-300 disabled:opacity-50">INITIALIZE LOCAL BRAIN</button>
+                <button onClick={handleRefreshLocalModel} className="w-full rounded-lg border border-amber-500/20 px-3 py-2 text-amber-300">REFRESH MODEL STATUS</button>
+                <p className="text-[11px] text-amber-300/80 break-words">{modelImportStatus}</p>
+              </div>
+            </div>
+          )}
+
           {/* TAB 1: VOICE & PREFERENCES */}
           {activeTab === 'voice' && (
             <div className="space-y-4 text-xs text-amber-200">

@@ -10,6 +10,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeTTSPlugin.class);
+        registerPlugin(LocalBrainPlugin.class);
+        registerPlugin(NativeSpeechRecognitionPlugin.class);
         registerPlugin(NativeWakeWordPlugin.class);
         registerPlugin(AndroidSettingsPlugin.class);
         registerPlugin(AndroidDeviceActionsPlugin.class);
