@@ -7,11 +7,12 @@ export interface RenderSandboxEnvironment {
   RENDER_SANDBOX_SNAPSHOT_ID?: string;
   RENDER_SANDBOX_GROUP_ID?: string;
   RENDER_SANDBOX_LOCKFILE_BLOB_SHA?: string;
+  RENDER_SANDBOX_PLAN?: string;
 }
 
 export interface RenderSandboxReadiness {
   configured: boolean;
-  missing: Array<"RENDER_API_KEY" | "RENDER_WORKSPACE_ID" | "RENDER_SANDBOX_SNAPSHOT_ID" | "RENDER_SANDBOX_GROUP_ID" | "RENDER_SANDBOX_LOCKFILE_BLOB_SHA">;
+  missing: Array<"RENDER_API_KEY" | "RENDER_WORKSPACE_ID" | "RENDER_SANDBOX_SNAPSHOT_ID" | "RENDER_SANDBOX_GROUP_ID" | "RENDER_SANDBOX_LOCKFILE_BLOB_SHA" | "RENDER_SANDBOX_PLAN">;
   workspaceIdPresent: boolean;
   runtimeSnapshotPresent: boolean;
 }
@@ -29,13 +30,16 @@ export function getRenderSandboxReadiness(env: RenderSandboxEnvironment = proces
   if (typeof env.RENDER_SANDBOX_SNAPSHOT_ID !== "string" || !SAFE_SNAPSHOT_ID.test(env.RENDER_SANDBOX_SNAPSHOT_ID.trim())) missing.push("RENDER_SANDBOX_SNAPSHOT_ID");
   if (typeof env.RENDER_SANDBOX_GROUP_ID !== "string" || !SAFE_SANDBOX_GROUP_ID.test(env.RENDER_SANDBOX_GROUP_ID.trim())) missing.push("RENDER_SANDBOX_GROUP_ID");
   if (typeof env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA !== "string" || !SAFE_GIT_BLOB_SHA.test(env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA.trim())) missing.push("RENDER_SANDBOX_LOCKFILE_BLOB_SHA");
+  if (typeof env.RENDER_SANDBOX_PLAN !== "string" || !/^[a-z0-9][a-z0-9-]{1,63}$/i.test(env.RENDER_SANDBOX_PLAN.trim())) missing.push("RENDER_SANDBOX_PLAN");
   const workspaceIdPresent = typeof env.RENDER_WORKSPACE_ID === "string" && /^tea-[a-z0-9]+$/i.test(env.RENDER_WORKSPACE_ID.trim());
   const runtimeSnapshotPresent = typeof env.RENDER_SANDBOX_SNAPSHOT_ID === "string" &&
     SAFE_SNAPSHOT_ID.test(env.RENDER_SANDBOX_SNAPSHOT_ID.trim()) &&
     typeof env.RENDER_SANDBOX_GROUP_ID === "string" &&
     SAFE_SANDBOX_GROUP_ID.test(env.RENDER_SANDBOX_GROUP_ID.trim()) &&
     typeof env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA === "string" &&
-    SAFE_GIT_BLOB_SHA.test(env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA.trim());
+    SAFE_GIT_BLOB_SHA.test(env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA.trim()) &&
+    typeof env.RENDER_SANDBOX_PLAN === "string" &&
+    /^[a-z0-9][a-z0-9-]{1,63}$/i.test(env.RENDER_SANDBOX_PLAN.trim());
   return { configured: missing.length === 0, missing, workspaceIdPresent, runtimeSnapshotPresent };
 }
 
@@ -81,7 +85,7 @@ export function createRenderSandboxDriver(client: Render, env: RenderSandboxEnvi
         throw new Error("Render Sandbox adapter requires deny-all network policy.");
       }
       const sandbox = await client.sandboxes.create({
-        snapshotId, sandboxGroupId, timeoutSeconds: input.timeoutSeconds,
+        snapshotId, sandboxGroupId, plan: env.RENDER_SANDBOX_PLAN!.trim(), timeoutSeconds: input.timeoutSeconds,
         networkPolicy: input.networkPolicy, wait: false,
       });
       assertSandboxId(sandbox.id);
