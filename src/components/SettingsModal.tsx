@@ -266,7 +266,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           : 'bg-black/60 border-zinc-800 text-zinc-400 hover:border-amber-500/40'
                       }`}
                     >
-                      {lang === 'mr-IN' ? 'मराठी (Marathi)' : lang === 'hi-IN' ? 'हिंदी (Hindi)' : 'English (JARVIS)'}
+                      {lang === 'mr-IN' ? 'मराठी (Marathi)' : lang === 'hi-IN' ? 'हिंदी (Hindi)' : 'English (MRUNEEL)'}
                     </button>
                   ))}
                 </div>
