@@ -79,7 +79,7 @@ export async function runAutonomousCodingCycle(
     }
   }
   const missingScripts = commands.filter(command => {
-    const match = /^npm run ([a-z0-9-]+)$/.exec(command);
+    const match = /^npm run ([a-z0-9:-]+)$/.exec(command);
     return !match || typeof manifestScripts[match[1]] !== "string" || !(manifestScripts[match[1]] as string).trim();
   });
   if (!packageManifest || missingScripts.length > 0) {
