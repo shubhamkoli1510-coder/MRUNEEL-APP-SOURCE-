@@ -3,6 +3,9 @@ package com.mruneel.assistant;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognitionListener;
@@ -42,6 +45,7 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
         }
         result.put("recognitionServiceAvailable", serviceAvailable);
         result.put("onDeviceAvailable", onDeviceAvailable);
+        result.put("internetAvailable", hasValidatedInternet());
         call.resolve(result);
     }
 
@@ -71,20 +75,25 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
                 call.reject("RECOGNITION_SERVICE_MISSING: install or enable an Android speech recognition service");
                 return;
             }
-            if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
-                call.reject("ON_DEVICE_SERVICE_UNAVAILABLE: this phone currently reports no on-device speech recognition provider");
+            // Prefer Android's normal provider when Internet is validated.
+            // Force on-device recognition only when the phone is genuinely offline.
+            boolean internetAvailable = hasValidatedInternet();
+            if (!internetAvailable && !SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
+                call.reject("ON_DEVICE_SERVICE_UNAVAILABLE: Internet is unavailable and no on-device speech provider exists");
                 return;
             }
 
             stopRecognizer();
-            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
+            recognizer = internetAvailable
+                    ? SpeechRecognizer.createSpeechRecognizer(getContext())
+                    : SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
             pendingCall = call;
             String language = call.getString("language", "mr-IN");
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
-            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, !internetAvailable);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
 
@@ -112,7 +121,7 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
                     }
                     JSObject response = new JSObject();
                     response.put("transcript", matches.get(0).trim());
-                    response.put("offline", true);
+                    response.put("offline", !hasValidatedInternet());
                     active.resolve(response);
                 }
                 @Override public void onPartialResults(Bundle partialResults) {}
@@ -126,6 +135,24 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
             String detail = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage());
             if (active != null) active.reject("START_FAILED: " + detail);
             else call.reject("START_FAILED: " + detail);
+        }
+    }
+
+
+    // Require Android's validated Internet capability, not merely a Wi-Fi/mobile icon.
+    private boolean hasValidatedInternet() {
+        try {
+            ConnectivityManager manager = (ConnectivityManager) getContext()
+                    .getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            if (manager == null) return false;
+            Network active = manager.getActiveNetwork();
+            if (active == null) return false;
+            NetworkCapabilities capabilities = manager.getNetworkCapabilities(active);
+            return capabilities != null
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (RuntimeException ignored) {
+            return false;
         }
     }
 
