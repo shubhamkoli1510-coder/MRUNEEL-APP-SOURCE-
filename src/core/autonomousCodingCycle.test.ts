@@ -56,7 +56,7 @@ test("reports proposal generation failure without creating a sandbox", async () 
 
 test("generates a validated proposal and runs the bounded sandbox without live apply", async () => {
   const calls: string[] = [];
-  const source = "export const retry = 1;\\n";
+  const source = "export const retry = 1;\n";
   const response = {
     summary: "Correct the retry boundary.",
     risks: ["Retry behavior changes for this case."],
@@ -68,7 +68,7 @@ test("generates a validated proposal and runs the bounded sandbox without live a
       "@@ -1,1 +1,1 @@",
       "-export const retry = 1;",
       "+export const retry = 2;",
-    ].join("\\n"),
+    ].join("\n"),
   };
   const result = await runAutonomousCodingCycle({
     evidence: [{
