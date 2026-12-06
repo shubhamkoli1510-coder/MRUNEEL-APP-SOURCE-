@@ -80,6 +80,7 @@ test("generates a validated proposal and runs the bounded sandbox without live a
       confidence: 5,
     }],
     sourceFiles: [{ path: "src/core/retry.ts", content: source }],
+    workspaceFiles: [{ path: "package.json", content: JSON.stringify({ scripts: { "test:decision": "tsx --test" } }) }],
     generateText: async () => JSON.stringify(response),
     driver: {
       create: async () => { calls.push("create"); return { id: "cycle-sandbox" }; },
