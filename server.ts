@@ -561,7 +561,7 @@ app.post('/api/gemini/vision', aiEndpointRateLimit('vision', 8, 60_000), async (
       mimeType = 'image/jpeg',
       prompt,
       language = 'mr-IN',
-    } = req.body;
+    } = req.body ?? {};
 
     if (typeof imageBase64 !== 'string' || !imageBase64.trim() || imageBase64.length > 18_000_000) {
       res.status(400).json({ error: 'Image data must be a non-empty base64 image under the size limit.' });
