@@ -33,7 +33,7 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.RECORD_AUDIO',
     webApiStatus: 'prompt',
     isNativeOnly: false,
-    description: 'Enables continuous listening for "Mruneel" wake word and conversational speech recognition.',
+    description: 'Requests microphone access for foreground voice interaction. Continuous background wake-word listening is not guaranteed.',
     purpose: 'Real-time voice assistant interaction in Marathi, Hindi, and English.'
   },
   {
@@ -69,7 +69,7 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.USE_BIOMETRIC',
     webApiStatus: 'granted',
     isNativeOnly: false,
-    description: 'Allows fingerprint and face recognition unlock using Android BiometricPrompt or WebAuthn.',
+    description: 'Biometric unlock is not currently verified by this permission-matrix check; Android biometric authentication requires a separately implemented and tested flow.',
     purpose: 'Secure personal data and assistant authorization.'
   },
   {
@@ -87,8 +87,8 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.FOREGROUND_SERVICE_MICROPHONE',
     webApiStatus: 'unsupported',
     isNativeOnly: true,
-    description: 'Requires Android Native Foreground Service with WakeLock to listen for "Mruneel" while the phone screen is locked or turned off.',
-    purpose: 'True hands-free background wake-word activation (included in provided APK source).'
+    description: 'A foreground speech-recognition service exists, but it does not hold a partial WakeLock and Android may stop it. Screen-off or 24/7 wake-word listening is not guaranteed.',
+    purpose: 'Best-effort wake-word listening while the foreground service remains active; not a guaranteed always-on feature.'
   },
   {
     id: 'perm-exact-alarm',
@@ -96,8 +96,8 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.SCHEDULE_EXACT_ALARM',
     webApiStatus: 'unsupported',
     isNativeOnly: true,
-    description: 'Allows Android AlarmManager to trigger ringers precisely at target minute even during deep Doze battery mode.',
-    purpose: 'Guaranteed wakeup alarms in native APK.'
+    description: 'Opens the Android Clock alarm setup screen. The user must review and confirm the alarm; this app does not directly schedule an exact AlarmManager alarm.',
+    purpose: 'User-confirmed alarm creation through the installed system Clock app.'
   }
 ];
 
