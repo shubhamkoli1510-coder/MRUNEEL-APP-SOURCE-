@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createMultiFileProposalReviewSnapshot, isMultiFileProposalReviewApproved, type CodingLabSourceFile } from '../core/codingLabApproval';
 import { initialCodingLoopState, transitionCodingLoop, canCodingLoopExport, isSafeAutonomousCodingTask, type CodingLoopState } from '../core/autonomousCodingLoop';
 import { validateCodingProposalDiff } from '../core/codingProposalDiffPolicy';
@@ -21,6 +21,18 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [approvedSnapshot, setApprovedSnapshot] = useState<string | null>(null);
   const [loopState, setLoopState] = useState<CodingLoopState>(initialCodingLoopState);
+  const [sandboxReadiness, setSandboxReadiness] = useState<{ configured: boolean; missing: string[] } | null>(null);
+  const [autonomousReport, setAutonomousReport] = useState<any>(null);
+  const [autonomousError, setAutonomousError] = useState('');
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    fetch(API_BASE_URL + '/api/sandbox/readiness', { signal: AbortSignal.timeout(10000) })
+      .then(response => response.json())
+      .then(data => { if (!cancelled) setSandboxReadiness({ configured: data.configured === true, missing: Array.isArray(data.missing) ? data.missing : [] }); })
+      .catch(() => { if (!cancelled) setSandboxReadiness({ configured: false, missing: ['readiness endpoint unavailable'] }); });
+    return () => { cancelled = true; };
+  }, [isOpen]);
   const reviewApproved = isMultiFileProposalReviewApproved(approvedSnapshot, task, files, result);
   const stageLabel: Record<CodingLoopState['stage'], string> = { idle: 'तयार', planning: 'Task planning', proposing: 'Proposal तयार होत आहे', validating: 'Proposal तपासत आहे', revising: 'दुरुस्ती आवश्यक', awaiting_review: 'तुझ्या review साठी तयार', approved: 'Export मंजूर', exported: 'Patch export झाला', blocked: 'Safety block', failed: 'Failed', cancelled: 'Cancelled' };
   if (!isOpen) return null;
@@ -92,6 +104,41 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
     finally { setLoading(false); }
   };
 
+  const runAutonomousCycle = async () => {
+    setAutonomousError(''); setAutonomousReport(null); setNotice('');
+    if (!task.trim()) { setAutonomousError('आधी coding task लिही.'); return; }
+    if (!files.length || files.some(file => !/^src\/(core|utils)\//.test(file.path))) {
+      setAutonomousError('Auto sandbox साठी src/core किंवा src/utils मधील source files निवड.');
+      return;
+    }
+    if (!sandboxReadiness?.configured) {
+      setAutonomousError('Render चा offline test runtime अजून configure नाही. Sandbox सुरू केलेला नाही.');
+      return;
+    }
+    const approved = requestExplicitCloudConsent({
+      provider: 'Gemini + Render Sandbox',
+      purpose: 'निवडलेल्या source code वर autonomous proposal तयार करणे आणि isolated, network-disabled sandbox मध्ये tests चालवणे',
+      endpoint: '/api/coding/autonomous-cycle',
+      categories: ['user_message', 'source_code'],
+      preview: JSON.stringify({ task, files: files.map(file => ({ path: file.path, characters: file.content.length })), sourceContents: 'निवडलेल्या source files चे पूर्ण contents Gemini कडे पाठवले जातील.' }),
+    }, details => window.confirm(formatCloudConsentPrompt(details)));
+    if (!approved) { setNotice('परवानगी नाकारली. Source code Cloud कडे पाठवलेला नाही.'); return; }
+    setLoading(true);
+    try {
+      const response = await fetch(API_BASE_URL + '/api/coding/autonomous-cycle', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(240000),
+        body: JSON.stringify({ task, files, sourceSharingConsent: true }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Autonomous coding cycle failed');
+      setAutonomousReport(data);
+      setNotice('Autonomous cycle पूर्ण. फक्त sandbox proposal/test result; source code किंवा installed app बदललेला नाही.');
+    } catch (e) {
+      setAutonomousError((e as Error).message || 'Autonomous cycle failed.');
+    } finally { setLoading(false); }
+  };
+
   const copyPatch = async () => {
     if (!result?.unifiedDiff || !reviewApproved || !canCodingLoopExport(loopState)) { setNotice('Patch export करण्यापूर्वी proposal approve कर.'); return; }
     try { if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable'); await navigator.clipboard.writeText(result.unifiedDiff); setLoopState(prev => transitionCodingLoop(prev, { type: 'export_completed' })); setNotice('Patch clipboard मध्ये copy झाला.'); }
@@ -123,6 +170,20 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
           {!!files.length && <div className="space-y-2 border border-sky-800 rounded-lg p-2"><p className="text-xs text-emerald-300">Fetched source — edits केल्यास proposal reset होईल</p>{files.map((f, i) => <div key={f.path} className="space-y-1"><label className="text-xs text-amber-200">{f.path}</label><textarea value={f.content} onChange={e => {setFiles(prev => prev.map((item, j) => j === i ? {...item, content: e.target.value} : item)); setResult(null); setApprovedSnapshot(null); setLoopState(initialCodingLoopState);}} rows={4} className="w-full rounded bg-black/60 border border-sky-900 p-2 text-[11px] font-mono"/></div>)}</div>}
           <p className="text-[10px] text-sky-300/70">Read-only public repository; 5 files max, 20k characters/file, 50k total. Server ref defaults to main.</p>
           <button disabled={loading || !files.length} onClick={generatePlan} className="w-full flex items-center justify-center gap-2 rounded-lg bg-amber-500 text-black font-bold py-3 disabled:opacity-50">{loading ? <Loader2 className="animate-spin"/> : <Code2/>}{loading ? 'Plan तयार होत आहे...' : 'CODE PLAN तयार कर'}</button>
+          <div className="rounded-lg border border-sky-700/50 p-3 space-y-2 text-xs">
+            <div className="flex items-center justify-between gap-2"><strong className="text-sky-200">Autonomous Sandbox Runtime</strong><span className={sandboxReadiness?.configured ? 'text-emerald-300' : 'text-amber-300'}>{sandboxReadiness === null ? 'तपासत आहे...' : sandboxReadiness.configured ? 'Configured' : 'Setup बाकी'}</span></div>
+            {!sandboxReadiness?.configured && <p className="text-amber-200/80">Offline dependency-ready Render snapshot आणि group आवश्यक. {sandboxReadiness?.missing.join(', ') || 'Readiness तपासली जात आहे.'}</p>}
+            <button disabled={loading || !files.length || !task.trim() || sandboxReadiness?.configured !== true} onClick={runAutonomousCycle} className="w-full rounded-lg border border-emerald-500/60 bg-emerald-950/30 py-2 text-emerald-200 disabled:opacity-40">{loading ? 'Autonomous cycle चालू...' : 'स्वतः Proposal + Sandbox Test चालव'}</button>
+            <p className="text-[10px] text-sky-300/70">Safe src/core आणि src/utils बदलांसाठीच. Gemini कडे source पाठवण्यापूर्वी प्रत्येक cycle ला तुझी परवानगी घेतली जाईल. Tests पास झाले तरी live code apply किंवा APK update होत नाही.</p>
+          </div>
+          {autonomousError && <p role="alert" className="text-sm text-red-300">{autonomousError}</p>}
+          {autonomousReport?.result && <div className="rounded-lg border border-emerald-500/40 p-3 space-y-2 text-xs">
+            <p className="font-bold text-emerald-200">Autonomous cycle: {autonomousReport.result.status}</p>
+            <p>{autonomousReport.result.proposalReason}</p>
+            <p>Proposal: {autonomousReport.result.proposalStatus} • Attempts: {autonomousReport.result.proposalAttempts}</p>
+            <p>Sandbox rounds: {autonomousReport.result.sandbox?.attempts?.length ?? 0}</p>
+            <p className="text-amber-200">Source changed: No • Git updated: No • App updated: No • Deployment: No</p>
+          </div>}
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
           {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
           {result && <div className="space-y-3 border-t border-amber-500/20 pt-3">
