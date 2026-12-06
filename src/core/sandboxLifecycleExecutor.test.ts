@@ -20,12 +20,14 @@ function approvedPlan() {
 
 function mockDriver(overrides: Partial<SandboxLifecycleDriver> = {}) {
   const calls: string[] = [];
+  const commandsRun: string[] = [];
   const driver: SandboxLifecycleDriver = {
     create: async (input) => { calls.push("create:" + input.networkPolicy.type); return { id: "sbx-test-123" }; },
     waitUntilRunning: async () => { calls.push("wait"); },
     upload: async (_id, path) => { calls.push("upload:" + path); },
-    exec: async () => {
+    exec: async (_id, command) => {
       calls.push("exec");
+      commandsRun.push(command);
       const events: SandboxExecEvent[] = [
         { type: "output", stream: "stdout", data: "ok\n" },
         { type: "exit", exit_code: 0 },
@@ -35,7 +37,7 @@ function mockDriver(overrides: Partial<SandboxLifecycleDriver> = {}) {
     terminate: async () => { calls.push("terminate"); },
     ...overrides,
   };
-  return { driver, calls };
+  return { driver, calls, commandsRun };
 }
 
 test("refuses execution while the lifecycle policy keeps execution disabled", async () => {
@@ -58,9 +60,10 @@ test("refuses execution while the lifecycle policy keeps execution disabled", as
 
 test("runs approved plan in safe order and always terminates", async () => {
   const { plan, policy } = approvedPlan();
-  const { driver, calls } = mockDriver();
+  const { driver, calls, commandsRun } = mockDriver();
   const result = await runApprovedSandboxPlan({ plan, policy, driver });
   assert.equal(result.status, "completed");
+  assert.match(commandsRun[0] ?? "", /cd \/workspace && npm run test:sandbox-policy/);
   assert.equal(result.cleanup, "terminated");
   assert.equal(result.stdout, "ok\n");
   assert.deepEqual(calls, [

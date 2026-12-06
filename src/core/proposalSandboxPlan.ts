@@ -6,6 +6,8 @@ export interface ProposalSandboxPlanInput {
   task: string;
   proposal: CodingLabProposalReview;
   sourceFiles: CodingLabSourceFile[];
+  /** Explicit non-secret workspace files such as package.json and tsconfig.json. */
+  workspaceFiles?: CodingLabSourceFile[];
   commands: string[];
   timeoutSeconds?: number;
   approvedPlanHash?: string;
@@ -32,7 +34,16 @@ export function buildProposalSandboxPlan(input: ProposalSandboxPlanInput): Propo
     const plan = buildSandboxExecutionPlan({ task, commands: input.commands, files: [], timeoutSeconds: input.timeoutSeconds ?? 120, networkPolicy: "deny-all" });
     return { valid: false, status: "invalid", task, changedPaths: [], patchErrors: applied.errors, plan };
   }
-  const plan = buildSandboxExecutionPlan({ task, commands: input.commands, files: applied.files,
+  const workspaceFiles = input.workspaceFiles ?? [];
+  const changed = new Set(applied.changedPaths);
+  const duplicateWorkspacePaths = workspaceFiles.filter(file => changed.has(file.path)).map(file => file.path);
+  if (duplicateWorkspacePaths.length) {
+    const plan = buildSandboxExecutionPlan({ task, commands: input.commands, files: [], timeoutSeconds: input.timeoutSeconds ?? 120, networkPolicy: "deny-all" });
+    return { valid: false, status: "invalid", task, changedPaths: applied.changedPaths,
+      patchErrors: ["Workspace files must not duplicate patched source paths: " + duplicateWorkspacePaths.join(", ")], plan };
+  }
+  const sandboxFiles = [...applied.files, ...workspaceFiles.map(file => ({ path: file.path, content: file.content }))];
+  const plan = buildSandboxExecutionPlan({ task, commands: input.commands, files: sandboxFiles,
     timeoutSeconds: input.timeoutSeconds ?? 120, networkPolicy: "deny-all", approvedPlanHash: input.approvedPlanHash });
   return { valid: plan.valid, status: plan.status, task, changedPaths: applied.changedPaths, patchErrors: [], plan };
 }

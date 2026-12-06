@@ -4,7 +4,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
-import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
+import { createRenderSandboxClient, createRenderSandboxDriver, getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
+import { runAutonomousCodingCycle } from './src/core/autonomousCodingCycle';
 
 dotenv.config();
 
@@ -68,8 +69,10 @@ app.get('/api/sandbox/readiness', (_req: Request, res: Response) => {
   res.json({
     configured: readiness.configured,
     missing: readiness.missing,
-    executionEnabled: false,
-    message: 'Readiness check only; no Sandbox is created or executed.',
+    executionAvailable: readiness.configured,
+    runtimeSnapshotConfigured: readiness.runtimeSnapshotPresent,
+    executionStarted: false,
+    message: 'Configuration check only; this endpoint never creates or executes a Sandbox.',
   });
 });
 
@@ -464,6 +467,107 @@ app.post('/api/coding/plan', async (req: Request, res: Response) => {
     const message = (error as Error).message || 'Coding Lab request failed';
     const status = message.includes('allowlist') || message.includes('limit') ? 400 : 500;
     res.status(status).json({ error: message });
+  }
+});
+
+// Autonomous coding cycle: consent-gated Gemini proposal + isolated snapshot-backed Render tests.
+// This route never applies source patches, writes Git, merges, signs APKs, or deploys.
+const autonomousCodingWindows = new Map<string, number[]>();
+app.post('/api/coding/autonomous-cycle', async (req: Request, res: Response) => {
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const recent = (autonomousCodingWindows.get(ip) || []).filter(time => now - time < 60 * 60 * 1000);
+  if (recent.length >= 2) { res.status(429).json({ error: 'Autonomous coding limit reached. Maximum 2 cycles per hour.' }); return; }
+  if (req.body?.sourceSharingConsent !== true) {
+    res.status(403).json({ error: 'Explicit source-code sharing consent is required. No source was sent.' }); return;
+  }
+  const readiness = getRenderSandboxReadiness();
+  if (!readiness.configured) {
+    res.status(503).json({ error: 'Autonomous sandbox runtime is not ready.', missing: readiness.missing, executionStarted: false }); return;
+  }
+  if (!ai) { res.status(503).json({ error: 'Gemini proposal provider is unavailable.', executionStarted: false }); return; }
+  const task = req.body?.task;
+  const files = req.body?.files;
+  if (typeof task !== 'string' || !task.trim() || task.length > 4000 ||
+      !Array.isArray(files) || files.length < 1 || files.length > 5) {
+    res.status(400).json({ error: 'Provide one task and 1–5 exact source files.' }); return;
+  }
+  const sourceFiles: Array<{ path: string; content: string }> = [];
+  let total = 0;
+  for (const file of files) {
+    const filePath = typeof file?.path === 'string' ? file.path : '';
+    const content = typeof file?.content === 'string' ? file.content : '';
+    if (!/^src\/(core|utils)\/[A-Za-z0-9._/-]+\.tsx?$/.test(filePath) ||
+        filePath.split('/').some((part: string) => !part || part === '.' || part === '..') ||
+        /(^|\/)(index|config|secrets?)(\.|$)/i.test(filePath) ||
+        !content.trim() || content.length > 20000) {
+      res.status(400).json({ error: 'Autonomous sandbox accepts only bounded src/core or src/utils TypeScript files.' }); return;
+    }
+    total += content.length;
+    sourceFiles.push({ path: filePath, content });
+  }
+  if (total > 50000 || new Set(sourceFiles.map(file => file.path)).size !== sourceFiles.length) {
+    res.status(400).json({ error: 'Source snapshot is oversized or contains duplicate paths.' }); return;
+  }
+
+  recent.push(now); autonomousCodingWindows.set(ip, recent);
+  try {
+    const ref = (process.env.MRUNEEL_CODING_REPO_REF || 'main').trim();
+    const manifestUrl = 'https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/package.json?ref=' + encodeURIComponent(ref);
+    const manifestResponse = await fetch(manifestUrl, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
+    });
+    if (!manifestResponse.ok) {
+      res.status(503).json({ error: 'Could not retrieve the exact workspace package manifest.', executionStarted: false }); return;
+    }
+    const manifestPayload = await manifestResponse.json() as { content?: string; encoding?: string };
+    if (manifestPayload.encoding !== 'base64' || typeof manifestPayload.content !== 'string') {
+      res.status(503).json({ error: 'Workspace package manifest format is unsupported.', executionStarted: false }); return;
+    }
+    const lockfileUrl = 'https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/package-lock.json?ref=' + encodeURIComponent(ref);
+    const lockfileResponse = await fetch(lockfileUrl, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
+    });
+    if (!lockfileResponse.ok) {
+      res.status(503).json({ error: 'Could not verify the sandbox dependency lockfile.', executionStarted: false }); return;
+    }
+    const lockfilePayload = await lockfileResponse.json() as { sha?: string };
+    if (typeof lockfilePayload.sha !== 'string' || lockfilePayload.sha !== process.env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA) {
+      res.status(409).json({ error: 'Sandbox dependency snapshot does not match the repository lockfile. Rebuild the snapshot before testing.', executionStarted: false }); return;
+    }
+    const packageContent = Buffer.from(manifestPayload.content.replace(/\s/g, ''), 'base64').toString('utf8');
+    JSON.parse(packageContent);
+    const result = await runAutonomousCodingCycle({
+      evidence: [{ kind: 'user_feedback', area: 'coding', summary: task.trim().slice(0, 500), frequency: 1, impact: 4, confidence: 4 }],
+      sourceFiles,
+      workspaceFiles: [{ path: 'package.json', content: packageContent }],
+      generateText: async ({ systemPrompt, userPrompt }) => {
+        const response = await ai!.models.generateContent({
+          model: 'gemini-3.1-flash-lite',
+          contents: userPrompt,
+          config: { responseMimeType: 'application/json', systemInstruction: systemPrompt },
+        });
+        return response.text?.trim() || '';
+      },
+      driver: createRenderSandboxDriver(createRenderSandboxClient()),
+      maxRepairRounds: 2,
+      timeoutSeconds: 120,
+    });
+    res.json({
+      result,
+      sourceFilesChanged: false,
+      repositoryMutated: false,
+      liveApplyEnabled: false,
+      deploymentPerformed: false,
+      message: 'Proposal and isolated sandbox result only. No repository or installed app was changed.',
+    });
+  } catch (error) {
+    res.status(502).json({
+      error: 'Autonomous coding cycle failed; no live source update was applied.',
+      details: error instanceof Error ? error.message.slice(0, 300) : 'Unknown error',
+      sourceFilesChanged: false,
+      liveApplyEnabled: false,
+    });
   }
 });
 

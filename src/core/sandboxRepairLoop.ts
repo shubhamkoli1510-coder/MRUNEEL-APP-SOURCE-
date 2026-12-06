@@ -3,6 +3,7 @@ import { buildProposalSandboxPlan } from "./proposalSandboxPlan";
 import { buildProposalRepairReview } from "./proposalSandboxRepairReview";
 import { runAutonomousSandboxBridge, type AutonomousSandboxBridgeResult } from "./autonomousSandboxBridge";
 import type { SandboxLifecycleDriver } from "./sandboxLifecycleExecutor";
+import { evaluateAutonomousSandboxApproval } from "./autonomousSandboxApprovalPolicy";
 
 export type RepairLoopStatus = "passed" | "failed" | "approval-required" | "blocked" | "attempt-limit";
 export interface RepairLoopApprovalRequest { planHash: string; round: number; stage: "initial" | "repair"; changedPaths: string[]; }
@@ -10,9 +11,13 @@ export interface SandboxRepairLoopInput {
   task: string;
   initialProposal: CodingLabProposalReview;
   sourceFiles: CodingLabSourceFile[];
+  /** Non-secret project manifests/config required to run tests in the sandbox. */
+  workspaceFiles?: CodingLabSourceFile[];
   commands: string[];
   driver: SandboxLifecycleDriver;
-  requestApproval: (request: RepairLoopApprovalRequest) => Promise<boolean>;
+  requestApproval?: (request: RepairLoopApprovalRequest) => Promise<boolean>;
+  /** Opt-in: auto-approve only plans accepted by the strict source-only sandbox policy. */
+  autoApproveSafePlans?: boolean;
   proposeRepair: (input: { task: string; failureContext: string; round: number; previousProposal: CodingLabProposalReview }) => Promise<CodingLabProposalReview | null>;
   maxRepairRounds?: number;
   timeoutSeconds?: number;
@@ -43,15 +48,17 @@ export async function runSandboxRepairLoop(input: SandboxRepairLoopInput): Promi
   const attempts: RepairLoopAttempt[] = [];
   let proposal = input.initialProposal;
 
-  const initialPlan = buildProposalSandboxPlan({ task: input.task, proposal, sourceFiles: input.sourceFiles,
+  const initialPlan = buildProposalSandboxPlan({ task: input.task, proposal, sourceFiles: input.sourceFiles, workspaceFiles: input.workspaceFiles,
     commands: input.commands, timeoutSeconds: input.timeoutSeconds });
   if (!initialPlan.valid || !initialPlan.plan.planHash) {
     return { status: "blocked", attempts: [{ round: 0, stage: "initial", planHash: null, execution: null,
       outcome: "unknown", errors: [...initialPlan.patchErrors, ...initialPlan.plan.errors] }],
       repairRounds: 0, liveApplyEnabled: false, finalProposal: null };
   }
-  const initialApproved = await input.requestApproval({ planHash: initialPlan.plan.planHash, round: 0,
-    stage: "initial", changedPaths: initialPlan.changedPaths });
+  const initialApproved = input.requestApproval
+    ? await input.requestApproval({ planHash: initialPlan.plan.planHash, round: 0,
+        stage: "initial", changedPaths: initialPlan.changedPaths })
+    : input.autoApproveSafePlans === true && evaluateAutonomousSandboxApproval({ task: input.task, plan: initialPlan }).approved;
   if (!initialApproved) return { status: "approval-required", attempts: [{ round: 0, stage: "initial",
     planHash: initialPlan.plan.planHash, execution: null, outcome: "unknown", errors: ["Initial sandbox plan was not approved."] }],
     repairRounds: 0, liveApplyEnabled: false, finalProposal: proposal };
@@ -71,12 +78,12 @@ export async function runSandboxRepairLoop(input: SandboxRepairLoopInput): Promi
     .filter(Boolean).join("\n").slice(0, 8_000);
   for (let round = 0; round < maxRepairRounds; round++) {
     const sanitizedReview = buildProposalRepairReview({ task: input.task, currentProposal: proposal,
-      sourceFiles: input.sourceFiles, commands: input.commands, outcome: "failed", failureOutput: failureContext,
+      sourceFiles: input.sourceFiles, workspaceFiles: input.workspaceFiles, commands: input.commands, outcome: "failed", failureOutput: failureContext,
       repairRound: round, maxRepairRounds, timeoutSeconds: input.timeoutSeconds });
     const safeFailureContext = sanitizedReview.failureContext;
     const candidate = await input.proposeRepair({ task: input.task, failureContext: safeFailureContext, round: round + 1, previousProposal: proposal });
     const review = buildProposalRepairReview({ task: input.task, currentProposal: proposal, repairProposal: candidate ?? undefined,
-      sourceFiles: input.sourceFiles, commands: input.commands, outcome: "failed", failureOutput: safeFailureContext,
+      sourceFiles: input.sourceFiles, workspaceFiles: input.workspaceFiles, commands: input.commands, outcome: "failed", failureOutput: safeFailureContext,
       repairRound: round, maxRepairRounds, timeoutSeconds: input.timeoutSeconds });
     if (!candidate || !review.plan?.valid || !review.plan.plan.planHash) {
       attempts.push({ round: round + 1, stage: "repair", planHash: review.plan?.plan.planHash ?? null,
@@ -84,8 +91,10 @@ export async function runSandboxRepairLoop(input: SandboxRepairLoopInput): Promi
       return { status: review.status === "attempt-limit" ? "attempt-limit" : "blocked", attempts,
         repairRounds: round, liveApplyEnabled: false, finalProposal: proposal };
     }
-    const approved = await input.requestApproval({ planHash: review.plan.plan.planHash, round: round + 1,
-      stage: "repair", changedPaths: review.plan.changedPaths });
+    const approved = input.requestApproval
+      ? await input.requestApproval({ planHash: review.plan.plan.planHash, round: round + 1,
+          stage: "repair", changedPaths: review.plan.changedPaths })
+      : input.autoApproveSafePlans === true && evaluateAutonomousSandboxApproval({ task: input.task, plan: review.plan }).approved;
     if (!approved) {
       attempts.push({ round: round + 1, stage: "repair", planHash: review.plan.plan.planHash,
         execution: null, outcome: "unknown", reviewStatus: "approval-required", errors: ["Repair sandbox plan was not approved."] });

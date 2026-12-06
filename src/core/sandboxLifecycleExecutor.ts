@@ -137,7 +137,7 @@ export async function runApprovedSandboxPlan(
 
     for (const command of plan.request.commands) {
       const boundedCommand = "timeout -k 2 " + plan.request.timeoutSeconds +
-        " bash -lc " + shellQuote(command);
+        " bash -lc " + shellQuote("cd /workspace && " + command);
       const events = await withDeadline(
         driver.exec(sandboxId, boundedCommand),
         policy.limits.startupTimeoutSeconds * 1000,

@@ -7,8 +7,10 @@ export interface RenderSandboxRepairLoopInput {
   task: string;
   initialProposal: CodingLabProposalReview;
   sourceFiles: CodingLabSourceFile[];
+  workspaceFiles?: CodingLabSourceFile[];
   commands: string[];
-  requestApproval: Parameters<typeof runSandboxRepairLoop>[0]["requestApproval"];
+  requestApproval?: Parameters<typeof runSandboxRepairLoop>[0]["requestApproval"];
+  autoApproveSafePlans?: boolean;
   proposeRepair: Parameters<typeof runSandboxRepairLoop>[0]["proposeRepair"];
   maxRepairRounds?: number;
   timeoutSeconds?: number;
@@ -37,7 +39,7 @@ export async function runRenderSandboxRepairLoop(
 
   let driver: SandboxLifecycleDriver;
   try {
-    driver = driverFactory ? driverFactory(env) : createRenderSandboxDriver(createRenderSandboxClient(env));
+    driver = driverFactory ? driverFactory(env) : createRenderSandboxDriver(createRenderSandboxClient(env), env);
   } catch {
     // Do not expose adapter exceptions, which may contain configuration details.
     // No driver operation has started at this point.
