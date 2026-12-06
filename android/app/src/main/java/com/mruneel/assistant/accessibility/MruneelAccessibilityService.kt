@@ -33,9 +33,18 @@ class MruneelAccessibilityService : AccessibilityService() {
             return service.performGlobalAction(id)
         }
 
+        // Defense in depth: direct native-plugin calls must obey the same safety gate.
+        @JvmStatic fun isSafeTapLabel(label: String): Boolean {
+            if (label.isBlank() || label.length > 120) return false
+            val blocked = Regex(
+                """(?i)\b(delete|remove|send|share|pay|payment|purchase|buy|call|dial|logout|log out|sign out|uninstall|erase|reset|confirm|submit|allow|accept|grant|approve|continue|proceed|ok|okay|yes|done|save|install|enable|disable|permission|password|passcode|otp|verification|transfer|withdraw|subscribe|unsubscribe|authorize|revoke|block|unblock|turn on|turn off|switch on|switch off)\b|हटव|हटवा|मिटव|पाठव|पाठवा|शेअर|सेंड|कॉल|फोन|खरेदी|पैसे|पेमेंट|परवानगी|मान्य|मंजूर|स्वीकार|पुष्टी|होय|ठीक|चालू|सुरू|बंद|थांबव|रद्द|सबमिट|जतन|सेव्ह|इन्स्टॉल|अनइन्स्टॉल|बदल|हस्तांतर|सदस्यता|पासवर्ड|ओटीपी|डिलीट"""
+            )
+            return !blocked.containsMatchIn(label)
+        }
+
         @JvmStatic fun tapExactLabel(label: String): Boolean {
             val service = active ?: return false
-            if (label.isBlank() || label.length > 120) return false
+            if (!isSafeTapLabel(label)) return false
             val root = service.rootInActiveWindow ?: return false
             return service.findAndClick(root, label.trim())
         }
