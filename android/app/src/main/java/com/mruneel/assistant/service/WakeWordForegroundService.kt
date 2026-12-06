@@ -39,7 +39,6 @@ class WakeWordForegroundService : Service() {
     private var serviceStarted = false
 
     private val wakePatterns = listOf(
-        "jarvis", "jarvish", "जार्विस", "जार्विश",
         "mruneel", "mrunil", "mrunal", "runeel",
         "मृणील", "मृणाल", "म्रुनील", "मरुनिल", "मृणिल", "हे मृणील"
     )
@@ -192,7 +191,7 @@ class WakeWordForegroundService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "JARVIS Background Assistant Service",
+                "MRUNEEL Background Assistant Service",
                 NotificationManager.IMPORTANCE_LOW
             )
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
