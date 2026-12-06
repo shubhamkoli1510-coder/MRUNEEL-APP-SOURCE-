@@ -95,7 +95,7 @@ test("generates a validated proposal and runs the bounded sandbox without live a
       terminate: async () => { calls.push("terminate"); },
     },
   });
-  assert.equal(result.status, "passed", result.proposalReason);
+  assert.equal(result.status, "passed", result.proposalReason + " | " + result.proposalValidationErrors.join(" ; "));
   assert.equal(result.proposalStatus, "proposal-ready");
   assert.equal(result.sandbox?.attempts.length, 1);
   assert.equal(result.sourceFilesChanged, false);
