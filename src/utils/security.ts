@@ -46,6 +46,18 @@ async function legacyHashPin(pin: string): Promise<string> {
   return bytesToHex(new Uint8Array(digest));
 }
 
+/** Matches the pre-hardening non-cryptographic fallback so existing users can migrate. */
+function legacyFallbackHashPin(pin: string): string {
+  let hash = 0;
+  const salted = pin + '_mruneel_salt';
+  for (let i = 0; i < salted.length; i += 1) {
+    const char = salted.charCodeAt(i);
+    hash = (hash << 5) - hash + char;
+    hash |= 0;
+  }
+  return Math.abs(hash).toString(16);
+}
+
 async function derivePinHash(pin: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
   const cryptoApi = getCrypto();
   const key = await cryptoApi.subtle.importKey(
@@ -99,10 +111,11 @@ export async function verifyPin(enteredPin: string): Promise<boolean> {
 
     // Migrate the old fixed-salt SHA-256 verifier only after a successful match.
     const legacyCandidate = await legacyHashPin(enteredPin);
-    if (!constantTimeEqual(
-      new TextEncoder().encode(legacyCandidate),
-      new TextEncoder().encode(currentHash.toLowerCase()),
-    )) return false;
+    const legacyFallbackCandidate = legacyFallbackHashPin(enteredPin);
+    const storedLegacy = new TextEncoder().encode(currentHash.toLowerCase());
+    const isLegacyMatch = constantTimeEqual(new TextEncoder().encode(legacyCandidate), storedLegacy);
+    const isFallbackLegacyMatch = constantTimeEqual(new TextEncoder().encode(legacyFallbackCandidate), storedLegacy);
+    if (!isLegacyMatch && !isFallbackLegacyMatch) return false;
 
     const upgradedHash = await hashPin(enteredPin);
     localStorage.setItem(PIN_STORAGE_KEY, upgradedHash);
