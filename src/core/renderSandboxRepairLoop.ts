@@ -8,7 +8,8 @@ export interface RenderSandboxRepairLoopInput {
   initialProposal: CodingLabProposalReview;
   sourceFiles: CodingLabSourceFile[];
   commands: string[];
-  requestApproval: Parameters<typeof runSandboxRepairLoop>[0]["requestApproval"];
+  requestApproval?: Parameters<typeof runSandboxRepairLoop>[0]["requestApproval"];
+  autoApproveSafePlans?: boolean;
   proposeRepair: Parameters<typeof runSandboxRepairLoop>[0]["proposeRepair"];
   maxRepairRounds?: number;
   timeoutSeconds?: number;
