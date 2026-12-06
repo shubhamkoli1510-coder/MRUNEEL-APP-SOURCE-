@@ -140,6 +140,10 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
             case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "speech service is busy; wait a moment and retry";
             case SpeechRecognizer.ERROR_SERVER: return "speech provider failed to process audio";
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "no speech was detected before timeout";
+            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED: return "LANGUAGE_NOT_SUPPORTED: this speech provider does not support the requested language (including offline mode)";
+            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE: return "LANGUAGE_UNAVAILABLE: the language pack is not installed or is still downloading";
+            case SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT: return "LANGUAGE_SUPPORT_CHECK_FAILED: Android could not verify support for the requested language";
+            case SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS: return "LANGUAGE_DOWNLOAD_STATUS_UNAVAILABLE: Android could not monitor the language pack download";
             default: return "Android speech provider returned an unclassified error";
         }
     }
