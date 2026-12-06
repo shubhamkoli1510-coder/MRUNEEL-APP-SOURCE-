@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createMultiFileProposalReviewSnapshot, isMultiFileProposalReviewApproved, type CodingLabSourceFile } from '../core/codingLabApproval';
 import { initialCodingLoopState, transitionCodingLoop, canCodingLoopExport, isSafeAutonomousCodingTask, type CodingLoopState } from '../core/autonomousCodingLoop';
 import { validateCodingProposalDiff } from '../core/codingProposalDiffPolicy';
@@ -7,6 +7,8 @@ import { formatCloudConsentPrompt, requestExplicitCloudConsent } from '../core/e
 
 interface CodingLabProps { isOpen: boolean; onClose: () => void; }
 interface CodingProposal { summary?: string; filesToChange?: string[]; risks?: string[]; testsToRun?: string[]; unifiedDiff?: string; needsHumanApproval?: boolean; }
+interface SandboxReadiness { configured: boolean; missing: string[]; executionEnabled: false; message: string; }
+type SandboxStatus = 'checking' | 'configured' | 'not-configured' | 'unavailable';
 const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
 const dependencyManifestPaths = new Set(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'gradle/libs.versions.toml', 'pom.xml']);
 const touchesDependencyFiles = (proposal: CodingProposal) => (proposal.filesToChange || []).some(path => { const normalized = path.split(String.fromCharCode(92)).join('/'); const file = normalized.split('/').pop() || normalized; return dependencyManifestPaths.has(file) || file === 'build.gradle' || file === 'build.gradle.kts' || file === 'settings.gradle' || file === 'settings.gradle.kts' || normalized.endsWith('/gradle/libs.versions.toml'); });
@@ -21,6 +23,25 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [approvedSnapshot, setApprovedSnapshot] = useState<string | null>(null);
   const [loopState, setLoopState] = useState<CodingLoopState>(initialCodingLoopState);
+  const [sandboxStatus, setSandboxStatus] = useState<SandboxStatus>('checking');
+  const [sandboxReadiness, setSandboxReadiness] = useState<SandboxReadiness | null>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    setSandboxStatus('checking');
+    fetch(`${API_BASE_URL}/api/sandbox/readiness`, { method: 'GET', signal: AbortSignal.timeout(10000) })
+      .then(async response => {
+        if (!response.ok) throw new Error('Sandbox readiness request failed');
+        return response.json() as Promise<SandboxReadiness>;
+      })
+      .then(data => {
+        if (!active) return;
+        setSandboxReadiness(data);
+        setSandboxStatus(data.configured ? 'configured' : 'not-configured');
+      })
+      .catch(() => { if (active) { setSandboxReadiness(null); setSandboxStatus('unavailable'); } });
+    return () => { active = false; };
+  }, [isOpen]);
   const reviewApproved = isMultiFileProposalReviewApproved(approvedSnapshot, task, files, result);
   const stageLabel: Record<CodingLoopState['stage'], string> = { idle: 'तयार', planning: 'Task planning', proposing: 'Proposal तयार होत आहे', validating: 'Proposal तपासत आहे', revising: 'दुरुस्ती आवश्यक', awaiting_review: 'तुझ्या review साठी तयार', approved: 'Export मंजूर', exported: 'Patch export झाला', blocked: 'Safety block', failed: 'Failed', cancelled: 'Cancelled' };
   if (!isOpen) return null;
@@ -114,6 +135,7 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
         </header>
         <div className="p-4 space-y-3">
           <div className="rounded-md border border-sky-700/50 px-3 py-2 text-xs"><span className="text-sky-300">Coding lifecycle: </span><strong>{stageLabel[loopState.stage]}</strong><span className="ml-2 text-sky-300/60">({loopState.validationAttempts}/3 checks, {loopState.revisions}/2 revisions)</span></div>
+          <div role="status" className="rounded-md border border-sky-700/50 px-3 py-2 text-xs space-y-1"><p className="font-semibold text-sky-200">Render Sandbox: {sandboxStatus === 'checking' ? 'तपासत आहे...' : sandboxStatus === 'configured' ? 'Server configuration present (not verified)' : sandboxStatus === 'not-configured' ? 'Configured नाही' : 'Status unavailable'}</p><p className="text-sky-300/80">{sandboxStatus === 'configured' ? 'आवश्यक environment values आहेत; Render API authentication/permission प्रत्यक्ष तपासलेली नाही. UI मधून execution अजून जोडलेले नाही.' : sandboxStatus === 'not-configured' ? `Missing server environment configuration: ${(sandboxReadiness?.missing || []).join(', ') || 'unknown'}.` : sandboxStatus === 'unavailable' ? 'Readiness endpoint तपासता आला नाही. Sandbox execution उपलब्ध असल्याचा दावा करू नये.' : 'Server-side configuration तपासत आहे.'}</p><p className="text-amber-200">Execution enabled: No. येथे कोणताही Sandbox तयार होत नाही किंवा command चालत नाही.</p></div>
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs text-emerald-200 flex gap-2"><ShieldCheck className="w-5 h-5 shrink-0"/>Coding Lab सध्या source read करून सुरक्षित मर्यादेत proposal आणि जास्तीत जास्त 2 revisions तयार करतो. प्रत्यक्ष Shell, Sandbox किंवा Tests चालत नाहीत; repository files बदलत नाही, commit/push/merge/deploy/release करत नाही. मान्य केलेला Patch फक्त export होतो.</div>
           <label className="block text-xs text-amber-200">Coding task</label>
           <textarea value={task} onChange={e => {setTask(e.target.value); setApprovedSnapshot(null); setLoopState(initialCodingLoopState);}} rows={3} maxLength={4000} placeholder="उदा. offline command handling सुधार..." className="w-full rounded-lg bg-black/50 border border-sky-800 p-3 text-sm"/>
