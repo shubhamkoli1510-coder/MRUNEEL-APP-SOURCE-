@@ -5,7 +5,7 @@ const MAX_CHANGED_FILES = 5;
 const MAX_TIMEOUT_SECONDS = 180;
 const SAFE_COMMANDS = new Set(["npm run lint", "npm run test"]);
 const SAFE_TEST_COMMAND = /^npm run test:[a-z0-9-]+$/;
-const BLOCKED_TASK = /\b(deploy|release|publish|production|merge|push|secret|credential|password|token|api key|\.env|keystore|certificate|delete|erase|wipe|permission|privilege|send|message|call|payment|purchase|transfer|share externally)\b|प्रोडक्शन|डिप्लॉय|रिलीज|पासवर्ड|टोकन|डिलीट|पेमेंट|परवानगी/i;
+const BLOCKED_TASK = /\b(deploy|release|publish|production|merge|push|secret|credential|password|token|api key|\.env|keystore|certificate|delete|erase|wipe|permissions?|privilege|send|message|call|payment|purchase|transfer|share externally)\b|प्रोडक्शन|डिप्लॉय|रिलीज|पासवर्ड|टोकन|डिलीट|पेमेंट|परवानगी/i;
 
 export interface AutonomousSandboxApprovalInput {
   task: string;
