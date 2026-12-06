@@ -33,7 +33,7 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.RECORD_AUDIO',
     webApiStatus: 'prompt',
     isNativeOnly: false,
-    description: 'Enables continuous listening for "Mruneel" wake word and conversational speech recognition.',
+    description: 'Uses Android SpeechRecognizer for wake-word detection while the foreground service is active; availability and recognition may vary by device and network.',
     purpose: 'Real-time voice assistant interaction in Marathi, Hindi, and English.'
   },
   {
@@ -83,12 +83,12 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
   },
   {
     id: 'perm-hotword-bg',
-    name: 'Screen-Off Always-On Hotword Service',
+    name: 'Foreground Wake Word Listener (Limited)',
     androidManifestKey: 'android.permission.FOREGROUND_SERVICE_MICROPHONE',
     webApiStatus: 'unsupported',
     isNativeOnly: true,
-    description: 'Requires Android Native Foreground Service with WakeLock to listen for "Mruneel" while the phone screen is locked or turned off.',
-    purpose: 'True hands-free background wake-word activation (included in provided APK source).'
+    description: 'Uses Android SpeechRecognizer in a foreground service. This implementation has no partial WakeLock and does not guarantee screen-off, Doze, or process-restart listening.',
+    purpose: 'Best-effort wake-word listening while the service remains active; Android battery policies and speech-provider behavior may interrupt it.'
   },
   {
     id: 'perm-exact-alarm',
