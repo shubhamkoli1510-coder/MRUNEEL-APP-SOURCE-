@@ -36,7 +36,7 @@ export function formatCloudConsentPrompt(request: CloudConsentRequest): string {
   };
   const items = [...new Set(request.categories)].map((category) => `• ${labels[category]}`).join("\n");
   return [
-    "JARVIS — Cloud पाठवण्यापूर्वी परवानगी",
+    "MRUNEEL — Cloud पाठवण्यापूर्वी परवानगी",
     `Provider: ${request.provider}`,
     `Purpose: ${request.purpose}`,
     `Endpoint: ${request.endpoint}`,
