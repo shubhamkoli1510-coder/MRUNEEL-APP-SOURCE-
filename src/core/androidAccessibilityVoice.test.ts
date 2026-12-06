@@ -23,6 +23,15 @@ test('rejects common dangerous actions and confirmation/permission labels', () =
     'tap खरेदी करा', 'tap हटवा', 'tap जतन करा'
   ]) assert.equal(parseAccessibilityVoiceAction(command), null, command);
 });
+test('rejects Marathi toggles and high-impact account or device actions', () => {
+  for (const command of [
+    'tap चालू करा', 'tap बंद करा', 'tap सुरू करा', 'tap थांबवा',
+    'tap पाठवा', 'tap कॉल करा', 'tap खाते हटवा', 'tap पैसे पाठवा',
+    'tap सदस्यता रद्द करा', 'tap मंजूर करा', 'tap Switch off',
+    'tap Turn on', 'tap Subscribe', 'tap Unsubscribe', 'tap Authorize'
+  ]) assert.equal(parseAccessibilityVoiceAction(command), null, command);
+});
+
 test('rejects malformed or overly long tap requests', () => {
   assert.equal(parseAccessibilityVoiceAction('tap'), null);
   assert.equal(parseAccessibilityVoiceAction('tap '.concat('x'.repeat(121))), null);
