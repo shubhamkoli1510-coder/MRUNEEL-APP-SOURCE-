@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createRenderSandboxClient, createRenderSandboxDriver, getRenderSandboxReadiness } from "./renderSandboxAdapter";
 import type { Render } from "@renderinc/sdk";
 
+const testSandboxEnv = { RENDER_API_KEY: "test-token", RENDER_WORKSPACE_ID: "tea-dbotcbhsrm7s73d24jrg", RENDER_SANDBOX_SNAPSHOT_ID: "snp-abcdefghijklmnopqrst", RENDER_SANDBOX_GROUP_ID: "sbg-abcdefghijklmnopqrst" };
+
 test("reports missing Render credentials without exposing secret values", () => {
   const readiness = getRenderSandboxReadiness({});
   assert.equal(readiness.configured, false);
@@ -99,7 +101,7 @@ test("rejects malformed Sandbox IDs before any SDK operation", async () => {
     exec: async () => { calls.push("exec"); return (async function*(){})(); },
     terminate: async () => { calls.push("terminate"); },
   }} as unknown as Render;
-  const driver = createRenderSandboxDriver(fake);
+  const driver = createRenderSandboxDriver(fake, testSandboxEnv);
   await assert.rejects(driver.waitUntilRunning("../bad", { timeoutMs: 10 }), /malformed/);
   await assert.rejects(driver.upload("bad id", "/workspace/x.ts", new Uint8Array()), /malformed/);
   await assert.rejects(driver.exec("bad id", "npm run test"), /malformed/);
@@ -110,7 +112,7 @@ test("rejects malformed Sandbox IDs before any SDK operation", async () => {
 test("rejects non-deny-all policy and invalid timeout before SDK create", async () => {
   let calls = 0;
   const fake = { sandboxes: { create: async () => { calls++; return { id: "sbx-mock" }; } } } as unknown as Render;
-  const driver = createRenderSandboxDriver(fake);
+  const driver = createRenderSandboxDriver(fake, testSandboxEnv);
   await assert.rejects(driver.create({ timeoutSeconds: 601, networkPolicy: { type: "deny-all" } }), /timeout/);
   await assert.rejects(driver.create({ timeoutSeconds: 30, networkPolicy: { type: "allow-all" } as unknown as { type: "deny-all" } }), /deny-all/);
   assert.equal(calls, 0);
@@ -119,7 +121,7 @@ test("rejects non-deny-all policy and invalid timeout before SDK create", async 
 test("rejects unsafe upload paths and oversized payloads before SDK upload", async () => {
   let calls = 0;
   const fake = { sandboxes: { upload: async () => { calls++; } } } as unknown as Render;
-  const driver = createRenderSandboxDriver(fake);
+  const driver = createRenderSandboxDriver(fake, testSandboxEnv);
   await assert.rejects(driver.upload("sbx-mock", "/workspace/../secret", new Uint8Array([1])), /safe absolute path/);
   await assert.rejects(driver.upload("sbx-mock", "/tmp/file", new Uint8Array([1])), /safe absolute path/);
   await assert.rejects(driver.upload("sbx-mock", "/workspace/file", new Uint8Array(200_001)), /200 KB/);
@@ -129,7 +131,7 @@ test("rejects unsafe upload paths and oversized payloads before SDK upload", asy
 test("rejects oversized or empty commands", async () => {
   let calls = 0;
   const fake = { sandboxes: { exec: async () => { calls++; return (async function*(){})(); } } } as unknown as Render;
-  const driver = createRenderSandboxDriver(fake);
+  const driver = createRenderSandboxDriver(fake, testSandboxEnv);
   await assert.rejects(driver.exec("sbx-mock", ""), /malformed/);
   await assert.rejects(driver.exec("sbx-mock", "x".repeat(513)), /malformed/);
   assert.equal(calls, 0);
@@ -137,6 +139,6 @@ test("rejects oversized or empty commands", async () => {
 
 test("rejects malformed Sandbox ID returned by create", async () => {
   const fake = { sandboxes: { create: async () => ({ id: "bad id" }) } } as unknown as Render;
-  const driver = createRenderSandboxDriver(fake);
+  const driver = createRenderSandboxDriver(fake, testSandboxEnv);
   await assert.rejects(driver.create({ timeoutSeconds: 30, networkPolicy: { type: "deny-all" } }), /malformed/);
 });
