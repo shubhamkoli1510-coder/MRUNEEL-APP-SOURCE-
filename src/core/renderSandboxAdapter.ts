@@ -6,11 +6,12 @@ export interface RenderSandboxEnvironment {
   RENDER_WORKSPACE_ID?: string;
   RENDER_SANDBOX_SNAPSHOT_ID?: string;
   RENDER_SANDBOX_GROUP_ID?: string;
+  RENDER_SANDBOX_LOCKFILE_BLOB_SHA?: string;
 }
 
 export interface RenderSandboxReadiness {
   configured: boolean;
-  missing: Array<"RENDER_API_KEY" | "RENDER_WORKSPACE_ID" | "RENDER_SANDBOX_SNAPSHOT_ID" | "RENDER_SANDBOX_GROUP_ID">;
+  missing: Array<"RENDER_API_KEY" | "RENDER_WORKSPACE_ID" | "RENDER_SANDBOX_SNAPSHOT_ID" | "RENDER_SANDBOX_GROUP_ID" | "RENDER_SANDBOX_LOCKFILE_BLOB_SHA">;
   workspaceIdPresent: boolean;
   runtimeSnapshotPresent: boolean;
 }
@@ -19,6 +20,7 @@ const MAX_UPLOAD_BYTES = 200_000;
 const SAFE_SANDBOX_ID = /^[A-Za-z0-9_-]{1,120}$/;
 const SAFE_SNAPSHOT_ID = /^snp-[0-9a-v]{20}$/i;
 const SAFE_SANDBOX_GROUP_ID = /^sbg-[0-9a-v]{20}$/i;
+const SAFE_GIT_BLOB_SHA = /^[a-f0-9]{40}$/i;
 
 export function getRenderSandboxReadiness(env: RenderSandboxEnvironment = process.env): RenderSandboxReadiness {
   const missing: RenderSandboxReadiness["missing"] = [];
@@ -26,11 +28,14 @@ export function getRenderSandboxReadiness(env: RenderSandboxEnvironment = proces
   if (typeof env.RENDER_WORKSPACE_ID !== "string" || !/^tea-[a-z0-9]+$/i.test(env.RENDER_WORKSPACE_ID.trim())) missing.push("RENDER_WORKSPACE_ID");
   if (typeof env.RENDER_SANDBOX_SNAPSHOT_ID !== "string" || !SAFE_SNAPSHOT_ID.test(env.RENDER_SANDBOX_SNAPSHOT_ID.trim())) missing.push("RENDER_SANDBOX_SNAPSHOT_ID");
   if (typeof env.RENDER_SANDBOX_GROUP_ID !== "string" || !SAFE_SANDBOX_GROUP_ID.test(env.RENDER_SANDBOX_GROUP_ID.trim())) missing.push("RENDER_SANDBOX_GROUP_ID");
+  if (typeof env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA !== "string" || !SAFE_GIT_BLOB_SHA.test(env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA.trim())) missing.push("RENDER_SANDBOX_LOCKFILE_BLOB_SHA");
   const workspaceIdPresent = typeof env.RENDER_WORKSPACE_ID === "string" && /^tea-[a-z0-9]+$/i.test(env.RENDER_WORKSPACE_ID.trim());
   const runtimeSnapshotPresent = typeof env.RENDER_SANDBOX_SNAPSHOT_ID === "string" &&
     SAFE_SNAPSHOT_ID.test(env.RENDER_SANDBOX_SNAPSHOT_ID.trim()) &&
     typeof env.RENDER_SANDBOX_GROUP_ID === "string" &&
-    SAFE_SANDBOX_GROUP_ID.test(env.RENDER_SANDBOX_GROUP_ID.trim());
+    SAFE_SANDBOX_GROUP_ID.test(env.RENDER_SANDBOX_GROUP_ID.trim()) &&
+    typeof env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA === "string" &&
+    SAFE_GIT_BLOB_SHA.test(env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA.trim());
   return { configured: missing.length === 0, missing, workspaceIdPresent, runtimeSnapshotPresent };
 }
 
