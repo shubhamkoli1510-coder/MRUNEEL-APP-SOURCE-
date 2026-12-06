@@ -20,6 +20,7 @@ export interface AutonomousCodingCycleResult {
   proposalStatus: "no-candidate" | "blocked" | "failed" | "proposal-ready";
   proposalReason: string;
   proposalAttempts: number;
+  proposalValidationErrors: string[];
   sandbox: SandboxRepairLoopResult | null;
   sourceFilesChanged: false;
   liveApplyEnabled: false;
@@ -48,6 +49,7 @@ export async function runAutonomousCodingCycle(
     proposalStatus: proposalRun.status,
     proposalReason: proposalRun.reason,
     proposalAttempts: proposalRun.attempts,
+    proposalValidationErrors: [...(proposalRun.validation?.errors ?? [])],
     sourceFilesChanged: false as const,
     liveApplyEnabled: false as const,
     repositoryMutated: false as const,
