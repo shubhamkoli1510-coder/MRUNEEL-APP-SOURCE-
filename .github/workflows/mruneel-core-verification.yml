@@ -90,6 +90,7 @@ on:
       - feature/mruneel-autonomous-sandbox-bridge-phase1
       - feature/mruneel-sandbox-proposal-patch-apply-phase1
       - feature/mruneel-voice-accessibility-actions-phase1
+      - integration/mruneel-unified-brain-voice-phase1
   workflow_dispatch:
 
 jobs:
