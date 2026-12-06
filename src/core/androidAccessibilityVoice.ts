@@ -16,7 +16,7 @@ interface AccessibilityNativePlugin {
 const NativeAccessibility = registerPlugin<AccessibilityNativePlugin>('MruneelAccessibility');
 
 // Conservative, multilingual blocking for risky tap targets.
-const UNSAFE_TAP_LABEL = /\b(delete|remove|send|share|pay|payment|purchase|buy|call|dial|logout|log out|sign out|uninstall|erase|reset|confirm|submit|allow|accept|grant|approve|continue|proceed|ok|okay|yes|done|save|install|enable|disable|permission|password|passcode|otp|verification|transfer|withdraw|cancel subscription)\b|(?:हटव|हटवा|मिटव|पाठव|शेअर|सेंड|कॉल|फोन|खरेदी|पैसे|पेमेंट|परवानगी|मान्य|स्वीकार|पुष्टी|होय|हो|ठीक|चालू ठेव|पुढे|सबमिट|जतन|सेव्ह|इन्स्टॉल|अनइन्स्टॉल|बंद कर|उघड कर|पासवर्ड|ओटीपी|रद्द|डिलीट)/i;
+const UNSAFE_TAP_LABEL = /\b(delete|remove|send|share|pay|payment|purchase|buy|call|dial|logout|log out|sign out|uninstall|erase|reset|confirm|submit|allow|accept|grant|approve|continue|proceed|ok|okay|yes|done|save|install|enable|disable|permission|password|passcode|otp|verification|transfer|withdraw|cancel subscription|subscribe|unsubscribe|turn on|turn off|switch on|switch off|agree|authorize|revoke|block|unblock)\b|(?:हटव|हटवा|मिटव|पाठव|पाठवा|शेअर|सेंड|कॉल|फोन|खरेदी|पैसे|पेमेंट|परवानगी|मान्य|मंजूर|स्वीकार|पुष्टी|होय|हो|ठीक|चालू|सुरू|बंद|थांबव|रद्द|सबमिट|जतन|सेव्ह|इन्स्टॉल|अनइन्स्टॉल|बदल|हस्तांतर|सदस्यता|पासवर्ड|ओटीपी|डिलीट)/i;
 
 export function parseAccessibilityVoiceAction(text: string): AccessibilityVoiceAction | null {
   const normalized = text.trim().toLowerCase().replace(/[.!?]+$/g, '');
