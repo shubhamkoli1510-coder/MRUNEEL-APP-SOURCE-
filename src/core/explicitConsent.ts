@@ -42,7 +42,7 @@ export function formatCloudConsentPrompt(request: CloudConsentRequest): string {
     `Endpoint: ${request.endpoint}`,
     "पाठवली जाऊ शकणारी माहिती:",
     items,
-    `Preview: ${request.preview.slice(0, 500)}`,
+    `Preview:\n${request.preview.slice(0, 3500)}${request.preview.length > 3500 ? "\\n[Preview truncated]" : ""}`,
     "",
     "फक्त या एका request साठी परवानगी द्यायची का? नकार दिल्यास काहीही पाठवले जाणार नाही.",
   ].join("\n");
