@@ -7,6 +7,7 @@ export interface RenderSandboxRepairLoopInput {
   task: string;
   initialProposal: CodingLabProposalReview;
   sourceFiles: CodingLabSourceFile[];
+  workspaceFiles?: CodingLabSourceFile[];
   commands: string[];
   requestApproval?: Parameters<typeof runSandboxRepairLoop>[0]["requestApproval"];
   autoApproveSafePlans?: boolean;
