@@ -22,7 +22,6 @@ export const DEFAULT_SETTINGS: AssistantSettings = {
   wakeWordEnabled: true,
   hapticFeedback: true,
   biometricLockEnabled: false,
-  pinCode: '1234',
   offlineFirstMode: false,
   cloudMemoryConsent: false,
 };
@@ -39,7 +38,17 @@ export class MemoryManager {
   public static getSettings(): AssistantSettings {
     try {
       const data = localStorage.getItem(SETTINGS_KEY);
-      return data ? { ...DEFAULT_SETTINGS, ...JSON.parse(data) } : DEFAULT_SETTINGS;
+      if (!data) return DEFAULT_SETTINGS;
+      const parsed = JSON.parse(data);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return DEFAULT_SETTINGS;
+      // Migrate legacy settings that stored the raw PIN alongside preferences.
+      // The verifier uses the separately salted PIN hash; never retain the raw value.
+      if (Object.prototype.hasOwnProperty.call(parsed, 'pinCode')) {
+        const { pinCode: _legacyPin, ...safeSettings } = parsed;
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(safeSettings));
+        return { ...DEFAULT_SETTINGS, ...safeSettings };
+      }
+      return { ...DEFAULT_SETTINGS, ...parsed };
     } catch {
       return DEFAULT_SETTINGS;
     }
