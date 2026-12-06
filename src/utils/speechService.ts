@@ -16,7 +16,12 @@ interface NativeTTSPlugin {
 const NativeTTS = registerPlugin<NativeTTSPlugin>('NativeTTS');
 
 interface NativeSpeechRecognitionPlugin {
-  getCapabilities(): Promise<{ onDeviceAvailable: boolean; apiLevel: number }>;
+  getCapabilities(): Promise<{
+    onDeviceAvailable: boolean;
+    recognitionServiceAvailable: boolean;
+    microphonePermission: boolean;
+    apiLevel: number;
+  }>;
   startListening(options: { language: string }): Promise<{ transcript: string; offline: boolean }>;
   stopListening(): Promise<void>;
 }
@@ -216,17 +221,46 @@ class SpeechService {
         onEnd();
       };
 
-      NativeSpeechRecognition.startListening({ language: lang })
+      const reportError = (detail: string) => {
+        if (cancelled) return;
+        const mr = lang === 'mr-IN';
+        const friendly = detail.includes('MICROPHONE_PERMISSION_MISSING')
+          ? (mr ? 'MRUNEEL ला मायक्रोफोन परवानगी नाही. Android App info मध्ये Microphone परवानगी Allow कर.' : 'Microphone permission is disabled for MRUNEEL. Allow it in Android App info.')
+          : detail.includes('RECOGNITION_SERVICE_MISSING')
+            ? (mr ? 'फोनमध्ये Speech Recognition सेवा उपलब्ध नाही. Android मधील Speech recognition provider तपास.' : 'No Android speech recognition provider is enabled on this phone.')
+            : detail.includes('ON_DEVICE_SERVICE_UNAVAILABLE')
+              ? (mr ? 'फोनवर On-device Speech Recognition सेवा उपलब्ध नाही. ऑफलाइन आवाज ओळखण्यासाठी समर्थित सेवा आवश्यक आहे.' : 'No on-device speech recognition provider is available on this phone.')
+              : detail.includes('SPEECH_ERROR_')
+                ? (mr ? `Android आवाज सेवा: ${detail}` : `Android speech service: ${detail}`)
+                : (mr ? `आवाज सेवा सुरू होऊ शकली नाही: ${detail}` : `Could not start speech service: ${detail}`);
+        onError(friendly);
+      };
+
+      NativeSpeechRecognition.getCapabilities()
+        .then(capabilities => {
+          if (cancelled) return null;
+          if (!capabilities.microphonePermission) {
+            reportError('MICROPHONE_PERMISSION_MISSING');
+            return null;
+          }
+          if (!capabilities.recognitionServiceAvailable) {
+            reportError('RECOGNITION_SERVICE_MISSING');
+            return null;
+          }
+          if (!capabilities.onDeviceAvailable) {
+            reportError('ON_DEVICE_SERVICE_UNAVAILABLE');
+            return null;
+          }
+          return NativeSpeechRecognition.startListening({ language: lang });
+        })
         .then(result => {
-          if (!cancelled && result.transcript) onResult(result.transcript, true);
+          if (!cancelled && result?.transcript) onResult(result.transcript, true);
         })
         .catch(error => {
-          if (!cancelled) {
-            const detail = error instanceof Error ? error.message : String(error);
-            onError(lang === 'mr-IN'
-              ? `फोनवरील offline आवाज ओळखता आले नाही: ${detail}`
-              : `On-device speech recognition failed: ${detail}`);
-          }
+          const detail = error && typeof error === 'object' && 'message' in error
+            ? String((error as { message?: unknown }).message || error)
+            : String(error);
+          reportError(detail);
         })
         .finally(finish);
 
