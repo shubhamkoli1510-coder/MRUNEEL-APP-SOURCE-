@@ -39,7 +39,7 @@ export async function runRenderSandboxRepairLoop(
 
   let driver: SandboxLifecycleDriver;
   try {
-    driver = driverFactory ? driverFactory(env) : createRenderSandboxDriver(createRenderSandboxClient(env));
+    driver = driverFactory ? driverFactory(env) : createRenderSandboxDriver(createRenderSandboxClient(env), env);
   } catch {
     // Do not expose adapter exceptions, which may contain configuration details.
     // No driver operation has started at this point.
