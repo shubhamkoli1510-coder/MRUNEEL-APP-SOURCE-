@@ -128,8 +128,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     soundFx.playAffirmative();
     deviceBridge.vibrate([40, 40, 80]);
     await saveNewPin(newPinInput);
-    handleSettingChange('pinCode', newPinInput);
-    setPinChangeMsg('नवीन पिन यशस्वीरित्या सेट केला! (PIN updated)');
+    setPinChangeMsg('नवीन PIN hash सुरक्षितपणे जतन केला! (PIN updated)');
     setNewPinInput('');
   };
 
