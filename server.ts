@@ -524,6 +524,17 @@ app.post('/api/coding/autonomous-cycle', async (req: Request, res: Response) => 
     if (manifestPayload.encoding !== 'base64' || typeof manifestPayload.content !== 'string') {
       res.status(503).json({ error: 'Workspace package manifest format is unsupported.', executionStarted: false }); return;
     }
+    const lockfileUrl = 'https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/package-lock.json?ref=' + encodeURIComponent(ref);
+    const lockfileResponse = await fetch(lockfileUrl, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
+    });
+    if (!lockfileResponse.ok) {
+      res.status(503).json({ error: 'Could not verify the sandbox dependency lockfile.', executionStarted: false }); return;
+    }
+    const lockfilePayload = await lockfileResponse.json() as { sha?: string };
+    if (typeof lockfilePayload.sha !== 'string' || lockfilePayload.sha !== process.env.RENDER_SANDBOX_LOCKFILE_BLOB_SHA) {
+      res.status(409).json({ error: 'Sandbox dependency snapshot does not match the repository lockfile. Rebuild the snapshot before testing.', executionStarted: false }); return;
+    }
     const packageContent = Buffer.from(manifestPayload.content.replace(/\s/g, ''), 'base64').toString('utf8');
     JSON.parse(packageContent);
     const result = await runAutonomousCodingCycle({
