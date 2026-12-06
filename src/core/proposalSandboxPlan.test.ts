@@ -35,3 +35,31 @@ test("requires a bounded task and explicit command list", () => {
   assert.equal(buildProposalSandboxPlan({ task: " ", proposal, sourceFiles, commands }).valid, false);
   assert.equal(buildProposalSandboxPlan({ task: "Change value", proposal, sourceFiles, commands: [] }).valid, false);
 });
+
+
+test("includes explicit non-secret workspace manifests in the content-bound sandbox plan", () => {
+  const workspaceFiles = [
+    { path: "package.json", content: JSON.stringify({ scripts: { "test:decision": "tsx --test src/core/example.test.ts" } }) },
+    { path: "tsconfig.json", content: JSON.stringify({ compilerOptions: { strict: true } }) },
+  ];
+  const result = buildProposalSandboxPlan({ task: "Change value", proposal, sourceFiles, workspaceFiles, commands });
+  assert.equal(result.valid, true, result.plan.errors.join("; "));
+  assert.deepEqual(result.plan.files.map(file => file.path), [
+    "src/core/example.ts", "package.json", "tsconfig.json",
+  ]);
+  const changedManifest = buildProposalSandboxPlan({
+    task: "Change value", proposal, sourceFiles,
+    workspaceFiles: [{ path: "package.json", content: "{}" }], commands,
+    approvedPlanHash: result.plan.planHash ?? undefined,
+  });
+  assert.equal(changedManifest.plan.approved, false);
+});
+
+test("rejects workspace files that duplicate patched source paths", () => {
+  const result = buildProposalSandboxPlan({
+    task: "Change value", proposal, sourceFiles,
+    workspaceFiles: [{ path: "src/core/example.ts", content: "tampered" }], commands,
+  });
+  assert.equal(result.valid, false);
+  assert.match(result.patchErrors.join(" "), /must not duplicate/i);
+});
