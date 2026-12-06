@@ -10,6 +10,8 @@ on:
       - feature/mruneel-memory-policy-phase1
       - feature/mruneel-memory-storage-phase1
       - feature/mruneel-independent-local-brain-phase1
+      - feature/mruneel-native-offline-speech-phase1
+      - feature/mruneel-voice-diagnostics-phase2
       - feature/mruneel-supabase-cloud-memory-phase1
   pull_request:
     types: [opened, synchronize, reopened]
