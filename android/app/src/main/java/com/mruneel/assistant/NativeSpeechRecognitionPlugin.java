@@ -47,6 +47,16 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
 
     @PluginMethod
     public void startListening(PluginCall call) {
+        // Capacitor plugin methods may be invoked from its bridge thread. Android requires
+        // every SpeechRecognizer instance operation to run on the application's main thread.
+        if (getActivity() == null) {
+            call.reject("ACTIVITY_UNAVAILABLE: cannot start speech recognition without an active Android activity");
+            return;
+        }
+        getActivity().runOnUiThread(() -> startListeningOnMainThread(call));
+    }
+
+    private void startListeningOnMainThread(PluginCall call) {
         if (Build.VERSION.SDK_INT < 31) {
             call.reject("ANDROID_VERSION_UNSUPPORTED: on-device recognition requires Android 12 or newer");
             return;
@@ -65,14 +75,8 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
                 call.reject("ON_DEVICE_SERVICE_UNAVAILABLE: this phone currently reports no on-device speech recognition provider");
                 return;
             }
-        } catch (RuntimeException error) {
-            call.reject("CAPABILITY_CHECK_FAILED: " + error.getClass().getSimpleName()
-                    + ": " + String.valueOf(error.getMessage()));
-            return;
-        }
 
-        stopRecognizer();
-        try {
+            stopRecognizer();
             recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
             pendingCall = call;
             String language = call.getString("language", "mr-IN");
@@ -142,13 +146,20 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
 
     @PluginMethod
     public void stopListening(PluginCall call) {
-        PluginCall active = pendingCall;
-        pendingCall = null;
-        stopRecognizer();
-        if (active != null) active.reject("SPEECH_CANCELLED: listening was cancelled");
-        call.resolve();
+        if (getActivity() == null) {
+            call.resolve();
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            PluginCall active = pendingCall;
+            pendingCall = null;
+            stopRecognizer();
+            if (active != null) active.reject("SPEECH_CANCELLED: listening was cancelled");
+            call.resolve();
+        });
     }
 
+    // Call only from the Android main thread.
     private void stopRecognizer() {
         if (recognizer != null) {
             try { recognizer.cancel(); } catch (Exception ignored) {}
@@ -159,6 +170,7 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        // Activity lifecycle callbacks run on the main thread.
         PluginCall active = pendingCall;
         pendingCall = null;
         stopRecognizer();
