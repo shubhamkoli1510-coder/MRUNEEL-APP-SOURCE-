@@ -12,6 +12,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+// Render terminates TLS at one trusted reverse proxy; preserve the real client IP
+// for per-client rate limits instead of treating every request as the proxy.
+app.set('trust proxy', 1);
 const port = parseInt(process.env.PORT || '3000', 10);
 
 // Allow the MRUNEEL Android Capacitor app to call this backend.
@@ -157,7 +160,7 @@ app.post('/api/gemini/chat', aiEndpointRateLimit('chat', 20, 60_000), async (req
       userProfile = {},
       personalMemories = '',
       telemetry = {},
-    } = req.body;
+    } = req.body ?? {};
 
     if (typeof message !== 'string' || !message.trim() || message.length > 12000) {
       res.status(400).json({ error: 'Message must contain 1–12000 characters.' });
