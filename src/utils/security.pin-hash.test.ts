@@ -60,6 +60,19 @@ test("legacy fixed-salt SHA-256 PIN is upgraded after successful verification", 
   assert.equal(await verifyPin("8642"), true);
 });
 
+test("legacy non-cryptographic fallback PIN is upgraded after successful verification", async () => {
+  let hash = 0;
+  const salted = "9753_mruneel_salt";
+  for (let i = 0; i < salted.length; i += 1) {
+    hash = (hash << 5) - hash + salted.charCodeAt(i);
+    hash |= 0;
+  }
+  storage.setItem("mruneel_pin_hash", Math.abs(hash).toString(16));
+
+  assert.equal(await verifyPin("9753"), true);
+  assert.ok(storage.getItem("mruneel_pin_hash")?.startsWith("pbkdf2-sha256$"));
+});
+
 test("first-run default PIN remains compatible and custom PINs require four digits", async () => {
   assert.equal(await verifyPin("1234"), true);
   assert.equal(await verifyPin("9999"), false);
