@@ -66,6 +66,28 @@ export async function runAutonomousCodingCycle(
   }
 
   const commands = proposalRun.proposal.testsToRun ?? [];
+  const packageManifest = input.workspaceFiles?.find(file => file.path === "package.json");
+  let manifestScripts: Record<string, unknown> = {};
+  if (packageManifest) {
+    try {
+      const parsed = JSON.parse(packageManifest.content) as { scripts?: unknown };
+      if (parsed.scripts && typeof parsed.scripts === "object" && !Array.isArray(parsed.scripts)) {
+        manifestScripts = parsed.scripts as Record<string, unknown>;
+      }
+    } catch {
+      manifestScripts = {};
+    }
+  }
+  const missingScripts = commands.filter(command => {
+    const match = /^npm run ([a-z0-9-]+)$/.exec(command);
+    return !match || typeof manifestScripts[match[1]] !== "string" || !(manifestScripts[match[1]] as string).trim();
+  });
+  if (!packageManifest || missingScripts.length > 0) {
+    return { ...base, status: "sandbox-not-run", sandbox: null,
+      proposalReason: !packageManifest
+        ? "Sandbox was not started: an explicit package.json workspace manifest is required."
+        : "Sandbox was not started: package.json does not define the proposed command(s): " + missingScripts.join(", ") };
+  }
   if (commands.length === 0) {
     return { ...base, status: "sandbox-not-run", sandbox: null,
       proposalReason: "Proposal has no test commands; sandbox execution was refused." };
