@@ -4,62 +4,53 @@ import type { SandboxLifecycleDriver } from "./sandboxLifecycleExecutor";
 export interface RenderSandboxEnvironment {
   RENDER_API_KEY?: string;
   RENDER_WORKSPACE_ID?: string;
+  RENDER_SANDBOX_SNAPSHOT_ID?: string;
+  RENDER_SANDBOX_GROUP_ID?: string;
 }
 
 export interface RenderSandboxReadiness {
   configured: boolean;
-  missing: Array<"RENDER_API_KEY" | "RENDER_WORKSPACE_ID">;
+  missing: Array<"RENDER_API_KEY" | "RENDER_WORKSPACE_ID" | "RENDER_SANDBOX_SNAPSHOT_ID" | "RENDER_SANDBOX_GROUP_ID">;
   workspaceIdPresent: boolean;
+  runtimeSnapshotPresent: boolean;
 }
 
 const MAX_UPLOAD_BYTES = 200_000;
 const SAFE_SANDBOX_ID = /^[A-Za-z0-9_-]{1,120}$/;
+const SAFE_SNAPSHOT_ID = /^snp-[0-9a-v]{20}$/i;
+const SAFE_SANDBOX_GROUP_ID = /^sbg-[0-9a-v]{20}$/i;
 
-export function getRenderSandboxReadiness(
-  env: RenderSandboxEnvironment = process.env,
-): RenderSandboxReadiness {
+export function getRenderSandboxReadiness(env: RenderSandboxEnvironment = process.env): RenderSandboxReadiness {
   const missing: RenderSandboxReadiness["missing"] = [];
-  if (typeof env.RENDER_API_KEY !== "string" || !env.RENDER_API_KEY.trim()) {
-    missing.push("RENDER_API_KEY");
-  }
-  if (typeof env.RENDER_WORKSPACE_ID !== "string" || !/^tea-[a-z0-9]+$/i.test(env.RENDER_WORKSPACE_ID.trim())) {
-    missing.push("RENDER_WORKSPACE_ID");
-  }
-  return {
-    configured: missing.length === 0,
-    missing,
-    workspaceIdPresent: typeof env.RENDER_WORKSPACE_ID === "string" && /^tea-[a-z0-9]+$/i.test(env.RENDER_WORKSPACE_ID.trim()),
-  };
+  if (typeof env.RENDER_API_KEY !== "string" || !env.RENDER_API_KEY.trim()) missing.push("RENDER_API_KEY");
+  if (typeof env.RENDER_WORKSPACE_ID !== "string" || !/^tea-[a-z0-9]+$/i.test(env.RENDER_WORKSPACE_ID.trim())) missing.push("RENDER_WORKSPACE_ID");
+  if (typeof env.RENDER_SANDBOX_SNAPSHOT_ID !== "string" || !SAFE_SNAPSHOT_ID.test(env.RENDER_SANDBOX_SNAPSHOT_ID.trim())) missing.push("RENDER_SANDBOX_SNAPSHOT_ID");
+  if (typeof env.RENDER_SANDBOX_GROUP_ID !== "string" || !SAFE_SANDBOX_GROUP_ID.test(env.RENDER_SANDBOX_GROUP_ID.trim())) missing.push("RENDER_SANDBOX_GROUP_ID");
+  const workspaceIdPresent = typeof env.RENDER_WORKSPACE_ID === "string" && /^tea-[a-z0-9]+$/i.test(env.RENDER_WORKSPACE_ID.trim());
+  const runtimeSnapshotPresent = typeof env.RENDER_SANDBOX_SNAPSHOT_ID === "string" &&
+    SAFE_SNAPSHOT_ID.test(env.RENDER_SANDBOX_SNAPSHOT_ID.trim()) &&
+    typeof env.RENDER_SANDBOX_GROUP_ID === "string" &&
+    SAFE_SANDBOX_GROUP_ID.test(env.RENDER_SANDBOX_GROUP_ID.trim());
+  return { configured: missing.length === 0, missing, workspaceIdPresent, runtimeSnapshotPresent };
 }
 
-/**
- * Creates an SDK client only. This function makes no Render API request and
- * does not create a Sandbox or execute commands.
- */
-export function createRenderSandboxClient(
-  env: RenderSandboxEnvironment = process.env,
-): Render {
+/** Creates an SDK client only; it makes no Render API request. */
+export function createRenderSandboxClient(env: RenderSandboxEnvironment = process.env): Render {
   const readiness = getRenderSandboxReadiness(env);
-  if (!readiness.configured) {
-    throw new Error(`Render Sandbox integration is not configured: ${readiness.missing.join(", ")}.`);
+  if (!readiness.workspaceIdPresent || !env.RENDER_API_KEY?.trim()) {
+    throw new Error("Render Sandbox client credentials are not configured.");
   }
-
-  return new Render({
-    token: env.RENDER_API_KEY!.trim(),
-    ownerId: env.RENDER_WORKSPACE_ID!.trim() as `tea-${string}`,
-  });
+  return new Render({ token: env.RENDER_API_KEY.trim(), ownerId: env.RENDER_WORKSPACE_ID!.trim() as `tea-${string}` });
 }
 
 function assertSandboxId(id: string): void {
-  if (typeof id !== "string" || !SAFE_SANDBOX_ID.test(id)) {
-    throw new Error("Render Sandbox ID is malformed; refusing SDK operation.");
-  }
+  if (typeof id !== "string" || !SAFE_SANDBOX_ID.test(id)) throw new Error("Render Sandbox ID is malformed; refusing SDK operation.");
 }
 
 function assertUploadPath(remotePath: string): void {
   if (typeof remotePath !== "string" || !remotePath.startsWith("/workspace/") ||
       remotePath.includes("\\") || remotePath.includes("\0") ||
-      remotePath.split("/").some((part) => part === "." || part === "..")) {
+      remotePath.split("/").some(part => part === "." || part === "..")) {
     throw new Error("Sandbox upload path must be a safe absolute path under /workspace.");
   }
 }
@@ -70,11 +61,12 @@ function assertCommand(command: string): void {
   }
 }
 
-/**
- * Adapter boundary guards SDK inputs and returned IDs. It does not make calls
- * until a caller invokes the driver. Network policy is always deny-all.
- */
-export function createRenderSandboxDriver(client: Render): SandboxLifecycleDriver {
+/** Restores a prebuilt dependency-ready snapshot; no Sandbox is created until driver.create(). */
+export function createRenderSandboxDriver(client: Render, env: RenderSandboxEnvironment = process.env): SandboxLifecycleDriver {
+  const readiness = getRenderSandboxReadiness(env);
+  if (!readiness.runtimeSnapshotPresent) throw new Error("A verified Render Sandbox runtime snapshot and group are required.");
+  const snapshotId = env.RENDER_SANDBOX_SNAPSHOT_ID!.trim();
+  const sandboxGroupId = env.RENDER_SANDBOX_GROUP_ID!.trim();
   return {
     async create(input) {
       if (!Number.isInteger(input.timeoutSeconds) || input.timeoutSeconds < 1 || input.timeoutSeconds > 600) {
@@ -84,9 +76,8 @@ export function createRenderSandboxDriver(client: Render): SandboxLifecycleDrive
         throw new Error("Render Sandbox adapter requires deny-all network policy.");
       }
       const sandbox = await client.sandboxes.create({
-        timeoutSeconds: input.timeoutSeconds,
-        networkPolicy: input.networkPolicy,
-        wait: false,
+        snapshotId, sandboxGroupId, timeoutSeconds: input.timeoutSeconds,
+        networkPolicy: input.networkPolicy, wait: false,
       });
       assertSandboxId(sandbox.id);
       return { id: sandbox.id };
@@ -99,16 +90,12 @@ export function createRenderSandboxDriver(client: Render): SandboxLifecycleDrive
       return client.sandboxes.waitUntilRunning(id, { timeoutMs: options.timeoutMs });
     },
     async upload(id, remotePath, data) {
-      assertSandboxId(id);
-      assertUploadPath(remotePath);
-      if (!(data instanceof Uint8Array) || data.byteLength > MAX_UPLOAD_BYTES) {
-        throw new Error("Sandbox upload must be Uint8Array and no larger than 200 KB.");
-      }
+      assertSandboxId(id); assertUploadPath(remotePath);
+      if (!(data instanceof Uint8Array) || data.byteLength > MAX_UPLOAD_BYTES) throw new Error("Sandbox upload must be Uint8Array and no larger than 200 KB.");
       await client.sandboxes.upload(id, remotePath, data);
     },
     async exec(id, command) {
-      assertSandboxId(id);
-      assertCommand(command);
+      assertSandboxId(id); assertCommand(command);
       return client.sandboxes.exec(id, command);
     },
     async terminate(id) {
