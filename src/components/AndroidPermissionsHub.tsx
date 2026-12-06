@@ -116,8 +116,8 @@ export const AndroidPermissionsHub: React.FC<AndroidPermissionsHubProps> = ({
             </p>
             <p className="text-amber-400/80 text-[11px] mt-0.5">
               {language === 'mr-IN'
-                ? 'मायक्रोफोन, कॅमेरा, बॅटरी, व्हायब्रेशन आणि बायोमेट्रिक्स थेट चालू आहेत. मात्र स्क्रीन बंद असताना सतत "Mruneel" वेक-वर्ड ऐकण्यासाठी Native Android Foreground Service (APK) लागते.'
-                : 'Microphone, camera, battery, and haptics function via Web APIs. Background screen-off hotword listening requires an Android Foreground Service with WakeLock (available in the APK build).'}
+                ? 'मायक्रोफोन, कॅमेरा आणि काही डिव्हाइस API परवानगी मिळाल्यावर वापरता येतात. स्क्रीन बंद असताना २४/७ वेक-वर्ड ऐकण्याची हमी सध्या नाही.'
+                : 'Microphone, camera and selected device APIs are available subject to Android permissions. Screen-off or 24/7 wake-word listening is not guaranteed by the current build.'}
             </p>
           </div>
         </div>
