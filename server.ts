@@ -69,8 +69,10 @@ app.get('/api/sandbox/readiness', (_req: Request, res: Response) => {
   res.json({
     configured: readiness.configured,
     missing: readiness.missing,
-    executionEnabled: false,
-    message: 'Readiness check only; no Sandbox is created or executed.',
+    executionAvailable: readiness.configured,
+    runtimeSnapshotConfigured: readiness.runtimeSnapshotPresent,
+    executionStarted: false,
+    message: 'Configuration check only; this endpoint never creates or executes a Sandbox.',
   });
 });
 
