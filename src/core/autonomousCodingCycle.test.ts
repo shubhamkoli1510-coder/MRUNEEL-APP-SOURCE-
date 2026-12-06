@@ -107,6 +107,7 @@ test("generates a validated proposal and runs the bounded sandbox without live a
     "create",
     "wait",
     "upload:/workspace/src/core/retry.ts",
+    "upload:/workspace/package.json",
     "exec",
     "terminate",
   ]);
