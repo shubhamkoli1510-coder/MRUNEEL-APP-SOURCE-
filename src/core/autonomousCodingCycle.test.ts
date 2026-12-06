@@ -111,3 +111,43 @@ test("generates a validated proposal and runs the bounded sandbox without live a
     "terminate",
   ]);
 });
+
+
+test("refuses to start a sandbox without a matching package workspace manifest", async () => {
+  let driverCalls = 0;
+  const response = {
+    summary: "Correct the retry boundary.",
+    risks: ["Retry behavior changes for this case."],
+    filesToChange: ["src/core/retry.ts"],
+    testsToRun: ["npm run test:decision"],
+    unifiedDiff: [
+      "--- a/src/core/retry.ts",
+      "+++ b/src/core/retry.ts",
+      "@@ -1,1 +1,1 @@",
+      "-export const retry = 1;",
+      "+export const retry = 2;",
+    ].join("\n"),
+  };
+  const result = await runAutonomousCodingCycle({
+    evidence: [{
+      kind: "test_failure",
+      area: "reliability",
+      summary: "Retry handling fails after a timeout",
+      frequency: 3,
+      impact: 5,
+      confidence: 5,
+    }],
+    sourceFiles: [{ path: "src/core/retry.ts", content: "export const retry = 1;\n" }],
+    generateText: async () => JSON.stringify(response),
+    driver: {
+      create: async () => { driverCalls++; return { id: "sandbox" }; },
+      waitUntilRunning: async () => { driverCalls++; },
+      upload: async () => { driverCalls++; },
+      exec: async () => { driverCalls++; return (async function* () {})(); },
+      terminate: async () => { driverCalls++; },
+    },
+  });
+  assert.equal(result.status, "sandbox-not-run");
+  assert.match(result.proposalReason, /package\.json/i);
+  assert.equal(driverCalls, 0);
+});
