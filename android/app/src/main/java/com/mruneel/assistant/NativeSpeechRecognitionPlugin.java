@@ -121,7 +121,7 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
                     }
                     JSObject response = new JSObject();
                     response.put("transcript", matches.get(0).trim());
-                    response.put("offline", !hasValidatedInternet());
+                    response.put("offline", !internetAvailable);
                     active.resolve(response);
                 }
                 @Override public void onPartialResults(Bundle partialResults) {}
