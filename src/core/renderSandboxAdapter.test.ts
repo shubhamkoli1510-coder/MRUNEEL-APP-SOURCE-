@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { createRenderSandboxClient, createRenderSandboxDriver, getRenderSandboxReadiness } from "./renderSandboxAdapter";
 import type { Render } from "@renderinc/sdk";
 
-const testSandboxEnv = { RENDER_API_KEY: "test-token", RENDER_WORKSPACE_ID: "tea-dbotcbhsrm7s73d24jrg", RENDER_SANDBOX_SNAPSHOT_ID: "snp-abcdefghijklmnopqrst", RENDER_SANDBOX_GROUP_ID: "sbg-abcdefghijklmnopqrst" };
+const testSandboxEnv = { RENDER_API_KEY: "test-token", RENDER_WORKSPACE_ID: "tea-dbotcbhsrm7s73d24jrg", RENDER_SANDBOX_SNAPSHOT_ID: "snp-abcdefghijklmnopqrst", RENDER_SANDBOX_GROUP_ID: "sbg-abcdefghijklmnopqrst", RENDER_SANDBOX_LOCKFILE_BLOB_SHA: "a".repeat(40) };
 
 test("reports missing Render credentials without exposing secret values", () => {
   const readiness = getRenderSandboxReadiness({});
   assert.equal(readiness.configured, false);
-  assert.deepEqual(readiness.missing, ["RENDER_API_KEY", "RENDER_WORKSPACE_ID", "RENDER_SANDBOX_SNAPSHOT_ID", "RENDER_SANDBOX_GROUP_ID"]);
+  assert.deepEqual(readiness.missing, ["RENDER_API_KEY", "RENDER_WORKSPACE_ID", "RENDER_SANDBOX_SNAPSHOT_ID", "RENDER_SANDBOX_GROUP_ID", "RENDER_SANDBOX_LOCKFILE_BLOB_SHA"]);
   assert.equal(JSON.stringify(readiness).includes("secret"), false);
 });
 
@@ -18,7 +18,7 @@ test("rejects malformed workspace identifiers", () => {
     RENDER_WORKSPACE_ID: "not-a-workspace",
   });
   assert.equal(readiness.configured, false);
-  assert.deepEqual(readiness.missing, ["RENDER_WORKSPACE_ID", "RENDER_SANDBOX_SNAPSHOT_ID", "RENDER_SANDBOX_GROUP_ID"]);
+  assert.deepEqual(readiness.missing, ["RENDER_WORKSPACE_ID", "RENDER_SANDBOX_SNAPSHOT_ID", "RENDER_SANDBOX_GROUP_ID", "RENDER_SANDBOX_LOCKFILE_BLOB_SHA"]);
 });
 
 test("accepts configured server-side credentials", () => {
@@ -27,6 +27,7 @@ test("accepts configured server-side credentials", () => {
     RENDER_WORKSPACE_ID: "tea-dbotcbhsrm7s73d24jrg",
     RENDER_SANDBOX_SNAPSHOT_ID: "snp-abcdefghijklmnopqrst",
     RENDER_SANDBOX_GROUP_ID: "sbg-abcdefghijklmnopqrst",
+    RENDER_SANDBOX_LOCKFILE_BLOB_SHA: "a".repeat(40),
   });
   assert.equal(readiness.configured, true);
   assert.deepEqual(readiness.missing, []);
@@ -67,7 +68,7 @@ test("maps lifecycle driver operations to Render SDK v1.9.0 without eager calls"
   } as unknown as Render;
   const driver = createRenderSandboxDriver(fake, {
     RENDER_API_KEY: "test-token", RENDER_WORKSPACE_ID: "tea-dbotcbhsrm7s73d24jrg",
-    RENDER_SANDBOX_SNAPSHOT_ID: "snp-abcdefghijklmnopqrst", RENDER_SANDBOX_GROUP_ID: "sbg-abcdefghijklmnopqrst",
+    RENDER_SANDBOX_SNAPSHOT_ID: "snp-abcdefghijklmnopqrst", RENDER_SANDBOX_GROUP_ID: "sbg-abcdefghijklmnopqrst", RENDER_SANDBOX_LOCKFILE_BLOB_SHA: "a".repeat(40),
   });
   assert.deepEqual(calls, []);
 
