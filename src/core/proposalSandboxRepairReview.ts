@@ -8,6 +8,7 @@ export interface ProposalRepairReviewInput {
   task: string;
   currentProposal: CodingLabProposalReview;
   sourceFiles: CodingLabSourceFile[];
+  workspaceFiles?: CodingLabSourceFile[];
   commands: string[];
   outcome: SandboxValidationOutcome;
   failureOutput?: string;
@@ -89,6 +90,7 @@ export function buildProposalRepairReview(input: ProposalRepairReviewInput): Pro
     task: input.task + " (bounded repair round " + (repairRound + 1) + ")",
     proposal: input.repairProposal,
     sourceFiles: input.sourceFiles,
+    workspaceFiles: input.workspaceFiles,
     commands: input.commands,
     timeoutSeconds: input.timeoutSeconds,
   });
