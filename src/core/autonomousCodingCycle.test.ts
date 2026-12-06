@@ -52,3 +52,61 @@ test("reports proposal generation failure without creating a sandbox", async () 
   assert.equal(result.sourceFilesChanged, false);
   assert.equal(driverCalls, 0);
 });
+
+
+test("generates a validated proposal and runs the bounded sandbox without live apply", async () => {
+  const calls: string[] = [];
+  const source = "export const retry = 1;\\n";
+  const response = {
+    summary: "Correct the retry boundary.",
+    risks: ["Retry behavior changes for this case."],
+    filesToChange: ["src/core/retry.ts"],
+    testsToRun: ["npm run test:decision"],
+    unifiedDiff: [
+      "--- a/src/core/retry.ts",
+      "+++ b/src/core/retry.ts",
+      "@@ -1,1 +1,1 @@",
+      "-export const retry = 1;",
+      "+export const retry = 2;",
+    ].join("\\n"),
+  };
+  const result = await runAutonomousCodingCycle({
+    evidence: [{
+      kind: "test_failure",
+      area: "reliability",
+      summary: "Retry handling fails after a timeout",
+      frequency: 3,
+      impact: 5,
+      confidence: 5,
+    }],
+    sourceFiles: [{ path: "src/core/retry.ts", content: source }],
+    generateText: async () => JSON.stringify(response),
+    driver: {
+      create: async () => { calls.push("create"); return { id: "cycle-sandbox" }; },
+      waitUntilRunning: async () => { calls.push("wait"); },
+      upload: async (_id, path) => { calls.push("upload:" + path); },
+      exec: async () => {
+        calls.push("exec");
+        return (async function* () {
+          yield { type: "output", stream: "stdout", data: "tests passed" } as const;
+          yield { type: "exit", exit_code: 0 } as const;
+        })();
+      },
+      terminate: async () => { calls.push("terminate"); },
+    },
+  });
+  assert.equal(result.status, "passed");
+  assert.equal(result.proposalStatus, "proposal-ready");
+  assert.equal(result.sandbox?.attempts.length, 1);
+  assert.equal(result.sourceFilesChanged, false);
+  assert.equal(result.liveApplyEnabled, false);
+  assert.equal(result.repositoryMutated, false);
+  assert.equal(result.deploymentPerformed, false);
+  assert.deepEqual(calls, [
+    "create",
+    "wait",
+    "upload:/workspace/src/core/retry.ts",
+    "exec",
+    "terminate",
+  ]);
+});
