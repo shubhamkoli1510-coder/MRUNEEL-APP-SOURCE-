@@ -31,6 +31,7 @@ import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
 import { parseAccessibilityVoiceAction, executeAccessibilityVoiceAction } from './core/androidAccessibilityVoice';
 import { createMemoryCommandStore, handleMemoryCommand } from './core/memoryCommands';
 import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
+import { localBrainAdapter } from './core/localBrainBridge';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -86,6 +87,17 @@ export default function App() {
     orientationBeta: 0,
     orientationGamma: 0,
   });
+
+  useEffect(() => {
+    if (isLocked) return;
+    let cancelled = false;
+    void localBrainAdapter.isAvailable().then(ready => {
+      if (!cancelled && ready) console.info('MRUNEEL Local Brain initialized.');
+    }).catch(error => {
+      if (!cancelled) console.warn('MRUNEEL Local Brain unavailable:', error);
+    });
+    return () => { cancelled = true; };
+  }, [isLocked]);
 
   // Active Modals
   const [showCamera, setShowCamera] = useState<boolean>(false);
@@ -481,6 +493,31 @@ export default function App() {
         () => setAssistantState('idle')
       );
     } else {
+      // Prefer the verified on-device model before asking permission for remote AI.
+      try {
+        const localReady = await localBrainAdapter.isAvailable();
+        if (localReady) {
+          const localText = await localBrainAdapter.generate(queryText);
+          if (localText.trim()) {
+            const localReply: ChatMessage = {
+              id: `bot-${Date.now()}`,
+              sender: 'mruneel',
+              text: localText.trim(),
+              language,
+              timestamp: Date.now(),
+              isOfflineResponse: true,
+              actionsTaken: ['On-device Local Brain'],
+            };
+            setMessages(prev => [...prev, localReply]);
+            setAssistantState('speaking');
+            speechService.speak(localText.trim(), language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+            return;
+          }
+        }
+      } catch (localError) {
+        console.warn('Local Brain failed; falling back to consent-gated remote/offline path:', localError);
+      }
+
       // Online Gemini Endpoint
       try {
         const memories = MemoryManager.getMemoriesForPrompt();
