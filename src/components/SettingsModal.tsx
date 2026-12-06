@@ -316,7 +316,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="font-semibold text-amber-200">Foreground wake word "मृणील"</span>
-                    <p className="text-[11px] text-amber-500/60">फक्त app foreground/idle असताना; screen-off background lifecycle अजून पूर्ण नाही</p>
+                    <p className="text-[11px] text-amber-500/60">फक्त app वापरताना/idle स्थितीत. Screen-off किंवा 24/7 listening हमखास नाही. Android speech provider online सेवा वापरू शकतो; offline processing ची हमी नाही.</p>
                   </div>
                   <input
                     type="checkbox"
@@ -327,7 +327,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="flex items-center justify-between border-t border-amber-500/10 pt-2">
                   <div>
-                    <span className="font-semibold text-amber-200">जार्व्हिस ऑडिओ इफेक्ट्स</span>
+                    <span className="font-semibold text-amber-200">MRUNEEL ऑडिओ इफेक्ट्स</span>
                     <p className="text-[11px] text-amber-500/60">Futuristic resonant golden HUD sounds</p>
                   </div>
                   <input
