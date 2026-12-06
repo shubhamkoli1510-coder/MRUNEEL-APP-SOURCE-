@@ -521,12 +521,21 @@ export default function App() {
       // Online Gemini Endpoint
       try {
         const memories = MemoryManager.getMemoriesForPrompt();
+        // Limit cloud-shared memories so the consent dialog can show the exact memory payload.
+        const cloudMemories = settings.cloudMemoryConsent ? memories.slice(0, 1000) : '';
         const cloudApproved = requestCloudApproval({
-          provider: 'JARVIS Core → Gemini (OpenAI fallback may be used by server)',
+          provider: 'MRUNEEL Core → Gemini (OpenAI fallback may be used by server)',
           purpose: 'तुझ्या प्रश्नाचं AI उत्तर तयार करणे',
           endpoint: '/api/gemini/chat',
           categories: ['user_message', 'conversation_history', 'profile', ...(settings.cloudMemoryConsent ? ['personal_memory' as const] : []), 'device_telemetry'],
-          preview: JSON.stringify({ message: queryText, recentMessages: messages.slice(-4), profile: { language, honorific: settings.honorific }, personalMemoryIncluded: settings.cloudMemoryConsent, telemetry: { batteryLevel: telemetry.batteryLevel, networkType: telemetry.networkType } }),
+          preview: JSON.stringify({
+            message: queryText.slice(0, 300),
+            recentMessages: messages.slice(-4).map(item => ({ sender: item.sender, text: item.text.slice(0, 120) })),
+            profile: { language, honorific: settings.honorific },
+            personalMemories: cloudMemories || '(none)',
+            personalMemoriesTruncated: settings.cloudMemoryConsent && memories.length > cloudMemories.length,
+            telemetry: { batteryLevel: telemetry.batteryLevel, networkType: telemetry.networkType },
+          }),
         });
         if (!cloudApproved) {
           const denied = language === 'mr-IN' ? 'ठीक आहे. तुझी परवानगी मिळाली नाही, त्यामुळे कोणताही वैयक्तिक डेटा Cloud कडे पाठवलेला नाही. Offline उत्तर देतो.' : 'No problem. You did not approve this request, so no personal data was sent to the cloud. I will answer offline.';
@@ -550,7 +559,7 @@ export default function App() {
               honorific: settings.honorific || '',
               conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
             },
-            personalMemories: settings.cloudMemoryConsent ? memories : '',
+            personalMemories: cloudMemories,
             telemetry: {
               batteryLevel: telemetry.batteryLevel,
               networkType: telemetry.networkType,
