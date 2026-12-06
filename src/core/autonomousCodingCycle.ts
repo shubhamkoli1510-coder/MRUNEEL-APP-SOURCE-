@@ -8,6 +8,8 @@ import { runSandboxRepairLoop, type SandboxRepairLoopResult } from "./sandboxRep
 export interface AutonomousCodingCycleInput {
   evidence: ImprovementEvidence[];
   sourceFiles: CodingLabSourceFile[];
+  /** Non-secret manifests/config; dependencies must already exist in the sandbox image. */
+  workspaceFiles?: CodingLabSourceFile[];
   generateText: ProposalTextGenerator;
   driver: SandboxLifecycleDriver;
   generatedAt?: string;
@@ -74,6 +76,7 @@ export async function runAutonomousCodingCycle(
     task: proposalRun.selectedTask,
     initialProposal: proposalRun.proposal,
     sourceFiles: input.sourceFiles,
+    workspaceFiles: input.workspaceFiles,
     commands,
     driver: input.driver,
     autoApproveSafePlans: true,
