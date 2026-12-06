@@ -51,15 +51,16 @@ jobs:
         run: npm run build
 
   coding-lab-checks:
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'mruneel-coding/')
+    if: (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'mruneel-coding/') || github.head_ref == 'feature/mruneel-autonomous-repair-auto-approval-phase1')) || (github.event_name == 'push' && github.ref_name == 'feature/mruneel-autonomous-repair-auto-approval-phase1')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout PR source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Validate Coding Lab change scope and secret patterns
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'mruneel-coding/')
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -74,5 +75,7 @@ jobs:
         run: npm install --legacy-peer-deps
       - name: Type-check
         run: npm run lint
+      - name: Autonomous coding and Render Sandbox tests
+        run: npm run test:autonomous-coding-cycle && npm run test:autonomous-sandbox-approval && npm run test:autonomous-proposal-provider && npm run test:render-sandbox-adapter && npm run test:render-sandbox-repair-loop && npm run test:sandbox-lifecycle-executor
       - name: Production build
         run: npm run build
