@@ -179,8 +179,8 @@ class WakeWordForegroundService : Service() {
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("JARVIS AI Active")
-            .setContentText("जार्विस व्हॉइस कोर सक्रिय आहे • Say 'Jarvis'")
+            .setContentTitle("MRUNEEL Wake Word Active")
+            .setContentText("मृणील Wake Word सक्रिय • Say 'Mruneel'")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
