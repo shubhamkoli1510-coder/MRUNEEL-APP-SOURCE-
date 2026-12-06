@@ -13,7 +13,7 @@ const touchesDependencyFiles = (proposal: CodingProposal) => (proposal.filesToCh
 
 export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
   const [task, setTask] = useState('');
-  const [filePaths, setFilePaths] = useState('src/App.tsx');
+  const [filePaths, setFilePaths] = useState('src/core/agentKernel.ts');
   const [files, setFiles] = useState<CodingLabSourceFile[]>([]);
   const [result, setResult] = useState<CodingProposal | null>(null);
   const [error, setError] = useState('');
@@ -171,7 +171,7 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
           <p className="text-[10px] text-sky-300/70">Read-only public repository; 5 files max, 20k characters/file, 50k total. Server ref defaults to main.</p>
           <button disabled={loading || !files.length} onClick={generatePlan} className="w-full flex items-center justify-center gap-2 rounded-lg bg-amber-500 text-black font-bold py-3 disabled:opacity-50">{loading ? <Loader2 className="animate-spin"/> : <Code2/>}{loading ? 'Plan तयार होत आहे...' : 'CODE PLAN तयार कर'}</button>
           <div className="rounded-lg border border-sky-700/50 p-3 space-y-2 text-xs">
-            <div className="flex items-center justify-between gap-2"><strong className="text-sky-200">Autonomous Sandbox Runtime</strong><span className={sandboxReadiness?.configured ? 'text-emerald-300' : 'text-amber-300'}>{sandboxReadiness === null ? 'तपासत आहे...' : sandboxReadiness.configured ? 'Configured' : 'Setup बाकी'}</span></div>
+            <div className="flex items-center justify-between gap-2"><strong className="text-sky-200">Autonomous Sandbox Runtime</strong><span className={sandboxReadiness?.configured ? 'text-emerald-300' : 'text-amber-300'}>{sandboxReadiness === null ? 'तपासत आहे...' : sandboxReadiness.configured ? 'Config set' : 'Setup बाकी'}</span></div>
             {!sandboxReadiness?.configured && <p className="text-amber-200/80">Offline dependency-ready Render snapshot आणि group आवश्यक. {sandboxReadiness?.missing.join(', ') || 'Readiness तपासली जात आहे.'}</p>}
             <button disabled={loading || !files.length || !task.trim() || sandboxReadiness?.configured !== true} onClick={runAutonomousCycle} className="w-full rounded-lg border border-emerald-500/60 bg-emerald-950/30 py-2 text-emerald-200 disabled:opacity-40">{loading ? 'Autonomous cycle चालू...' : 'स्वतः Proposal + Sandbox Test चालव'}</button>
             <p className="text-[10px] text-sky-300/70">Safe src/core आणि src/utils बदलांसाठीच. Gemini कडे source पाठवण्यापूर्वी प्रत्येक cycle ला तुझी परवानगी घेतली जाईल. Tests पास झाले तरी live code apply किंवा APK update होत नाही.</p>
