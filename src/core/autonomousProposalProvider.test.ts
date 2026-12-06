@@ -43,7 +43,7 @@ test("passes prior validation errors to the next generation attempt", async () =
 test("rejects non-JSON, missing fields, and oversized output", async () => {
   const bad = createAutonomousProposalProvider(async () => "not json");
   await assert.rejects(() => bad(input), /valid JSON/);
-  const missing = createAutonomousProposalProvider(async () => JSON.stringify({ summary: "x" }));
+  const missing = createAutonomousProposalProvider(async () => JSON.stringify({ summary: "x", unifiedDiff: "diff" }));
   await assert.rejects(() => missing(input), /bounded string array/);
   const large = createAutonomousProposalProvider(async () => "x".repeat(50_001));
   await assert.rejects(() => large(input), /oversized/);
