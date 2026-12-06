@@ -416,34 +416,8 @@ export default function App() {
     const isOnline = navigator.onLine && !settings.offlineFirstMode;
 
     if (!isOnline) {
-      // Use the imported on-device model before deterministic offline rules.
-      // This keeps the full Local Brain available when Internet is genuinely unavailable
-      // or when the user has explicitly selected offline-first mode.
-      try {
-        const localReady = await localBrainAdapter.isAvailable();
-        if (localReady) {
-          const localText = await localBrainAdapter.generate(queryText);
-          if (localText.trim()) {
-            const localReply: ChatMessage = {
-              id: `bot-${Date.now()}`,
-              sender: 'mruneel',
-              text: localText.trim(),
-              language,
-              timestamp: Date.now(),
-              isOfflineResponse: true,
-              actionsTaken: ['On-device Local Brain (offline-first)'],
-            };
-            setMessages(prev => [...prev, localReply]);
-            setAssistantState('speaking');
-            speechService.speak(localText.trim(), language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
-            return;
-          }
-        }
-      } catch (localError) {
-        console.warn('Offline Local Brain unavailable; using deterministic offline rules:', localError);
-      }
-
-      // Execute Autonomous Offline Engine with conversational & emotional intelligence
+      // Classify first so explicit device actions, alarms, notes and reminders
+      // remain deterministic and are never handed to the language model.
       const offlineResult = parseOfflineCommand(queryText, language, {
         batteryLevel: telemetry.batteryLevel,
         isCharging: telemetry.isCharging,
@@ -451,6 +425,35 @@ export default function App() {
         honorific: settings.honorific,
       });
 
+      // Use the imported on-device model for general questions only.
+      // If it is missing or fails, retain the deterministic offline fallback.
+      if (offlineResult.type === 'UNKNOWN') {
+        try {
+          const localReady = await localBrainAdapter.isAvailable();
+          if (localReady) {
+            const localText = await localBrainAdapter.generate(queryText);
+            if (localText.trim()) {
+              const localReply: ChatMessage = {
+                id: `bot-${Date.now()}`,
+                sender: 'mruneel',
+                text: localText.trim(),
+                language,
+                timestamp: Date.now(),
+                isOfflineResponse: true,
+                actionsTaken: ['On-device Local Brain (offline-first)'],
+              };
+              setMessages(prev => [...prev, localReply]);
+              setAssistantState('speaking');
+              speechService.speak(localText.trim(), language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+              return;
+            }
+          }
+        } catch (localError) {
+          console.warn('Offline Local Brain unavailable; using deterministic offline rules:', localError);
+        }
+      }
+
+      // Execute Autonomous Offline Engine with conversational & emotional intelligence
       if (offlineResult.newContext) {
         setConversationalContext(offlineResult.newContext);
       }
