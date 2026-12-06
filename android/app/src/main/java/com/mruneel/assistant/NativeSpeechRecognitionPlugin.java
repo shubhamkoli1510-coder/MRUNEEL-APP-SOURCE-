@@ -27,38 +27,57 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
     @PluginMethod
     public void getCapabilities(PluginCall call) {
         JSObject result = new JSObject();
-        boolean supported = Build.VERSION.SDK_INT >= 31
-                && SpeechRecognizer.isRecognitionAvailable(getContext())
-                && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
-        result.put("onDeviceAvailable", supported);
         result.put("apiLevel", Build.VERSION.SDK_INT);
+        result.put("microphonePermission", ContextCompat.checkSelfPermission(
+                getContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED);
+        boolean serviceAvailable = Build.VERSION.SDK_INT >= 31
+                && SpeechRecognizer.isRecognitionAvailable(getContext());
+        boolean onDeviceAvailable = false;
+        if (serviceAvailable) {
+            try {
+                onDeviceAvailable = SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
+            } catch (RuntimeException ignored) {
+                onDeviceAvailable = false;
+            }
+        }
+        result.put("recognitionServiceAvailable", serviceAvailable);
+        result.put("onDeviceAvailable", onDeviceAvailable);
         call.resolve(result);
     }
 
     @PluginMethod
     public void startListening(PluginCall call) {
         if (Build.VERSION.SDK_INT < 31) {
-            call.reject("On-device speech recognition requires Android 12 or newer");
+            call.reject("ANDROID_VERSION_UNSUPPORTED: on-device recognition requires Android 12 or newer");
             return;
         }
         if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
-            call.reject("Microphone permission is required");
+            call.reject("MICROPHONE_PERMISSION_MISSING: allow microphone access in Android app settings");
             return;
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(getContext())
-                || !SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
-            call.reject("On-device speech recognition is unavailable. Install an offline language pack or recognition service.");
+        try {
+            if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+                call.reject("RECOGNITION_SERVICE_MISSING: install or enable an Android speech recognition service");
+                return;
+            }
+            if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
+                call.reject("ON_DEVICE_SERVICE_UNAVAILABLE: this phone currently reports no on-device speech recognition provider");
+                return;
+            }
+        } catch (RuntimeException error) {
+            call.reject("CAPABILITY_CHECK_FAILED: " + error.getClass().getSimpleName()
+                    + ": " + String.valueOf(error.getMessage()));
             return;
         }
+
         stopRecognizer();
         try {
             recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
             pendingCall = call;
             String language = call.getString("language", "mr-IN");
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
@@ -75,17 +94,16 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
                     PluginCall active = pendingCall;
                     pendingCall = null;
                     stopRecognizer();
-                    if (active != null) active.reject("On-device speech recognition error: " + error);
+                    if (active != null) active.reject("SPEECH_ERROR_" + error + ": " + describeSpeechError(error));
                 }
                 @Override public void onResults(Bundle results) {
-                    ArrayList<String> matches = results.getStringArrayList(
-                            SpeechRecognizer.RESULTS_RECOGNITION);
+                    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     PluginCall active = pendingCall;
                     pendingCall = null;
                     stopRecognizer();
                     if (active == null) return;
                     if (matches == null || matches.isEmpty() || matches.get(0).trim().isEmpty()) {
-                        active.reject("No speech recognized");
+                        active.reject("NO_SPEECH_RESULT: no transcript was returned");
                         return;
                     }
                     JSObject response = new JSObject();
@@ -101,8 +119,24 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
             PluginCall active = pendingCall;
             pendingCall = null;
             stopRecognizer();
-            if (active != null) active.reject("Could not start on-device speech recognition", error);
-            else call.reject("Could not start on-device speech recognition", error);
+            String detail = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage());
+            if (active != null) active.reject("START_FAILED: " + detail);
+            else call.reject("START_FAILED: " + detail);
+        }
+    }
+
+    private String describeSpeechError(int error) {
+        switch (error) {
+            case SpeechRecognizer.ERROR_AUDIO: return "audio recording failed; check microphone access";
+            case SpeechRecognizer.ERROR_CLIENT: return "recognition client error; close other microphone apps and retry";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "microphone permission is missing";
+            case SpeechRecognizer.ERROR_NETWORK:
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: return "provider reported a network requirement; offline recognition may not be available for this language";
+            case SpeechRecognizer.ERROR_NO_MATCH: return "no matching speech was detected";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "speech service is busy; wait a moment and retry";
+            case SpeechRecognizer.ERROR_SERVER: return "speech provider failed to process audio";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "no speech was detected before timeout";
+            default: return "Android speech provider returned an unclassified error";
         }
     }
 
@@ -111,7 +145,7 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
         PluginCall active = pendingCall;
         pendingCall = null;
         stopRecognizer();
-        if (active != null) active.reject("Speech recognition cancelled");
+        if (active != null) active.reject("SPEECH_CANCELLED: listening was cancelled");
         call.resolve();
     }
 
@@ -128,7 +162,7 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
         PluginCall active = pendingCall;
         pendingCall = null;
         stopRecognizer();
-        if (active != null) active.reject("MRUNEEL activity was destroyed");
+        if (active != null) active.reject("ACTIVITY_DESTROYED: MRUNEEL activity was destroyed");
         super.handleOnDestroy();
     }
 }
