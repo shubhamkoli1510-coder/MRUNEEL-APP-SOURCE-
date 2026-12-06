@@ -104,6 +104,7 @@ export default function App() {
   ]);
 
   const activeListenStopRef = useRef<(() => void) | null>(null);
+  const lastVoiceErrorRef = useRef<{ message: string; timestamp: number } | null>(null);
 
   // Complete a Supabase magic-link sign-in when the user returns to the app.
   useEffect(() => {
@@ -478,7 +479,15 @@ export default function App() {
       (errMsg) => {
         setAssistantState('idle');
         setInterimVoiceText('');
-        if (errMsg && !errMsg.includes('No speech') && !errMsg.includes('कोणताही आवाज')) {
+        const now = Date.now();
+        const previousError = lastVoiceErrorRef.current;
+        const isRepeatedError = Boolean(
+          errMsg && previousError &&
+          previousError.message === errMsg &&
+          now - previousError.timestamp < 30_000
+        );
+        if (errMsg && !isRepeatedError && !errMsg.includes('No speech') && !errMsg.includes('कोणताही आवाज')) {
+          lastVoiceErrorRef.current = { message: errMsg, timestamp: now };
           setMessages(prev => [
             ...prev,
             {
