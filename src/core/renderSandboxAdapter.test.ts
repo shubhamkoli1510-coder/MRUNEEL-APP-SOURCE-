@@ -87,6 +87,7 @@ test("maps lifecycle driver operations to Render SDK v1.9.0 without eager calls"
   assert.deepEqual(calls[0][1], {
     snapshotId: "snp-abcdefghijklmnopqrst",
     sandboxGroupId: "sbg-abcdefghijklmnopqrst",
+    plan: "test-plan",
     timeoutSeconds: 30,
     networkPolicy: { type: "deny-all" },
     wait: false,
