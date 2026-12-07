@@ -95,6 +95,13 @@ app.post('/api/sandbox/plan-review', (req: Request, res: Response) => {
     res.status(429).json({ error: 'Sandbox plan review rate limit reached. Maximum 10 reviews per hour.' });
     return;
   }
+  recent.push(now);
+  sandboxReviewWindows.set(ip, recent);
+  if (sandboxReviewWindows.size > 2000) {
+    for (const [key, timestamps] of sandboxReviewWindows) {
+      if (timestamps.every(timestamp => now - timestamp >= 60 * 60 * 1000)) sandboxReviewWindows.delete(key);
+    }
+  }
 
   try {
     const payload = req.body;
@@ -125,8 +132,6 @@ app.post('/api/sandbox/plan-review', (req: Request, res: Response) => {
       return;
     }
 
-    recent.push(now);
-    sandboxReviewWindows.set(ip, recent);
     res.json({
       valid: true,
       approved: plan.approved,
