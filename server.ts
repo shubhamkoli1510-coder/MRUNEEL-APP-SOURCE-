@@ -81,17 +81,18 @@ app.get('/api/sandbox/readiness', (_req: Request, res: Response) => {
 // Sandbox plan review endpoint. It validates and hashes a proposed job only; it never creates or runs a Sandbox.
 const sandboxReviewLimiter = createSandboxReviewRateLimiter();
 app.post('/api/sandbox/plan-review', (req: Request, res: Response) => {
+  // Count every attempt, including missing/invalid credentials, before doing auth work.
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!sandboxReviewLimiter.allow(ip)) {
+    res.status(429).json({ error: 'Sandbox plan review rate limit reached. Maximum 10 attempts per hour.' });
+    return;
+  }
+
   const sharedSecret = process.env.MRUNEEL_SANDBOX_REVIEW_TOKEN;
   if (!verifySandboxReviewBearer(req.headers.authorization, sharedSecret)) {
     res.status(sharedSecret ? 401 : 503).json({
       error: sharedSecret ? 'Unauthorized Sandbox plan review request.' : 'Sandbox plan review is not configured.',
     });
-    return;
-  }
-
-  const ip = req.ip || req.socket.remoteAddress || 'unknown';
-  if (!sandboxReviewLimiter.allow(ip)) {
-    res.status(429).json({ error: 'Sandbox plan review rate limit reached. Maximum 10 reviews per hour.' });
     return;
   }
 
