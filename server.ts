@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
+import { buildSandboxExecutionPlan } from './src/core/sandboxExecutionPlan';
 
 dotenv.config();
 
@@ -71,6 +72,85 @@ app.get('/api/sandbox/readiness', (_req: Request, res: Response) => {
     executionEnabled: false,
     message: 'Readiness check only; no Sandbox is created or executed.',
   });
+});
+
+// Sandbox plan review endpoint. It validates and hashes a proposed job only; it never creates or runs a Sandbox.
+const sandboxReviewWindows = new Map<string, number[]>();
+app.post('/api/sandbox/plan-review', (req: Request, res: Response) => {
+  const sharedSecret = process.env.MRUNEEL_SANDBOX_REVIEW_TOKEN;
+  if (!sharedSecret) {
+    res.status(503).json({ error: 'Sandbox plan review is not configured.' });
+    return;
+  }
+  const authorization = req.headers.authorization;
+  if (typeof authorization !== 'string' || authorization !== `Bearer ${sharedSecret}`) {
+    res.status(401).json({ error: 'Unauthorized Sandbox plan review request.' });
+    return;
+  }
+
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const recent = (sandboxReviewWindows.get(ip) || []).filter(time => now - time < 60 * 60 * 1000);
+  if (recent.length >= 10) {
+    res.status(429).json({ error: 'Sandbox plan review rate limit reached. Maximum 10 reviews per hour.' });
+    return;
+  }
+  recent.push(now);
+  sandboxReviewWindows.set(ip, recent);
+  if (sandboxReviewWindows.size > 2000) {
+    for (const [key, timestamps] of sandboxReviewWindows) {
+      if (timestamps.every(timestamp => now - timestamp >= 60 * 60 * 1000)) sandboxReviewWindows.delete(key);
+    }
+  }
+
+  try {
+    const payload = req.body;
+    if (!payload || typeof payload !== 'object' || !Array.isArray(payload.commands) ||
+        !Array.isArray(payload.files) || payload.files.length > 40) {
+      res.status(400).json({ error: 'A task, bounded commands array, and explicit files array are required.' });
+      return;
+    }
+    const totalCharacters = payload.files.reduce((total: number, file: unknown) => {
+      if (!file || typeof file !== 'object' || typeof (file as { content?: unknown }).content !== 'string') return total;
+      return total + (file as { content: string }).content.length;
+    }, 0);
+    if (totalCharacters > 50_000) {
+      res.status(413).json({ error: 'Sandbox review input exceeds the 50,000-character limit.' });
+      return;
+    }
+
+    const plan = buildSandboxExecutionPlan({
+      task: typeof payload.task === 'string' ? payload.task.slice(0, 200) : '',
+      commands: payload.commands,
+      files: payload.files,
+      timeoutSeconds: payload.timeoutSeconds,
+      networkPolicy: payload.networkPolicy,
+      approvedPlanHash: typeof payload.approvedPlanHash === 'string' ? payload.approvedPlanHash : undefined,
+    });
+    if (!plan.valid || !plan.planHash || !plan.request) {
+      res.status(400).json({ valid: false, approved: false, executionEnabled: false, errors: plan.errors });
+      return;
+    }
+
+    res.json({
+      valid: true,
+      approved: plan.approved,
+      status: plan.status,
+      planHash: plan.planHash,
+      task: typeof payload.task === 'string' ? payload.task.slice(0, 200) : '',
+      commands: plan.request.commands,
+      files: plan.files.map(file => ({ path: file.path, characters: file.content.length })),
+      timeoutSeconds: plan.request.timeoutSeconds,
+      networkPolicy: 'deny-all',
+      requiresExplicitApproval: true,
+      approvalBoundToExactPlanHash: true,
+      executionEnabled: false,
+      sandboxCreated: false,
+      commandsExecuted: false,
+    });
+  } catch {
+    res.status(400).json({ error: 'Sandbox plan review failed. No Sandbox was created or executed.' });
+  }
 });
 
 // Grounded Research endpoint. Search is server-side so the API key never reaches the Android client.
