@@ -84,7 +84,9 @@ export function createRenderSandboxDriver(client: Render): SandboxLifecycleDrive
         throw new Error("Render Sandbox adapter requires deny-all network policy.");
       }
       const sandbox = await client.sandboxes.create({
-        timeoutSeconds: input.timeoutSeconds,
+        // Render requires a minimum Sandbox lifetime of 60 seconds.
+        // The command itself remains bounded by the plan-level timeout wrapper.
+        timeoutSeconds: Math.max(60, input.timeoutSeconds),
         networkPolicy: input.networkPolicy,
         wait: false,
       });
