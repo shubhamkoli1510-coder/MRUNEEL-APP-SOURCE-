@@ -504,7 +504,11 @@ app.post('/api/coding/plan', async (req: Request, res: Response) => {
 });
 
 // GitHub Coding Agent write endpoint. Disabled unless two server-side secrets and feature flag are set.
-const codingAgentWriteWindows = new Map<string, number[]>();
+const codingAgentWriteLimiter = createSandboxReviewRateLimiter({
+  maxRequests: 2,
+  windowMs: 60 * 60 * 1000,
+  maxBuckets: 2000,
+});
 app.post('/api/coding-agent/draft-pr', async (req: Request, res: Response) => {
   const enabled = process.env.MRUNEEL_CODING_AGENT_ENABLED === 'true';
   const sharedSecret = process.env.MRUNEEL_CODING_AGENT_TOKEN;
@@ -516,14 +520,10 @@ app.post('/api/coding-agent/draft-pr', async (req: Request, res: Response) => {
 
   // Count every attempt before authentication so invalid credentials cannot bypass throttling.
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
-  const now = Date.now();
-  const recent = (codingAgentWriteWindows.get(ip) || []).filter(time => now - time < 60 * 60 * 1000);
-  if (recent.length >= 2) {
+  if (!codingAgentWriteLimiter.allow(ip)) {
     res.status(429).json({ error: 'Coding Agent write rate limit reached. Maximum 2 attempts per hour.' });
     return;
   }
-  recent.push(now);
-  codingAgentWriteWindows.set(ip, recent);
 
   if (!verifySandboxReviewBearer(req.headers.authorization, sharedSecret)) {
     res.status(401).json({ error: 'Unauthorized Coding Agent request.' });
