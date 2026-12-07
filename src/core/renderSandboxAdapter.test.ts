@@ -74,7 +74,7 @@ test("maps lifecycle driver operations to Render SDK v1.9.0 without eager calls"
     "create", "wait", "upload", "exec", "terminate",
   ]);
   assert.deepEqual(calls[0][1], {
-    timeoutSeconds: 30,
+    timeoutSeconds: 60,
     networkPolicy: { type: "deny-all" },
     wait: false,
   });
@@ -129,4 +129,15 @@ test("rejects malformed Sandbox ID returned by create", async () => {
   const fake = { sandboxes: { create: async () => ({ id: "bad id" }) } } as unknown as Render;
   const driver = createRenderSandboxDriver(fake);
   await assert.rejects(driver.create({ timeoutSeconds: 30, networkPolicy: { type: "deny-all" } }), /malformed/);
+});
+
+
+test("normalizes short requested lifetimes to Render minimum without widening command policy", async () => {
+  const calls: unknown[] = [];
+  const fake = { sandboxes: { create: async (input: unknown) => { calls.push(input); return { id: "sbx-min" }; } } } as unknown as Render;
+  const driver = createRenderSandboxDriver(fake);
+  await driver.create({ timeoutSeconds: 1, networkPolicy: { type: "deny-all" } });
+  await driver.create({ timeoutSeconds: 59, networkPolicy: { type: "deny-all" } });
+  await driver.create({ timeoutSeconds: 60, networkPolicy: { type: "deny-all" } });
+  assert.deepEqual(calls.map((value) => (value as { timeoutSeconds: number }).timeoutSeconds), [60, 60, 60]);
 });
