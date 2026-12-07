@@ -46,12 +46,15 @@ export function createSandboxReviewRateLimiter(options?: {
       const recent = (buckets.get(key) ?? []).filter(timestamp => now - timestamp < windowMs);
       const allowed = recent.length < maxRequests;
       if (allowed) recent.push(now);
-      buckets.set(key, recent);
-      if (buckets.size > maxBuckets) {
+
+      // Expire idle buckets and enforce a hard memory bound for attacker-controlled keys.
+      if (buckets.size >= maxBuckets && !buckets.has(key)) {
         for (const [bucketKey, timestamps] of buckets) {
           if (timestamps.every(timestamp => now - timestamp >= windowMs)) buckets.delete(bucketKey);
         }
+        if (buckets.size >= maxBuckets) return false;
       }
+      buckets.set(key, recent);
       return allowed;
     },
   };
