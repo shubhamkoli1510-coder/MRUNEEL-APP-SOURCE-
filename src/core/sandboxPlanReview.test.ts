@@ -65,3 +65,13 @@ test("rate limiter counts rejected attempts and permits again after the window",
   assert.equal(limiter.allow("device", 1200), false);
   assert.equal(limiter.allow("device", 2100), true);
 });
+
+
+test('rate limiter enforces a hard cap on active attacker-controlled buckets', () => {
+  const limiter = createSandboxReviewRateLimiter({ maxRequests: 2, windowMs: 1_000, maxBuckets: 2 });
+  assert.equal(limiter.allow('ip-a', 100), true);
+  assert.equal(limiter.allow('ip-b', 100), true);
+  assert.equal(limiter.allow('ip-c', 100), false);
+  assert.equal(limiter.allow('ip-a', 200), true);
+  assert.equal(limiter.allow('ip-c', 1_200), true);
+});
