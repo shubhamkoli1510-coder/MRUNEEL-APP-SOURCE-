@@ -240,7 +240,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-4 text-xs text-amber-200">
               <div className="p-4 rounded-xl hud-panel space-y-3">
                 <div className="font-bold text-amber-300 font-mono">MRUNEEL LOCAL BRAIN • ON-DEVICE AI</div>
-                <p className="text-amber-200/80">पहिला candidate: Gemma 3 1B INT4, साधारण 584 MB. Galaxy A15 वर वेगाची हमी नाही; प्रत्यक्ष device test आवश्यक आहे.</p>
+                <p className="text-amber-200/80">पहिला candidate: Gemma 3 1B INT4, साधारण 584 MB. Import वेळी अंतर्गत storage मध्ये किमान 1.1 GB मोकळी जागा हवी; डाउनलोड केलेली मूळ file import नंतर Downloads मधून स्वतः delete करू शकतोस. Galaxy A15 वर वेगाची हमी नाही; प्रत्यक्ष device test आवश्यक आहे.</p>
                 <a
                   href="https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm"
                   target="_blank"
