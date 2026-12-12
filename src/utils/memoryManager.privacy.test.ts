@@ -24,6 +24,10 @@ test("cloud memory sharing is disabled by default", () => {
   assert.equal(MemoryManager.getMemoriesForPrompt(), "");
 });
 
+test("external AI consultation is disabled by default", () => {
+  assert.equal(DEFAULT_SETTINGS.allowRemoteConsultation, false);
+});
+
 test("cloud memory prompt excludes obvious sensitive records", () => {
   MemoryManager.saveMemories([
     { id: "a", key: "Favorite language", value: "Marathi", category: "preference", lastUpdated: 1 },
