@@ -15,6 +15,14 @@ interface NativeTTSPlugin {
 
 const NativeTTS = registerPlugin<NativeTTSPlugin>('NativeTTS');
 
+interface NativeSpeechRecognitionPlugin {
+  getCapabilities(): Promise<{ onDeviceAvailable: boolean; apiLevel: number; microphonePermission?: boolean }>;
+  startListening(options: { language: string }): Promise<{ transcript: string; offline: boolean }>;
+  stopListening(): Promise<void>;
+}
+
+const NativeSpeechRecognition = registerPlugin<NativeSpeechRecognitionPlugin>('NativeSpeechRecognition');
+
 
 // Type definitions for Web Speech API
 interface SpeechRecognitionEvent extends Event {
@@ -195,6 +203,48 @@ class SpeechService {
   ): () => void {
     this.stopWakeWordListener();
     this.isListeningForCommand = true;
+
+    // Android uses the OS on-device recognizer for one-shot commands. It never
+    // silently switches to a network recognizer when offline language support is missing.
+    if (Capacitor.getPlatform() === 'android') {
+      let cancelled = false;
+      let ended = false;
+      const finish = () => {
+        if (ended) return;
+        ended = true;
+        this.isListeningForCommand = false;
+        onEnd();
+      };
+
+      NativeSpeechRecognition.startListening({ language: lang })
+        .then(result => {
+          if (!cancelled && result.offline === true && result.transcript.trim()) {
+            onResult(result.transcript.trim(), true);
+          }
+        })
+        .catch(error => {
+          if (cancelled) return;
+          const detail = error instanceof Error ? error.message : String(error);
+          const mr = lang === 'mr-IN';
+          const friendly = detail.includes('MICROPHONE_PERMISSION_MISSING')
+            ? (mr ? 'मायक्रोफोन परवानगी दिलेली नाही. Android App permissions मध्ये Microphone Allow कर.' : 'Microphone permission is not granted. Allow it in Android App permissions.')
+            : detail.includes('ON_DEVICE_SERVICE_UNAVAILABLE')
+              ? (mr ? 'फोनवर offline Speech Recognition सेवा उपलब्ध नाही.' : 'On-device speech recognition is unavailable on this phone.')
+              : detail.includes('LANGUAGE_NOT_SUPPORTED')
+                ? (mr ? 'निवडलेली भाषा फोनच्या offline speech provider मध्ये समर्थित नाही.' : 'The selected language is not supported by the phone offline speech provider.')
+                : detail.includes('LANGUAGE_UNAVAILABLE')
+                  ? (mr ? 'या भाषेचा offline speech pack फोनमध्ये install नाही किंवा डाउनलोड अपूर्ण आहे.' : 'The offline speech pack for this language is not installed or is still downloading.')
+                  : (mr ? `Offline आवाज ओळखता आला नाही: ${detail}` : `On-device speech recognition failed: ${detail}`);
+          onError(friendly);
+        })
+        .finally(finish);
+
+      return () => {
+        cancelled = true;
+        NativeSpeechRecognition.stopListening().catch(() => {});
+        finish();
+      };
+    }
 
     const SpeechClass = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechClass) {
