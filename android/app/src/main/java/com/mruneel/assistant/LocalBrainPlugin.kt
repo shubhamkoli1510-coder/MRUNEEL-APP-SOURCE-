@@ -12,6 +12,7 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import android.app.Activity
 import android.content.Intent
+import android.os.StatFs
 import android.provider.OpenableColumns
 import java.io.File
 import java.security.MessageDigest
@@ -29,6 +30,8 @@ class LocalBrainPlugin : Plugin() {
     // Pin the expected upstream Gemma 3 1B INT4 model digest in native code;
     // a caller-provided checksum alone is not a trust anchor.
     private val trustedModelSha256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"
+    private val trustedModelBytes = 584_417_280L
+    private val importSafetyMarginBytes = 128L * 1024L * 1024L
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var engine: Engine? = null
     @Volatile private var conversation: Conversation? = null
@@ -83,14 +86,34 @@ class LocalBrainPlugin : Plugin() {
                     throw SecurityException("Model checksum does not match the pinned official Gemma 3 1B INT4 digest")
                 }
                 var displayName = ""
-                getContext().contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) displayName = cursor.getString(0) ?: ""
+                var sourceBytes = -1L
+                getContext().contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        displayName = cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) ?: ""
+                        val sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) sourceBytes = cursor.getLong(sizeColumn)
+                    }
                 }
                 if (!displayName.lowercase().endsWith(".litertlm")) {
                     throw IllegalArgumentException("Please select a .litertlm model file")
                 }
+                // Reject wrong-sized files before copying them; this prevents an arbitrary
+                // selected file from consuming gigabytes of the phone's internal storage.
+                if (sourceBytes != trustedModelBytes) {
+                    throw IllegalArgumentException("Unexpected model file size. The verified Gemma 3 1B INT4 file must be exactly 584,417,280 bytes.")
+                }
                 if (!modelsDir.exists() && !modelsDir.mkdirs()) {
                     throw IllegalStateException("Could not create private model directory")
+                }
+                val availableBytes = StatFs(modelsDir.absolutePath).availableBytes
+                if (availableBytes < trustedModelBytes + importSafetyMarginBytes) {
+                    throw IllegalStateException("Not enough free internal storage. Keep at least 712 MB free before importing the model.")
                 }
                 val digest = MessageDigest.getInstance("SHA-256")
                 var total = 0L
@@ -101,8 +124,8 @@ class LocalBrainPlugin : Plugin() {
                             val count = input.read(buffer)
                             if (count < 0) break
                             total += count
-                            if (total > 5L * 1024L * 1024L * 1024L) {
-                                throw IllegalArgumentException("Model file exceeds the 5 GB import limit")
+                            if (total > trustedModelBytes) {
+                                throw IllegalArgumentException("Model file is larger than the verified Gemma 3 1B INT4 artifact")
                             }
                             digest.update(buffer, 0, count)
                             output.write(buffer, 0, count)
@@ -110,10 +133,12 @@ class LocalBrainPlugin : Plugin() {
                     }
                 } ?: throw IllegalStateException("Could not open selected model file")
                 val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                if (total != trustedModelBytes) {
+                    throw IllegalArgumentException("Model file is incomplete. Expected exactly 584,417,280 bytes.")
+                }
                 if (actualHash != expectedHash) {
                     throw SecurityException("SHA-256 mismatch. Model was not installed.")
                 }
-                if (total <= 0L) throw IllegalArgumentException("Model file is empty")
                 val destination = modelFile()
                 val backup = File(modelsDir, "mruneel.litertlm.backup")
                 if (backup.exists() && !backup.delete()) {
