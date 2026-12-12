@@ -19,6 +19,11 @@ test("personal memory and reminders start empty instead of fabricated demo entri
   assert.deepEqual(MemoryManager.getNotes(), []);
 });
 
+test("new installs do not ship with a shared default PIN or auto-enabled wake-word microphone", () => {
+  assert.equal(DEFAULT_SETTINGS.pinCode, "");
+  assert.equal(DEFAULT_SETTINGS.wakeWordEnabled, false);
+});
+
 test("cloud memory sharing is disabled by default", () => {
   assert.equal(DEFAULT_SETTINGS.cloudMemoryConsent, false);
   assert.equal(MemoryManager.getMemoriesForPrompt(), "");
