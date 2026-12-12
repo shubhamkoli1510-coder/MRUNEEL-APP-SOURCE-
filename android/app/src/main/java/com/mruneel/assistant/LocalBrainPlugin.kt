@@ -31,7 +31,7 @@ class LocalBrainPlugin : Plugin() {
     // a caller-provided checksum alone is not a trust anchor.
     private val trustedModelSha256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"
     private val trustedModelBytes = 584_417_280L
-    private val importSafetyMarginBytes = 128L * 1024L * 1024L
+    private val importSafetyMarginBytes = 512L * 1024L * 1024L
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var engine: Engine? = null
     @Volatile private var conversation: Conversation? = null
@@ -113,7 +113,7 @@ class LocalBrainPlugin : Plugin() {
                 }
                 val availableBytes = StatFs(modelsDir.absolutePath).availableBytes
                 if (availableBytes < trustedModelBytes + importSafetyMarginBytes) {
-                    throw IllegalStateException("Not enough free internal storage. Keep at least 712 MB free before importing the model.")
+                    throw IllegalStateException("Not enough free internal storage. Keep at least 1.1 GB free in internal storage before importing the model.")
                 }
                 val digest = MessageDigest.getInstance("SHA-256")
                 var total = 0L
