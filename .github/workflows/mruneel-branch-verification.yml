@@ -1,0 +1,44 @@
+name: MRUNEEL Branch Verification
+
+on:
+  push:
+    branches:
+      - feature/mruneel-blue-jarvis-new-install
+      - feature/mruneel-blue-jarvis-ci-verification
+  pull_request:
+    branches:
+      - feature/mruneel-blue-jarvis-new-install
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mruneel-branch-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Run complete core test suite
+        run: npm test
+
+      - name: Type check
+        run: npm run lint
+
+      - name: Production web build
+        run: npm run build
