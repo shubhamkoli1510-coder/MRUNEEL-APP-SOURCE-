@@ -76,7 +76,15 @@ public class NativeSpeechRecognitionPlugin extends Plugin {
                 return;
             }
 
+            // A second voice command can arrive before the previous one finishes.
+            // Reject the older bridge call explicitly so its JavaScript Promise cannot hang.
+            PluginCall previousCall = pendingCall;
+            pendingCall = null;
             stopRecognizer();
+            if (previousCall != null) {
+                previousCall.reject("SPEECH_REPLACED: a newer voice command started");
+            }
+
             recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
             pendingCall = call;
             String language = call.getString("language", "mr-IN");
