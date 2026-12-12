@@ -440,7 +440,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <form onSubmit={handleUpdatePin} className="space-y-3">
                   <p className="text-[11px] text-amber-400/80">
-                    अॅपमध्ये अजून PIN सेट केलेला नाही. सुरक्षा लॉक सुरू करण्यापूर्वी स्वतःचा ४-अंकी गुप्त PIN सेट करा.
+                    {isPinConfigured() ? 'PIN सुरक्षितपणे सेट आहे. बदलण्यासाठी नवीन ४-अंकी PIN टाका.' : 'अॅपमध्ये अजून PIN सेट केलेला नाही. सुरक्षा लॉक सुरू करण्यापूर्वी स्वतःचा ४-अंकी गुप्त PIN सेट करा.'}
                   </p>
                   <div className="flex gap-2">
                     <input
