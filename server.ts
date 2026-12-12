@@ -54,63 +54,35 @@ app.get('/api/health', (_req: Request, res: Response) => {
     status: 'online',
     assistant: 'MRUNEEL Core v3.8',
     timestamp: new Date().toISOString(),
-    apiKeyConfigured: !!process.env.GEMINI_API_KEY,
-    geminiConfigured: !!process.env.GEMINI_API_KEY,
-    openaiConfigured: !!process.env.OPENAI_API_KEY,
   });
 });
 
 // AI Chat: Gemini primary, OpenAI fallback.
 app.post('/api/gemini/chat', async (req: Request, res: Response) => {
   try {
-    const {
-      message,
-      history = [],
-      language = 'mr-IN',
-      userProfile = {},
-      personalMemories = '',
-      telemetry = {},
-    } = req.body;
+    // Only current message and language are accepted by the remote endpoint.
+    // History, profile, personal memories and device telemetry stay on-device.
+    const { message, language = 'mr-IN' } = req.body;
 
     if (!message || typeof message !== 'string') {
       res.status(400).json({ error: 'Message is required' });
       return;
     }
 
-    const userName =
-      typeof userProfile.name === 'string' ? userProfile.name.trim().slice(0, 60) : '';
-    const honorific =
-      typeof userProfile.honorific === 'string' ? userProfile.honorific.trim().slice(0, 30) : '';
-    const conversationStyle =
-      userProfile.conversationStyle === 'natural_kolhapuri_marathi'
-        ? 'natural_kolhapuri_marathi'
-        : 'natural_conversational';
-
     let langInstruction =
-      'Respond in natural, spoken Marathi (Devanagari). Use a warm, friendly, everyday tone. If the user speaks Kolhapuri Marathi, comfortably mirror that dialect without caricature. Avoid stiff/formal phrases and do not repeat honorifics or the user name in every reply.';
+      'Respond in natural, spoken Marathi (Devanagari). Use a warm, friendly, everyday tone. Mirror the user\'s language and Kolhapuri phrasing naturally without caricature. Avoid stiff/formal phrases and repeated titles.';
     if (language === 'hi-IN') {
-      langInstruction =
-        'Respond in natural, spoken Hindi. Be warm, friendly and direct. Avoid overly formal language and repeated titles.';
+      langInstruction = 'Respond in natural, spoken Hindi. Be warm, friendly and direct. Avoid overly formal language and repeated titles.';
     } else if (language === 'en-US') {
-      langInstruction =
-        'Respond in clear, natural conversational English with calm JARVIS-like confidence, not robotic or theatrical language.';
+      langInstruction = 'Respond in clear, natural conversational English with calm JARVIS-like confidence, not robotic or theatrical language.';
     }
-
-    const batteryStatus =
-      telemetry.batteryLevel !== null && Number.isFinite(telemetry.batteryLevel)
-        ? `${Math.round(telemetry.batteryLevel * 100)}%`
-        : 'unavailable';
-    const networkStatus =
-      telemetry.networkType && telemetry.networkType !== 'UNAVAILABLE'
-        ? telemetry.networkType
-        : 'unavailable';
 
     const systemInstruction = `
 You are MRUNEEL (मृणील), the user's personal AI assistant.
 
 PERSONALITY AND LANGUAGE
 1. Follow this language instruction: ${langInstruction}
-2. Preferred conversation style: ${conversationStyle}. In Marathi, sound natural and familiar; use Kolhapuri expressions only when they fit the user's own style.
+2. In Marathi, sound natural and familiar; use Kolhapuri expressions when they fit the current message.
 3. Be friendly, alert, practical, calm and concise. Do not start every answer with "नमस्कार", "सर", "साहेब" or the user's name.
 4. If the user is sad, frustrated, angry or stressed, respond with empathy first. Do not lecture, over-diagnose, or force generic advice. If the user is happy, share the positive tone naturally.
 5. Keep spoken answers usually to 1-3 short sentences. Give detail when the user asks for it.
@@ -127,31 +99,16 @@ PHONE ACTIONS AND PERMISSIONS
 12. If asked to perform an action that this endpoint cannot execute, explain that honestly and guide the user to the relevant in-app control. Never fabricate a success confirmation.
 13. Android capabilities depend on installed native bridges, runtime permissions, Android version and user approval. Never imply unrestricted phone access.
 
-DEVICE STATUS
-14. Battery: ${batteryStatus}. Network: ${networkStatus}. Treat unavailable values as unknown; never guess.
-15. Do not claim live internet search, current news, weather, stock prices or sports scores unless fresh results are actually supplied to you in the request context.
-
-MEMORY AND CONTEXT
-16. Use only the current conversation and the personal memory text supplied below. Do not pretend to remember information that is absent.
-17. Personal memory supplied by the app:
-${personalMemories || 'No personal memories are currently available.'}
-18. Use the user's name (${userName || 'not provided'}) sparingly and only when it sounds natural. Preferred honorific (${honorific || 'none'}) is optional, not mandatory.
+CURRENT INFORMATION
+14. Use only the current user message. Do not claim to remember information that was not included in it.
+15. Do not claim live internet search, current news, weather, stock prices or sports scores unless fresh results are actually supplied in the request context.
 
 SELF-IMPROVEMENT FEEDBACK
-19. Treat user corrections and feedback as guidance for the current response. Do not claim the preference has been permanently saved unless a save operation is confirmed.
-20. When the user points out a mistake, acknowledge it briefly, correct it, and avoid defending the mistake.
+16. Treat user corrections and feedback as guidance for the current response. Do not claim the preference has been permanently saved unless a save operation is confirmed.
+17. When the user points out a mistake, acknowledge it briefly, correct it, and avoid defending the mistake.
 `.trim();
 
-    let promptToSend = message;
-    if (Array.isArray(history) && history.length > 1) {
-      const recent = history
-        .slice(-4)
-        .map((h: any) => `${h.sender === 'user' ? 'User' : 'MRUNEEL'}: ${h.text}`)
-        .join('\n');
-      if (recent.trim()) {
-        promptToSend = `Recent conversation context:\n${recent}\n\nUser Question:\n${message}`;
-      }
-    }
+    const promptToSend = message;
 
     let geminiError = 'Gemini API key not configured';
     if (ai) {

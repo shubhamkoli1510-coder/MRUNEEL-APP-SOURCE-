@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeTTSPlugin.class);
+        registerPlugin(LocalBrainPlugin.class);
         registerPlugin(SystemControlPlugin.class);
         super.onCreate(savedInstanceState);
 

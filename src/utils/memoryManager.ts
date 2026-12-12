@@ -19,11 +19,12 @@ export const DEFAULT_SETTINGS: AssistantSettings = {
   voiceSpeed: 1.0,
   voicePitch: 1.0,
   soundEffectsEnabled: true,
-  wakeWordEnabled: true,
+  wakeWordEnabled: false,
   hapticFeedback: true,
   biometricLockEnabled: false,
   pinCode: '1234',
   offlineFirstMode: false,
+  allowRemoteConsultation: false,
   cloudMemoryConsent: false,
   cloudMemorySyncConsent: false,
 };
