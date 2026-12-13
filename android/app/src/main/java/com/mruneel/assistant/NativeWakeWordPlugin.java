@@ -101,6 +101,7 @@ public class NativeWakeWordPlugin extends Plugin {
     private int commandLanguageIndex = 0;
     private int commandServerRetries = 0;
     private int commandBusyRetries = 0;
+    private int commandSessionId = 0;
     private boolean commandOnDevice = false;
 
     private void listenForCommandOnMain(PluginCall call) {
@@ -122,11 +123,12 @@ public class NativeWakeWordPlugin extends Plugin {
         }
         commandServerRetries = 0;
         commandBusyRetries = 0;
+        final int sessionId = ++commandSessionId;
         commandOnDevice = Build.VERSION.SDK_INT >= 31 &&
             SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
         try {
             stopCommandRecognizer();
-            startCommandAttempt();
+            startCommandAttempt(sessionId);
             JSObject result = new JSObject();
             result.put("mode", commandOnDevice ? "on-device" : "system-provider");
             result.put("language", COMMAND_LANGUAGES[commandLanguageIndex]);
@@ -137,7 +139,8 @@ public class NativeWakeWordPlugin extends Plugin {
         }
     }
 
-    private void startCommandAttempt() {
+    private void startCommandAttempt(final int sessionId) {
+        if (sessionId != commandSessionId) return;
         stopCommandRecognizer();
         final String language = COMMAND_LANGUAGES[commandLanguageIndex];
         commandRecognizer = commandOnDevice
@@ -156,7 +159,7 @@ public class NativeWakeWordPlugin extends Plugin {
                         commandLanguageIndex++;
                         commandServerRetries = 0;
                         commandBusyRetries = 0;
-                        mainHandler.postDelayed(() -> startCommandAttempt(), 350);
+                        mainHandler.postDelayed(() -> { if (sessionId == commandSessionId) startCommandAttempt(sessionId); }, 350);
                         return;
                     }
                 } else if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY &&
@@ -165,7 +168,7 @@ public class NativeWakeWordPlugin extends Plugin {
                     long delay = commandBusyRetries == 1 ? 900L : 1800L;
                     // Let Android release the previous recognizer session before recreating it.
                     stopCommandRecognizer();
-                    mainHandler.postDelayed(() -> startCommandAttempt(), delay);
+                    mainHandler.postDelayed(() -> { if (sessionId == commandSessionId) startCommandAttempt(sessionId); }, delay);
                     return;
                 } else if (error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED &&
                     commandServerRetries < 2) {
@@ -192,6 +195,7 @@ public class NativeWakeWordPlugin extends Plugin {
                     payload.put("language", language);
                     notifyListeners("commandResult", payload);
                 } else {
+                    stopCommandRecognizer();
                     notifyListeners("commandEnd", new JSObject());
                 }
             }
@@ -221,6 +225,7 @@ public class NativeWakeWordPlugin extends Plugin {
     @PluginMethod
     public void stopCommandListening(PluginCall call) {
         mainHandler.post(() -> {
+            commandSessionId++;
             stopCommandRecognizer();
             call.resolve();
         });
@@ -263,7 +268,10 @@ public class NativeWakeWordPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        mainHandler.post(this::stopCommandRecognizer);
+        mainHandler.post(() -> {
+            commandSessionId++;
+            stopCommandRecognizer();
+        });
         if (receiverRegistered) {
             try {
                 getContext().unregisterReceiver(wakeReceiver);
