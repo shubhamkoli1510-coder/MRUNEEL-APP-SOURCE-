@@ -71,7 +71,7 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
 
   const batteryPercent = telemetry.batteryLevel !== null
     ? Math.round(telemetry.batteryLevel * 100)
-    : 85;
+    : null;
 
   return (
     <header className="w-full bg-black/90 border-b border-amber-500/20 px-2 sm:px-3 py-1.5 text-xs flex items-center justify-between backdrop-blur-md sticky top-0 z-40 select-none overflow-x-hidden">
@@ -143,14 +143,14 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
         {/* Battery Telemetry */}
         <div
           className="flex items-center gap-0.5 sm:gap-1 text-amber-300 font-mono text-[10px] sm:text-[11px]"
-          title={`Android Battery: ${batteryPercent}% ${telemetry.isCharging ? '(Charging)' : ''}`}
+          title={batteryPercent === null ? 'Android Battery: unavailable' : `Android Battery: ${batteryPercent}% ${telemetry.isCharging ? '(Charging)' : ''}`}
         >
           {telemetry.isCharging ? (
             <BatteryCharging className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-yellow-400 animate-pulse" />
           ) : (
             <Battery className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400" />
           )}
-          <span>{batteryPercent}%</span>
+          <span>{batteryPercent === null ? '--' : `${batteryPercent}%`}</span>
         </div>
 
         {/* Lock System */}
