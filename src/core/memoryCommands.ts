@@ -16,7 +16,7 @@ export function getApprovedLocalMemoryContext(): string {
   return store.list()
     .filter((record) => record.sensitivity === "ordinary")
     .map((record) => `- ${record.text}`)
-    .join("\\n");
+    .join("\n");
 }
 
 /** Handles only explicit remember/recall/forget phrasing. No implicit background saving. */
