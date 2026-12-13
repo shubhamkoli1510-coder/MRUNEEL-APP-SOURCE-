@@ -30,7 +30,7 @@ import { runAgentTurn } from './core/agentKernel';
 import { createTaskPlan } from './core/taskPlanner';
 import { executePlanStep } from './core/taskExecutor';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
-import { createMemoryCommandStore, handleMemoryCommand } from './core/memoryCommands';
+import { createMemoryCommandStore, getApprovedLocalMemoryContext, handleMemoryCommand } from './core/memoryCommands';
 import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
 import { localBrainAdapter } from './core/localBrainBridge';
 
@@ -345,7 +345,7 @@ export default function App() {
     // The model runs on-device only; no prompt is sent to a remote provider in this path.
     try {
       if (await localBrainAdapter.isAvailable()) {
-        const localContext = MemoryManager.getMemoriesForPrompt();
+        const localContext = [MemoryManager.getMemoriesForPrompt(), getApprovedLocalMemoryContext()].filter(Boolean).join('\\n');
         const localPrompt = localContext
           ? `Personal context (private, local only):\n${localContext}\n\nUser message: ${queryText}`
           : queryText;
