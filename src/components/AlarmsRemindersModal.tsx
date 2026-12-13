@@ -86,12 +86,14 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
     soundFx.playKeyClick();
     MemoryManager.toggleAlarm(id);
     setAlarms(MemoryManager.getAlarms());
+    setAlarmStatus(language === 'mr-IN' ? 'फक्त MRUNEEL यादी बदलली. आधी तयार केलेला system alarm Clock app मध्ये वेगळा बदला.' : 'Only the MRUNEEL list changed. Manage an already-created system alarm separately in Clock.');
   };
 
   const handleDeleteAlarm = (id: string) => {
     soundFx.playKeyClick();
     MemoryManager.deleteAlarm(id);
     setAlarms(MemoryManager.getAlarms());
+    setAlarmStatus(language === 'mr-IN' ? 'MRUNEEL मधून नोंद हटवली. Android Clock मधील गजर तिथेच जाऊन हटवा.' : 'Entry removed from MRUNEEL. Delete the actual Android Clock alarm separately in Clock.');
   };
 
   const testAlarmSound = () => {
