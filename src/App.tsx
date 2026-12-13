@@ -10,6 +10,7 @@ import {
   Volume2,
   Sparkles,
   Code2,
+  BrainCircuit,
 } from 'lucide-react';
 import {
   AssistantSettings,
@@ -31,6 +32,7 @@ import { executePlanStep } from './core/taskExecutor';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
 import { createMemoryCommandStore, handleMemoryCommand } from './core/memoryCommands';
 import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
+import { localBrainAdapter } from './core/localBrainBridge';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -44,6 +46,7 @@ import { AndroidPermissionsHub } from './components/AndroidPermissionsHub';
 import { AndroidApkExportModal } from './components/AndroidApkExportModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CodingLab } from './components/CodingLab';
+import { LocalBrainPanel } from './components/LocalBrainPanel';
 
 interface NativeWakeWordPlugin {
   start(): Promise<void>;
@@ -94,6 +97,7 @@ export default function App() {
   const [showApkExport, setShowApkExport] = useState<boolean>(false);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showCodingLab, setShowCodingLab] = useState<boolean>(false);
+  const [showLocalBrain, setShowLocalBrain] = useState<boolean>(false);
 
   // Conversation Log
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -335,6 +339,30 @@ export default function App() {
         speechService.speak(failed, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
       }
       return;
+    }
+
+    // Local Brain first: after safety gates, memory commands, device actions and research routing.
+    // The model runs on-device only; no prompt is sent to a remote provider in this path.
+    try {
+      if (await localBrainAdapter.isAvailable()) {
+        const localContext = settings.cloudMemoryConsent ? MemoryManager.getMemoriesForPrompt() : '';
+        const localPrompt = localContext
+          ? `Personal context (private, local only):\n${localContext}\n\nUser message: ${queryText}`
+          : queryText;
+        const localAnswer = await localBrainAdapter.generate(localPrompt);
+        if (localAnswer.trim()) {
+          const localReply: ChatMessage = {
+            id: `bot-${Date.now()}`, sender: 'mruneel', text: localAnswer.trim(), language,
+            timestamp: Date.now(), isOfflineResponse: true, actionsTaken: ['AI Provider: on-device Gemma 3 1B INT4'],
+          };
+          setMessages(prev => [...prev, localReply]);
+          setAssistantState('speaking');
+          speechService.speak(localAnswer.trim(), language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+          return;
+        }
+      }
+    } catch (error) {
+      console.warn('MRUNEEL Local Brain unavailable; continuing with existing provider routing:', error);
     }
 
     // Dual-Core Strategy: Check if Offline or Online
@@ -687,7 +715,7 @@ export default function App() {
         {/* Bottom Feature Navigation Deck */}
         <nav
           aria-label="Assistant Modules"
-          className="w-full grid grid-cols-6 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
+          className="w-full grid grid-cols-7 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
         >
           {/* 1. Camera Vision Scanner */}
           <button
@@ -739,7 +767,17 @@ export default function App() {
             <span className="text-[9px] text-emerald-300/90 font-mono mt-1">CODING</span>
           </button>
 
-          {/* 5. Settings & Personal Memory */}
+          {/* On-device Local AI Brain */}
+          <button
+            onClick={() => { soundFx.playKeyClick(); setShowLocalBrain(true); }}
+            aria-label="Open MRUNEEL On-device Local AI Brain"
+            className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-zinc-950/80 border border-sky-500/30 hover:border-sky-400 active:scale-95 transition-all cursor-pointer group"
+          >
+            <BrainCircuit className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
+            <span className="text-[9px] text-sky-300/90 font-mono mt-1">LOCAL AI</span>
+          </button>
+
+          {/* Settings & Personal Memory */}
           <button
             onClick={() => { soundFx.playKeyClick(); setShowSettings(true); }}
             aria-label="Open Assistant Settings and Memory"
@@ -784,6 +822,7 @@ export default function App() {
       />
 
       <CodingLab isOpen={showCodingLab} onClose={() => setShowCodingLab(false)} />
+      <LocalBrainPanel isOpen={showLocalBrain} onClose={() => setShowLocalBrain(false)} />
     </div>
   );
 }
