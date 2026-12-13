@@ -9,6 +9,7 @@ import {
   Mic,
   Volume2,
   Sparkles,
+  BrainCircuit,
 } from 'lucide-react';
 import {
   AssistantSettings,
@@ -43,6 +44,7 @@ import { AndroidPermissionsHub } from './components/AndroidPermissionsHub';
 import { AndroidApkExportModal } from './components/AndroidApkExportModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CodingLab } from './components/CodingLab';
+import { LocalBrainPanel } from './components/LocalBrainPanel';
 
 const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
 
@@ -86,6 +88,7 @@ export default function App() {
   const [showApkExport, setShowApkExport] = useState<boolean>(false);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showCodingLab, setShowCodingLab] = useState<boolean>(false);
+  const [showLocalBrain, setShowLocalBrain] = useState<boolean>(false);
 
   // Conversation Log
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -616,7 +619,7 @@ export default function App() {
         {/* Bottom Feature Navigation Deck */}
         <nav
           aria-label="Assistant Modules"
-          className="w-full grid grid-cols-6 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
+          className="w-full grid grid-cols-7 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
         >
           {/* 1. Camera Vision Scanner */}
           <button
@@ -668,6 +671,16 @@ export default function App() {
             <span className="text-[10px] text-sky-300/90 font-mono mt-1">Coding Lab</span>
           </button>
 
+          {/* On-device Local AI Brain */}
+          <button
+            onClick={() => { soundFx.playKeyClick(); setShowLocalBrain(true); }}
+            aria-label="Open on-device Local Brain setup"
+            className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-zinc-950/80 border border-sky-500/30 hover:border-sky-400 active:scale-95 transition-all cursor-pointer group"
+          >
+            <BrainCircuit className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
+            <span className="text-[10px] text-sky-300/90 font-mono mt-1">Local AI</span>
+          </button>
+
           {/* 5. Settings & Personal Memory */}
           <button
             onClick={() => { soundFx.playKeyClick(); setShowSettings(true); }}
@@ -706,6 +719,8 @@ export default function App() {
       />
 
       <CodingLab isOpen={showCodingLab} onClose={() => setShowCodingLab(false)} />
+
+      <LocalBrainPanel isOpen={showLocalBrain} onClose={() => setShowLocalBrain(false)} />
 
       <SettingsModal
         isOpen={showSettings}
