@@ -100,6 +100,7 @@ public class NativeWakeWordPlugin extends Plugin {
     private static final String[] COMMAND_LANGUAGES = {"mr-IN", "hi-IN", "en-US"};
     private int commandLanguageIndex = 0;
     private int commandServerRetries = 0;
+    private int commandBusyRetries = 0;
     private boolean commandOnDevice = false;
 
     private void listenForCommandOnMain(PluginCall call) {
@@ -120,6 +121,7 @@ public class NativeWakeWordPlugin extends Plugin {
             }
         }
         commandServerRetries = 0;
+        commandBusyRetries = 0;
         commandOnDevice = Build.VERSION.SDK_INT >= 31 &&
             SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
         try {
@@ -153,9 +155,18 @@ public class NativeWakeWordPlugin extends Plugin {
                     if (commandLanguageIndex < COMMAND_LANGUAGES.length - 1) {
                         commandLanguageIndex++;
                         commandServerRetries = 0;
+                        commandBusyRetries = 0;
                         mainHandler.postDelayed(() -> startCommandAttempt(), 350);
                         return;
                     }
+                } else if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY &&
+                    commandBusyRetries < 2) {
+                    commandBusyRetries++;
+                    long delay = commandBusyRetries == 1 ? 900L : 1800L;
+                    // Let Android release the previous recognizer session before recreating it.
+                    stopCommandRecognizer();
+                    mainHandler.postDelayed(() -> startCommandAttempt(), delay);
+                    return;
                 } else if (error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED &&
                     commandServerRetries < 2) {
                     commandServerRetries++;
@@ -227,6 +238,7 @@ public class NativeWakeWordPlugin extends Plugin {
         switch (error) {
             case SpeechRecognizer.ERROR_AUDIO: return "Audio capture failed.";
             case SpeechRecognizer.ERROR_CLIENT: return "Voice recognition was interrupted.";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "Voice recognition is already active. Releasing the previous session and retrying.";
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Microphone permission is missing.";
             case SpeechRecognizer.ERROR_NETWORK:
             case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: return "System speech provider needs a network connection.";
