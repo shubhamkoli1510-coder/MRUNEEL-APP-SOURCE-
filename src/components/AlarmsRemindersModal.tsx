@@ -53,7 +53,10 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
     const newAlarm = MemoryManager.addAlarm(alarmTime, label);
     setAlarms(MemoryManager.getAlarms());
     setAlarmLabel('');
-    deviceBridge.sendNotification('MRUNEEL Alarm Set', `${label} scheduled for ${newAlarm.time}`);
+    deviceBridge.sendNotification(
+      'MRUNEEL Alarm Saved',
+      `${label} saved in MRUNEEL for ${newAlarm.time}. Open your Clock app to create a system alarm.`
+    );
   };
 
   const handleToggleAlarm = (id: string) => {
