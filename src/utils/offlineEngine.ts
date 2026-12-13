@@ -412,6 +412,31 @@ export function parseOfflineCommand(
     }
   }
 
+  // 7.5. CAPABILITY QUESTIONS — answer locally without relying on cloud AI.
+  if (
+    clean.includes('तू काय काय करू शकतोस') ||
+    clean.includes('तू काय करू शकतोस') ||
+    clean.includes('काय काय करू शकतो') ||
+    clean.includes('काय करू शकतोस') ||
+    clean.includes('तुझी क्षमता') ||
+    clean.includes('तुझ्याकडून काय') ||
+    clean.includes('काय मदत करू शकतोस') ||
+    clean.includes('what can you do') ||
+    clean.includes('your capabilities') ||
+    clean.includes('what are your abilities')
+  ) {
+    const response = lang === 'mr-IN'
+      ? 'मी मृणील आहे. मी प्रश्नांची उत्तरे देऊ शकतो, गणित सोडवू शकतो, मराठी-हिंदी-इंग्रजीत संवाद साधू शकतो आणि उपलब्ध परवानग्यांनुसार फोनची समर्थित कामे करू शकतो. नोट्स, अॅपमधील गजर-स्मरणपत्रे, बॅटरी माहिती, टॉर्च, कॅमेरा आणि अॅप उघडणे यांसारखी कामे उपलब्धतेनुसार करता येतात; इंटरनेट किंवा Local Brain लागणारी कामे त्यांची सेवा सुरू असेल तेव्हाच चालतात.'
+      : lang === 'hi-IN'
+      ? 'मैं मृणील हूँ। मैं सवालों के जवाब दे सकता हूँ, गणित हल कर सकता हूँ और उपलब्ध अनुमतियों के अनुसार फोन के समर्थित काम कर सकता हूँ। कुछ सुविधाओं के लिए इंटरनेट, Local Brain या Android permissions आवश्यक हैं।'
+      : 'I am MRUNEEL. I can answer questions, solve calculations, converse in Marathi, Hindi and English, and perform supported phone tasks when the required Android permissions and integrations are available. Some features require an internet connection or an initialized on-device Local Brain.';
+    return {
+      type: 'GENERAL_RESPONSE',
+      spokenResponse: response,
+      newContext: { ...context?.conversationalContext, lastTopic: 'capabilities', lastQuery: text }
+    };
+  }
+
   // 8. IDENTITY & GREETINGS
   if (
     clean.includes('who are you') ||
