@@ -4,7 +4,12 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.Build;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import java.util.ArrayList;
 
 import androidx.core.content.ContextCompat;
 
@@ -26,6 +31,7 @@ import com.getcapacitor.PermissionState;
 public class NativeWakeWordPlugin extends Plugin {
     private static final String ACTION_WAKE_WORD = "com.mruneel.assistant.WAKE_WORD_DETECTED";
     private boolean receiverRegistered = false;
+    private SpeechRecognizer commandRecognizer;
 
     private final android.content.BroadcastReceiver wakeReceiver = new android.content.BroadcastReceiver() {
         @Override
@@ -84,6 +90,106 @@ public class NativeWakeWordPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void listenForCommand(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            call.reject("Microphone permission is required for voice commands.");
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+            call.reject("No Android speech recognition provider is available.");
+            return;
+        }
+        String language = call.getString("language", "mr-IN");
+        try {
+            stopCommandRecognizer();
+            boolean onDevice = Build.VERSION.SDK_INT >= 31 &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
+            commandRecognizer = (Build.VERSION.SDK_INT >= 31 && onDevice)
+                ? SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext())
+                : SpeechRecognizer.createSpeechRecognizer(getContext());
+            commandRecognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle params) {}
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float rmsdB) {}
+                @Override public void onBufferReceived(byte[] buffer) {}
+                @Override public void onEndOfSpeech() {}
+                @Override public void onError(int error) {
+                    JSObject payload = new JSObject();
+                    payload.put("message", speechErrorMessage(error));
+                    payload.put("code", error);
+                    notifyListeners("commandError", payload);
+                    notifyListeners("commandEnd", new JSObject());
+                    stopCommandRecognizer();
+                }
+                @Override public void onResults(Bundle results) {
+                    ArrayList<String> matches = results == null ? null :
+                        results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (matches != null && !matches.isEmpty()) {
+                        JSObject payload = new JSObject();
+                        payload.put("transcript", matches.get(0));
+                        payload.put("isFinal", true);
+                        notifyListeners("commandResult", payload);
+                    } else {
+                        notifyListeners("commandEnd", new JSObject());
+                    }
+                }
+                @Override public void onPartialResults(Bundle results) {
+                    ArrayList<String> matches = results == null ? null :
+                        results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (matches != null && !matches.isEmpty()) {
+                        JSObject payload = new JSObject();
+                        payload.put("transcript", matches.get(0));
+                        payload.put("isFinal", false);
+                        notifyListeners("commandResult", payload);
+                    }
+                }
+                @Override public void onEvent(int eventType, Bundle params) {}
+            });
+            Intent recognitionIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
+            recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
+            recognitionIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            recognitionIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            recognitionIntent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
+            commandRecognizer.startListening(recognitionIntent);
+            call.resolve(new JSObject().put("mode", onDevice ? "on-device" : "system-provider"));
+        } catch (Exception error) {
+            stopCommandRecognizer();
+            call.reject("Could not start Android voice command recognition: " + error.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void stopCommandListening(PluginCall call) {
+        stopCommandRecognizer();
+        call.resolve();
+    }
+
+    private void stopCommandRecognizer() {
+        if (commandRecognizer != null) {
+            try { commandRecognizer.cancel(); } catch (Exception ignored) { }
+            try { commandRecognizer.destroy(); } catch (Exception ignored) { }
+            commandRecognizer = null;
+        }
+    }
+
+    private String speechErrorMessage(int error) {
+        switch (error) {
+            case SpeechRecognizer.ERROR_AUDIO: return "Audio capture failed.";
+            case SpeechRecognizer.ERROR_CLIENT: return "Voice recognition was interrupted.";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Microphone permission is missing.";
+            case SpeechRecognizer.ERROR_NETWORK:
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: return "System speech provider needs a network connection.";
+            case SpeechRecognizer.ERROR_NO_MATCH:
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "No clear speech was detected. Please try again.";
+            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
+            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE: return "This speech provider does not have the selected language pack.";
+            default: return "Android speech recognition failed (code " + error + ").";
+        }
+    }
+
+    @PluginMethod
     public void stop(PluginCall call) {
         try {
             Intent serviceIntent = new Intent(getContext(), com.mruneel.assistant.service.WakeWordForegroundService.class);
@@ -96,6 +202,7 @@ public class NativeWakeWordPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        stopCommandRecognizer();
         if (receiverRegistered) {
             try {
                 getContext().unregisterReceiver(wakeReceiver);

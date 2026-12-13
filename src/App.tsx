@@ -51,7 +51,12 @@ import { LocalBrainPanel } from './components/LocalBrainPanel';
 interface NativeWakeWordPlugin {
   start(): Promise<void>;
   stop(): Promise<void>;
+  listenForCommand(options: { language: string }): Promise<{ mode: 'on-device' | 'system-provider' }>;
+  stopCommandListening(): Promise<void>;
   addListener(eventName: 'wakeWordDetected', listenerFunc: (event: { transcript: string }) => void): Promise<{ remove: () => Promise<void> }>;
+  addListener(eventName: 'commandResult', listenerFunc: (event: { transcript: string; isFinal: boolean }) => void): Promise<{ remove: () => Promise<void> }>;
+  addListener(eventName: 'commandError', listenerFunc: (event: { message: string; code: number }) => void): Promise<{ remove: () => Promise<void> }>;
+  addListener(eventName: 'commandEnd', listenerFunc: () => void): Promise<{ remove: () => Promise<void> }>;
 }
 
 const NativeWakeWord = registerPlugin<NativeWakeWordPlugin>('NativeWakeWord');
@@ -559,6 +564,75 @@ export default function App() {
 
     if (activeListenStopRef.current) {
       activeListenStopRef.current();
+    }
+
+    if (Capacitor.getPlatform() === 'android') {
+      let cancelled = false;
+      const subscriptions: Array<{ remove: () => Promise<void> }> = [];
+      const cleanup = () => {
+        if (cancelled) return;
+        cancelled = true;
+        void NativeWakeWord.stopCommandListening().catch(() => undefined);
+        subscriptions.forEach(subscription => void subscription.remove().catch(() => undefined));
+      };
+      activeListenStopRef.current = cleanup;
+      const beginNativeCommand = async () => {
+        try {
+          subscriptions.push(await NativeWakeWord.addListener('commandResult', event => {
+            if (cancelled) return;
+            setInterimVoiceText(event.transcript);
+            if (event.isFinal && event.transcript.trim()) {
+              cleanup();
+              handleUserQuery(event.transcript.trim());
+            }
+          }));
+          subscriptions.push(await NativeWakeWord.addListener('commandError', event => {
+            if (cancelled) return;
+            cleanup();
+            setAssistantState('idle');
+            setInterimVoiceText('');
+            setMessages(prev => [...prev, {
+              id: `err-${Date.now()}`,
+              sender: 'mruneel',
+              text: language === 'mr-IN' ? `व्हॉइस ओळख सूचना: ${event.message}` : `Voice recognition: ${event.message}`,
+              language,
+              timestamp: Date.now(),
+              actionsTaken: ['Native Android speech recognition']
+            }]);
+          }));
+          subscriptions.push(await NativeWakeWord.addListener('commandEnd', () => {
+            if (!cancelled) {
+              setAssistantState(prev => prev === 'listening' ? 'idle' : prev);
+              setInterimVoiceText('');
+            }
+          }));
+          if (!cancelled) {
+            const status = await NativeWakeWord.listenForCommand({ language });
+            if (status.mode === 'system-provider') {
+              setInterimVoiceText(language === 'mr-IN'
+                ? 'फोनचा speech provider वापरला जात आहे; offline भाषा उपलब्ध असेलच असे नाही.'
+                : 'Using the system speech provider; offline language support may not be available.');
+            }
+          }
+        } catch (error) {
+          if (cancelled) return;
+          cleanup();
+          setAssistantState('idle');
+          setInterimVoiceText('');
+          setMessages(prev => [...prev, {
+            id: `err-${Date.now()}`,
+            sender: 'mruneel',
+            text: language === 'mr-IN'
+              ? `Android voice recognition सुरू झाले नाही: ${error instanceof Error ? error.message : String(error)}`
+              : `Android voice recognition could not start: ${error instanceof Error ? error.message : String(error)}`,
+            language,
+            timestamp: Date.now(),
+            actionsTaken: ['Native Android speech recognition']
+          }]);
+        }
+      };
+      void beginNativeCommand();
+      return;
     }
 
     activeListenStopRef.current = speechService.listenForCommand(
