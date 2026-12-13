@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { localBrainAdapter, LocalBrainStatus } from '../core/localBrainBridge';
 
 const MODEL_SHA256 = '1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be';
-const MODEL_URL = 'https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm';
+const MODEL_URL = 'https://huggingface.co/sanogueralorenzo/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm';
 const MODEL_BYTES = 584417280;
 
 interface LocalBrainPanelProps {
