@@ -393,10 +393,14 @@ export default function App() {
     // Local Brain first: after safety gates, memory commands, device actions and research routing.
     // The model runs on-device only; no prompt is sent to a remote provider in this path.
     try {
-      if (await localBrainAdapter.isAvailable()) {
+      // The native LiteRT-LM bridge accepts at most 12,000 characters.
+      // Preserve the complete current message and trim only older local context.
+      if (queryText.length <= 12_000 && await localBrainAdapter.isAvailable()) {
         const localContext = [MemoryManager.getMemoriesForPrompt(), getApprovedLocalMemoryContext()].filter(Boolean).join('\n');
-        const localPrompt = localContext
-          ? `Personal context (private, local only):\n${localContext}\n\nUser message: ${queryText}`
+        const contextBudget = Math.max(0, 12_000 - queryText.length - 160);
+        const boundedContext = localContext.slice(0, contextBudget);
+        const localPrompt = boundedContext
+          ? `Personal context (private, local only):\n${boundedContext}\n\nUser message: ${queryText}`
           : queryText;
         const localAnswer = await localBrainAdapter.generate(localPrompt);
         if (localAnswer.trim()) {
