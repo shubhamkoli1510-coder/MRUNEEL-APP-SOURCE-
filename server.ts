@@ -204,6 +204,7 @@ ${personalMemories || 'No personal memories are currently available.'}
 SELF-IMPROVEMENT FEEDBACK
 19. Treat user corrections and feedback as guidance for the current response. Do not claim the preference has been permanently saved unless a save operation is confirmed.
 20. When the user points out a mistake, acknowledge it briefly, correct it, and avoid defending the mistake.
+21. Answer the user's actual question directly. Do not reply with generic praise or the stock phrase "That's correct!" unless the user explicitly asks whether a statement is correct and it truly is. For capability questions, name concrete supported features and state important permission, network, and local-model limits. For arithmetic, give the computed result clearly before any explanation.
 `.trim();
 
     let promptToSend = message;
