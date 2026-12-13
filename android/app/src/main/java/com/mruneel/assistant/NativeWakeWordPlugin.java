@@ -97,6 +97,11 @@ public class NativeWakeWordPlugin extends Plugin {
         mainHandler.post(() -> listenForCommandOnMain(call));
     }
 
+    private static final String[] COMMAND_LANGUAGES = {"mr-IN", "hi-IN", "en-US"};
+    private int commandLanguageIndex = 0;
+    private int commandServerRetries = 0;
+    private boolean commandOnDevice = false;
+
     private void listenForCommandOnMain(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
             call.reject("Microphone permission is required for voice commands.");
@@ -106,65 +111,100 @@ public class NativeWakeWordPlugin extends Plugin {
             call.reject("No Android speech recognition provider is available.");
             return;
         }
-        String language = call.getString("language", "mr-IN");
+        String requestedLanguage = call.getString("language", "mr-IN");
+        commandLanguageIndex = 0;
+        for (int i = 0; i < COMMAND_LANGUAGES.length; i++) {
+            if (COMMAND_LANGUAGES[i].equalsIgnoreCase(requestedLanguage)) {
+                commandLanguageIndex = i;
+                break;
+            }
+        }
+        commandServerRetries = 0;
+        commandOnDevice = Build.VERSION.SDK_INT >= 31 &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
         try {
             stopCommandRecognizer();
-            boolean onDevice = Build.VERSION.SDK_INT >= 31 &&
-                SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
-            commandRecognizer = (Build.VERSION.SDK_INT >= 31 && onDevice)
-                ? SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext())
-                : SpeechRecognizer.createSpeechRecognizer(getContext());
-            commandRecognizer.setRecognitionListener(new RecognitionListener() {
-                @Override public void onReadyForSpeech(Bundle params) {}
-                @Override public void onBeginningOfSpeech() {}
-                @Override public void onRmsChanged(float rmsdB) {}
-                @Override public void onBufferReceived(byte[] buffer) {}
-                @Override public void onEndOfSpeech() {}
-                @Override public void onError(int error) {
-                    JSObject payload = new JSObject();
-                    payload.put("message", speechErrorMessage(error));
-                    payload.put("code", error);
-                    notifyListeners("commandError", payload);
-                    notifyListeners("commandEnd", new JSObject());
-                    stopCommandRecognizer();
-                }
-                @Override public void onResults(Bundle results) {
-                    ArrayList<String> matches = results == null ? null :
-                        results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (matches != null && !matches.isEmpty()) {
-                        JSObject payload = new JSObject();
-                        payload.put("transcript", matches.get(0));
-                        payload.put("isFinal", true);
-                        notifyListeners("commandResult", payload);
-                    } else {
-                        notifyListeners("commandEnd", new JSObject());
-                    }
-                }
-                @Override public void onPartialResults(Bundle results) {
-                    ArrayList<String> matches = results == null ? null :
-                        results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (matches != null && !matches.isEmpty()) {
-                        JSObject payload = new JSObject();
-                        payload.put("transcript", matches.get(0));
-                        payload.put("isFinal", false);
-                        notifyListeners("commandResult", payload);
-                    }
-                }
-                @Override public void onEvent(int eventType, Bundle params) {}
-            });
-            Intent recognitionIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
-            recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
-            recognitionIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-            recognitionIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
-            recognitionIntent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
-            commandRecognizer.startListening(recognitionIntent);
-            call.resolve(new JSObject().put("mode", onDevice ? "on-device" : "system-provider"));
+            startCommandAttempt();
+            JSObject result = new JSObject();
+            result.put("mode", commandOnDevice ? "on-device" : "system-provider");
+            result.put("language", COMMAND_LANGUAGES[commandLanguageIndex]);
+            call.resolve(result);
         } catch (Exception error) {
             stopCommandRecognizer();
             call.reject("Could not start Android voice command recognition: " + error.getMessage());
         }
+    }
+
+    private void startCommandAttempt() {
+        stopCommandRecognizer();
+        final String language = COMMAND_LANGUAGES[commandLanguageIndex];
+        commandRecognizer = commandOnDevice
+            ? SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext())
+            : SpeechRecognizer.createSpeechRecognizer(getContext());
+        commandRecognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) {}
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float rmsdB) {}
+            @Override public void onBufferReceived(byte[] buffer) {}
+            @Override public void onEndOfSpeech() {}
+            @Override public void onError(int error) {
+                if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                    error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
+                    if (commandLanguageIndex < COMMAND_LANGUAGES.length - 1) {
+                        commandLanguageIndex++;
+                        commandServerRetries = 0;
+                        mainHandler.postDelayed(() -> startCommandAttempt(), 350);
+                        return;
+                    }
+                } else if (error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED &&
+                    commandServerRetries < 2) {
+                    commandServerRetries++;
+                    long delay = commandServerRetries == 1 ? 1200L : 3000L;
+                    mainHandler.postDelayed(() -> startCommandAttempt(), delay);
+                    return;
+                }
+                JSObject payload = new JSObject();
+                payload.put("message", speechErrorMessage(error));
+                payload.put("code", error);
+                payload.put("language", language);
+                notifyListeners("commandError", payload);
+                notifyListeners("commandEnd", new JSObject());
+                stopCommandRecognizer();
+            }
+            @Override public void onResults(Bundle results) {
+                ArrayList<String> matches = results == null ? null :
+                    results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (matches != null && !matches.isEmpty()) {
+                    JSObject payload = new JSObject();
+                    payload.put("transcript", matches.get(0));
+                    payload.put("isFinal", true);
+                    payload.put("language", language);
+                    notifyListeners("commandResult", payload);
+                } else {
+                    notifyListeners("commandEnd", new JSObject());
+                }
+            }
+            @Override public void onPartialResults(Bundle results) {
+                ArrayList<String> matches = results == null ? null :
+                    results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (matches != null && !matches.isEmpty()) {
+                    JSObject payload = new JSObject();
+                    payload.put("transcript", matches.get(0));
+                    payload.put("isFinal", false);
+                    payload.put("language", language);
+                    notifyListeners("commandResult", payload);
+                }
+            }
+            @Override public void onEvent(int eventType, Bundle params) {}
+        });
+        Intent recognitionIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
+        commandRecognizer.startListening(recognitionIntent);
     }
 
     @PluginMethod
