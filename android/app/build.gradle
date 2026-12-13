@@ -65,6 +65,8 @@ dependencies {
 
     implementation project(':capacitor-android')
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    // On-device generative AI runtime for the verified Gemma 3 1B INT4 model.
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.19.1'
 }
 
 apply from: 'capacitor.build.gradle'
