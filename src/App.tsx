@@ -33,6 +33,8 @@ import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
 import { createMemoryCommandStore, getApprovedLocalMemoryContext, handleMemoryCommand } from './core/memoryCommands';
 import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
 import { localBrainAdapter, type LocalBrainStatus } from './core/localBrainBridge';
+import { solveMathOrLogic } from './utils/localMathAndReasoning';
+import { getLocalGeneralKnowledge } from './utils/localGeneralKnowledge';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -307,6 +309,39 @@ export default function App() {
       return;
     }
 
+    // Deterministic local answers must run before any generative model.
+    // This prevents a weak local LLM response from overriding exact math and known facts.
+    const mathResult = solveMathOrLogic(queryText, undefined, settings.honorific || '');
+    const localFact = mathResult ? null : getLocalGeneralKnowledge(
+      queryText,
+      language === 'hi-IN' ? 'hi-IN' : language === 'en-US' ? 'en-US' : 'mr-IN',
+      settings.honorific || ''
+    );
+    const normalizedQuestion = queryText.toLowerCase().replace(/[?!.,]/g, ' ').trim();
+    const asksIdentity = /(?:तुझं नाव|तुझे नाव|तुमचं नाव|तुमचे नाव|तू कोण|तुम्ही कोण|नाव काय|who are you|your name|what is your name|tu kon|tujha nav|tujhe nav|nav kay)/i.test(normalizedQuestion);
+    const asksCapabilities = /(?:काय काय करू शकतोस|काय करू शकतोस|काय करू शकतेस|काय कामे करतोस|क्षमता|तुझी कामे|what can you do|your capabilities|how can you help|kay kay karu shakto|kay karu shakto|tu kay karu)/i.test(normalizedQuestion);
+    let deterministicText = mathResult?.spokenResponse || localFact?.answer || '';
+    if (!deterministicText && asksIdentity) {
+      deterministicText = language === 'mr-IN'
+        ? 'मी MRUNEEL आहे — तुझा AI सहाय्यक. मी प्रश्नांची उत्तरं देऊ शकतो, गणित सोडवू शकतो, उपलब्ध माहिती समजावू शकतो आणि परवानगी असलेल्या फोनच्या सुविधा वापरण्यात मदत करू शकतो.'
+        : language === 'hi-IN'
+          ? 'मैं MRUNEEL हूँ — आपका AI सहायक। मैं सवालों के जवाब दे सकता हूँ, गणित हल कर सकता हूँ और उपलब्ध फोन सुविधाओं में मदद कर सकता हूँ।'
+          : 'I am MRUNEEL, your AI assistant. I can answer questions, solve calculations, explain information, and help with supported phone features.';
+    } else if (!deterministicText && asksCapabilities) {
+      deterministicText = language === 'mr-IN'
+        ? 'मी प्रश्नांची उत्तरं, गणित, सामान्य ज्ञान, भाषांतर, लेखन, नोट्स, रिमाइंडर, अलार्मसाठी मदत आणि उपलब्ध Android सुविधा हाताळू शकतो. कॅमेरा व व्हॉइस सुविधा परवानग्या आणि फोनच्या सपोर्टवर अवलंबून आहेत. इंटरनेटशिवाय स्थानिक AI ची क्षमता मर्यादित असू शकते.'
+        : language === 'hi-IN'
+          ? 'मैं सवालों के जवाब, गणित, सामान्य ज्ञान, अनुवाद, लेखन, नोट्स, रिमाइंडर और समर्थित Android सुविधाओं में मदद कर सकता हूँ। कुछ सुविधाएँ अनुमति और इंटरनेट पर निर्भर हैं।'
+          : 'I can answer questions, solve math, provide built-in general facts, translate, draft text, manage supported notes and reminders, and help with supported Android actions. Camera and voice features depend on permissions and device support; offline AI has more limited capabilities.';
+    }
+    if (deterministicText) {
+      const reply = { id: `bot-${Date.now()}`, sender: 'mruneel' as const, text: deterministicText, language, timestamp: Date.now(), isOfflineResponse: !navigator.onLine, actionsTaken: [mathResult ? 'Deterministic local math engine' : localFact ? `Local fact: ${localFact.topic}` : 'Built-in assistant identity/capabilities'] };
+      setMessages(prev => [...prev, reply]);
+      setAssistantState('speaking');
+      speechService.speak(deterministicText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+      return;
+    }
+
     // Safe native device intents go through the shared planner + executor + adapter.
     // A direct, explicit user command is consent for these allowlisted low-impact actions only.
     const deviceIntent = parseOfflineCommand(queryText, language, { honorific: settings.honorific });
@@ -390,6 +425,10 @@ export default function App() {
       return;
     }
 
+    // Dual-Core Strategy: Check if Offline or Online
+    const isOnline = navigator.onLine && !settings.offlineFirstMode;
+
+    if (!isOnline) {
     // Local Brain first: after safety gates, memory commands, device actions and research routing.
     // The model runs on-device only; no prompt is sent to a remote provider in this path.
     try {
@@ -418,10 +457,6 @@ export default function App() {
       console.warn('MRUNEEL Local Brain unavailable; continuing with existing provider routing:', error);
     }
 
-    // Dual-Core Strategy: Check if Offline or Online
-    const isOnline = navigator.onLine && !settings.offlineFirstMode;
-
-    if (!isOnline) {
       // Execute Autonomous Offline Engine with conversational & emotional intelligence
       const offlineResult = parseOfflineCommand(queryText, language, {
         batteryLevel: telemetry.batteryLevel,
