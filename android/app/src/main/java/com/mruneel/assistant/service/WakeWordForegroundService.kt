@@ -37,6 +37,7 @@ class WakeWordForegroundService : Service() {
     private var isListening = false
     private var wakeWordTriggered = false
     private var serviceStarted = false
+    private var onDeviceRecognizerSelected = false
 
     private val wakePatterns = listOf(
         "mruneel", "mrunil", "mrunal", "runeel",
@@ -52,6 +53,9 @@ class WakeWordForegroundService : Service() {
         if (serviceStarted) return START_NOT_STICKY
         serviceStarted = true
 
+        // Prefer the Android on-device provider when the device has one; never claim this is guaranteed.
+        onDeviceRecognizerSelected = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
         // Plugin starts this service from a visible Activity after runtime permission approval.
         startForeground(NOTIFICATION_ID, createNotification())
         mainHandler.post {
@@ -70,12 +74,17 @@ class WakeWordForegroundService : Service() {
         }
 
         speechRecognizer?.destroy()
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        speechRecognizer = if (onDeviceRecognizerSelected) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(this)
+        }
         recognizerIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "mr-IN")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "mr-IN")
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("en-US", "hi-IN"))
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
@@ -179,7 +188,7 @@ class WakeWordForegroundService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("MRUNEEL AI Active")
-            .setContentText("मृणील व्हॉइस कोर सक्रिय आहे • Say 'Mruneel'")
+            .setContentText(if (onDeviceRecognizerSelected) "On-device speech provider • Say 'Mruneel'" else "System speech provider • network may be required • Say 'Mruneel'")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
