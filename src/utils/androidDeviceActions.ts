@@ -17,6 +17,8 @@ interface AndroidDeviceActionsPlugin {
   openScreen(options: { target: 'wifi' | 'bluetooth' | 'settings' | 'camera' | 'dialer' }): Promise<void>;
   launchApp(options: { appId: 'whatsapp' | 'youtube' | 'chrome' | 'maps' | 'phone' | 'camera' | 'calculator' | 'settings' }): Promise<{ appId: string; packageName: string }>;
   requestSystemAlarm(options: { hour: number; minute: number; label?: string }): Promise<{ hour: number; minute: number; awaitingUserConfirmation: boolean }>;
+  scheduleReminder(options: { id: string; title: string; triggerAtMillis: number }): Promise<{ id: string; scheduled: boolean; triggerAtMillis: number; delivery: string }>;
+  cancelReminder(options: { id: string }): Promise<{ id: string; cancelled: boolean }>;
 }
 const NativeActions = registerPlugin<AndroidDeviceActionsPlugin>('AndroidDeviceActions');
 
@@ -30,4 +32,6 @@ export const androidDeviceActions = {
   openScreen: (target: 'wifi' | 'bluetooth' | 'settings' | 'camera' | 'dialer') => NativeActions.openScreen({ target }),
   launchApp: (appId: 'whatsapp' | 'youtube' | 'chrome' | 'maps' | 'phone' | 'camera' | 'calculator' | 'settings') => NativeActions.launchApp({ appId }),
   requestSystemAlarm: (hour: number, minute: number, label?: string) => NativeActions.requestSystemAlarm({ hour, minute, label }),
+  scheduleReminder: (id: string, title: string, triggerAtMillis: number) => NativeActions.scheduleReminder({ id, title, triggerAtMillis }),
+  cancelReminder: (id: string) => NativeActions.cancelReminder({ id }),
 };

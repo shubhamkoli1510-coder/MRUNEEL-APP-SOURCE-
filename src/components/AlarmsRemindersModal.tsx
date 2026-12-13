@@ -15,6 +15,12 @@ import { AlarmItem, ReminderItem, NoteItem, SupportedLanguage } from '../types/a
 import { MemoryManager } from '../utils/memoryManager';
 import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
+import { androidDeviceActions } from '../utils/androidDeviceActions';
+
+const toLocalDateTimeInput = (date: Date) => {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+};
 
 interface AlarmsRemindersModalProps {
   isOpen: boolean;
@@ -38,6 +44,8 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
   const [alarmTime, setAlarmTime] = useState<string>('07:00');
   const [alarmLabel, setAlarmLabel] = useState<string>('');
   const [reminderTitle, setReminderTitle] = useState<string>('');
+  const [reminderDueAt, setReminderDueAt] = useState<string>(() => toLocalDateTimeInput(new Date(Date.now() + 2 * 60 * 60 * 1000)));
+  const [reminderStatus, setReminderStatus] = useState<string>('');
   const [noteTitle, setNoteTitle] = useState<string>('');
   const [noteContent, setNoteContent] = useState<string>('');
 
@@ -77,26 +85,61 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
   };
 
   // Reminder actions
-  const handleAddReminder = (e: React.FormEvent) => {
+  const handleAddReminder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reminderTitle.trim()) return;
+    const dueDate = new Date(reminderDueAt);
+    if (!Number.isFinite(dueDate.getTime()) || dueDate.getTime() <= Date.now()) {
+      setReminderStatus(language === 'mr-IN' ? 'भविष्यातील तारीख आणि वेळ निवडा.' : 'Choose a future date and time.');
+      return;
+    }
     soundFx.playAffirmative();
     deviceBridge.vibrate(50);
-    MemoryManager.addReminder(reminderTitle.trim());
+    const reminder = MemoryManager.addReminder(reminderTitle.trim(), dueDate.toISOString());
     setReminders(MemoryManager.getReminders());
     setReminderTitle('');
+    if (androidDeviceActions.isAndroid()) {
+      try {
+        await androidDeviceActions.scheduleReminder(reminder.id, reminder.title, dueDate.getTime());
+        setReminderStatus(language === 'mr-IN' ? 'Android सूचना नियोजित केली. वेळ अचूक असेलच याची हमी नाही.' : 'Android notification scheduled; delivery is not exact-alarm guaranteed.');
+      } catch (error) {
+        setReminderStatus(error instanceof Error ? error.message : 'Reminder saved locally, but Android notification was not scheduled.');
+      }
+    } else {
+      setReminderStatus(language === 'mr-IN' ? 'स्मरणपत्र सेव्ह झाले; app बंद असताना सूचना देणे या डिव्हाइसवर उपलब्ध नाही.' : 'Reminder saved locally; background notification scheduling is unavailable on this device.');
+    }
   };
 
-  const handleToggleReminder = (id: string) => {
+  const handleToggleReminder = async (id: string) => {
     soundFx.playKeyClick();
     MemoryManager.toggleReminder(id);
-    setReminders(MemoryManager.getReminders());
+    const updated = MemoryManager.getReminders();
+    setReminders(updated);
+    const reminder = updated.find(item => item.id === id);
+    if (!reminder || !androidDeviceActions.isAndroid()) return;
+    try {
+      if (reminder.completed) {
+        await androidDeviceActions.cancelReminder(id);
+        setReminderStatus(language === 'mr-IN' ? 'स्मरणपत्र पूर्ण झाले; सूचना रद्द केली.' : 'Reminder completed; notification cancelled.');
+      } else {
+        const dueAt = new Date(reminder.dueTime).getTime();
+        if (dueAt > Date.now()) {
+          await androidDeviceActions.scheduleReminder(id, reminder.title, dueAt);
+          setReminderStatus(language === 'mr-IN' ? 'स्मरणपत्र पुन्हा नियोजित केले.' : 'Reminder notification rescheduled.');
+        }
+      }
+    } catch {
+      setReminderStatus(language === 'mr-IN' ? 'Android सूचना बदलता आली नाही.' : 'Could not update Android notification.');
+    }
   };
 
-  const handleDeleteReminder = (id: string) => {
+  const handleDeleteReminder = async (id: string) => {
     soundFx.playKeyClick();
     MemoryManager.deleteReminder(id);
     setReminders(MemoryManager.getReminders());
+    if (androidDeviceActions.isAndroid()) {
+      try { await androidDeviceActions.cancelReminder(id); } catch { setReminderStatus(language === 'mr-IN' ? 'स्मरणपत्र हटवले; पण Android सूचना रद्द झाली की नाही हे तपासता आले नाही.' : 'Reminder deleted, but notification cancellation could not be verified.'); }
+    }
   };
 
   // Note actions
@@ -265,21 +308,32 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
           {/* TAB 2: REMINDERS */}
           {activeTab === 'reminders' && (
             <div className="space-y-4">
-              <form onSubmit={handleAddReminder} className="p-3 rounded-xl hud-panel flex gap-2">
+              <form onSubmit={handleAddReminder} className="p-3 rounded-xl hud-panel space-y-2">
                 <input
                   type="text"
-                  placeholder="नवीन स्मरणपत्र (उदा. उद्या संध्याकाळी औषध घेणे)"
+                  placeholder="नवीन स्मरणपत्र (उदा. उद्या संध्याकाळी अभ्यास)"
                   value={reminderTitle}
                   onChange={e => setReminderTitle(e.target.value)}
-                  className="flex-1 bg-black/80 border border-amber-500/40 rounded-lg px-3 py-2 text-amber-200 text-xs focus:outline-none focus:border-amber-400"
+                  className="w-full bg-black/80 border border-amber-500/40 rounded-lg px-3 py-2 text-amber-200 text-xs focus:outline-none focus:border-amber-400"
                   required
                 />
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-black font-bold text-xs flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" /> जोडा
-                </button>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="datetime-local"
+                    value={reminderDueAt}
+                    min={toLocalDateTimeInput(new Date())}
+                    onChange={e => setReminderDueAt(e.target.value)}
+                    className="flex-1 bg-black/80 border border-amber-500/40 rounded-lg px-3 py-2 text-amber-200 text-xs"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-black font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" /> जोडा
+                  </button>
+                </div>
+                {reminderStatus && <p role="status" className="text-[11px] text-amber-300/90">{reminderStatus}</p>}
               </form>
 
               <div className="space-y-2">
@@ -295,9 +349,12 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
                       ) : (
                         <Circle className="w-5 h-5 text-amber-500/60 shrink-0" />
                       )}
-                      <span className={`text-xs ${rem.completed ? 'line-through text-zinc-500' : 'text-amber-200'}`}>
-                        {rem.title}
-                      </span>
+                      <div className="min-w-0">
+                        <span className={`text-xs ${rem.completed ? 'line-through text-zinc-500' : 'text-amber-200'}`}>
+                          {rem.title}
+                        </span>
+                        <div className="text-[10px] text-amber-500/60 mt-1">{new Date(rem.dueTime).toLocaleString()}</div>
+                      </div>
                     </div>
                     <button
                       onClick={e => {

@@ -24,7 +24,8 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 @CapacitorPlugin(name = "AndroidDeviceActions", permissions = {
-    @Permission(alias = "camera", strings = { Manifest.permission.CAMERA })
+    @Permission(alias = "camera", strings = { Manifest.permission.CAMERA }),
+    @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
 })
 public class AndroidDeviceActionsPlugin extends Plugin {
     private String flashCameraId = null;
@@ -182,6 +183,66 @@ public class AndroidDeviceActionsPlugin extends Plugin {
             getContext().startActivity(launch);
             call.resolve(new com.getcapacitor.JSObject().put("appId", appId).put("packageName", packageName));
         } catch (Exception e) { call.reject("Could not launch allowlisted app", e); }
+    }
+
+
+    @PluginMethod
+    public void scheduleReminder(PluginCall call) {
+        String id = call.getString("id");
+        String title = call.getString("title");
+        Long triggerAtMillis = call.getLong("triggerAtMillis");
+        if (id == null || id.trim().isEmpty() || title == null || title.trim().isEmpty()
+                || triggerAtMillis == null || triggerAtMillis <= System.currentTimeMillis()) {
+            call.reject("A reminder ID, title, and future due time are required");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "reminderNotificationPermissionCallback");
+            return;
+        }
+        scheduleReminderNow(call);
+    }
+
+    @PermissionCallback
+    private void reminderNotificationPermissionCallback(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            call.reject("Notification permission was not granted; reminder remains saved locally but no alert was scheduled");
+            return;
+        }
+        scheduleReminderNow(call);
+    }
+
+    private void scheduleReminderNow(PluginCall call) {
+        try {
+            String id = call.getString("id");
+            String title = call.getString("title");
+            Long triggerAtMillis = call.getLong("triggerAtMillis");
+            if (triggerAtMillis == null || triggerAtMillis <= System.currentTimeMillis()) {
+                call.reject("Reminder due time has passed; choose a future time");
+                return;
+            }
+            ReminderScheduler.schedule(getContext(), id, title, triggerAtMillis);
+            call.resolve(new com.getcapacitor.JSObject()
+                .put("id", id).put("scheduled", true).put("triggerAtMillis", triggerAtMillis)
+                .put("delivery", "inexact_android_notification"));
+        } catch (Exception e) {
+            call.reject("Could not schedule Android reminder", e);
+        }
+    }
+
+    @PluginMethod
+    public void cancelReminder(PluginCall call) {
+        String id = call.getString("id");
+        if (id == null || id.trim().isEmpty()) {
+            call.reject("Reminder ID is required");
+            return;
+        }
+        try {
+            ReminderScheduler.cancel(getContext(), id);
+            call.resolve(new com.getcapacitor.JSObject().put("id", id).put("cancelled", true));
+        } catch (Exception e) {
+            call.reject("Could not cancel Android reminder", e);
+        }
     }
 
     @PluginMethod
