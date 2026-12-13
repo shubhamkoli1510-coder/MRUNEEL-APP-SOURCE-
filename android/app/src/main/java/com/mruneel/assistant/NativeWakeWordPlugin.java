@@ -174,7 +174,7 @@ public class NativeWakeWordPlugin extends Plugin {
                     commandServerRetries < 2) {
                     commandServerRetries++;
                     long delay = commandServerRetries == 1 ? 1200L : 3000L;
-                    mainHandler.postDelayed(() -> startCommandAttempt(), delay);
+                    mainHandler.postDelayed(() -> { if (sessionId == commandSessionId) startCommandAttempt(sessionId); }, delay);
                     return;
                 }
                 JSObject payload = new JSObject();
