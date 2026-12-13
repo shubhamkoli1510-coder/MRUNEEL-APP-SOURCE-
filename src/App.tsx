@@ -125,12 +125,38 @@ export default function App() {
     soundFx.setSoundEnabled(soundEnabled);
   }, [soundEnabled]);
 
-  // Subscribe to real hardware telemetry
+  // Subscribe to web telemetry and refresh native Android status on resume.
   useEffect(() => {
     const unsubscribe = deviceBridge.subscribeTelemetry(update => {
       setTelemetry(prev => ({ ...prev, ...update }));
     });
-    return () => unsubscribe();
+    let active = true;
+    const refreshNativeStatus = async () => {
+      if (Capacitor.getPlatform() !== 'android' || document.visibilityState === 'hidden') return;
+      try {
+        const status = await androidDeviceActions.getStatus();
+        if (!active) return;
+        setTelemetry(prev => ({
+          ...prev,
+          batteryLevel: status.batteryLevel == null ? prev.batteryLevel : status.batteryLevel / 100,
+          isCharging: status.isCharging,
+          isOnline: status.isOnline,
+          networkType: status.networkType,
+        }));
+      } catch (error) {
+        console.warn('Native Android telemetry refresh unavailable.', error);
+      }
+    };
+    const refreshWhenVisible = () => { void refreshNativeStatus(); };
+    void refreshNativeStatus();
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      active = false;
+      unsubscribe();
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
   }, []);
 
   // Android uses the native foreground listener; other platforms keep Web Speech.
