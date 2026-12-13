@@ -49,7 +49,10 @@ export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
       if (initialized.ready) {
         const reply = await localBrainAdapter.generate('Reply in one short sentence confirming that MRUNEEL local inference is running without internet.');
         if (!reply.trim()) throw new Error('Local model initialized but returned an empty test response.');
-        setMessage('Model initialized and offline inference test passed: ' + reply.trim().slice(0, 320));
+        if (/local inference isn.?t running without internet|isn.?t running without internet/i.test(reply)) {
+          throw new Error('The local model replied with an offline-unavailable message. Runtime initialization succeeded, but the model response test failed.');
+        }
+        setMessage('Model initialized and returned a non-empty offline response: ' + reply.trim().slice(0, 320));
       } else {
         setMessage(initialized.message);
       }
@@ -69,8 +72,11 @@ export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
       if (!initialized.ready) throw new Error(initialized.message || 'Local engine did not initialize.');
       const reply = await localBrainAdapter.generate('Reply in one short sentence confirming that MRUNEEL local inference is running without internet.');
       if (!reply.trim()) throw new Error('The local model returned an empty response.');
+      if (/local inference isn.?t running without internet|isn.?t running without internet/i.test(reply)) {
+        throw new Error('The model returned an offline-unavailable message. The inference test failed despite runtime initialization.');
+      }
       await refresh();
-      setMessage('Offline inference test passed. Local model response: ' + reply.trim().slice(0, 320));
+      setMessage('Local inference returned a non-empty response: ' + reply.trim().slice(0, 320));
     } catch (error) {
       await refresh();
       setMessage(error instanceof Error ? error.message : 'Offline inference test failed.');
