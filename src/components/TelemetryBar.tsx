@@ -9,12 +9,15 @@ import {
   Globe,
   Volume2,
   VolumeX,
+  BrainCircuit,
 } from 'lucide-react';
 import { DeviceTelemetry, SupportedLanguage } from '../types/assistant';
 import { soundFx } from '../utils/audioSynthesizer';
 
 interface TelemetryBarProps {
   telemetry: DeviceTelemetry;
+  localBrainInstalled: boolean;
+  localBrainInitialized: boolean;
   language: SupportedLanguage;
   onLanguageChange: (lang: SupportedLanguage) => void;
   isTorchOn: boolean;
@@ -28,6 +31,8 @@ interface TelemetryBarProps {
 
 export const TelemetryBar: React.FC<TelemetryBarProps> = ({
   telemetry,
+  localBrainInstalled,
+  localBrainInitialized,
   language,
   onLanguageChange,
   isTorchOn,
@@ -139,6 +144,21 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
         >
           {soundEnabled ? <Volume2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> : <VolumeX className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-500" />}
         </button>
+
+        {/* Verified local model runtime status */}
+        <div
+          className={`flex items-center gap-0.5 px-1 py-0.5 rounded border font-mono text-[9px] sm:text-[10px] ${
+            localBrainInitialized
+              ? 'border-emerald-500/40 text-emerald-300'
+              : localBrainInstalled
+              ? 'border-amber-500/30 text-amber-300'
+              : 'border-zinc-700 text-zinc-500'
+          }`}
+          title={localBrainInitialized ? 'Local model runtime initialized in this app session' : localBrainInstalled ? 'Model file installed; runtime not initialized' : 'No local model installed; cloud or offline rules may be used'}
+        >
+          <BrainCircuit className="w-3 h-3" />
+          <span>{localBrainInitialized ? 'LOCAL READY' : localBrainInstalled ? 'MODEL' : 'LOCAL OFF'}</span>
+        </div>
 
         {/* Battery Telemetry */}
         <div

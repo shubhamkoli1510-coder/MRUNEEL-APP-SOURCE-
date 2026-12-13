@@ -32,7 +32,7 @@ import { executePlanStep } from './core/taskExecutor';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
 import { createMemoryCommandStore, getApprovedLocalMemoryContext, handleMemoryCommand } from './core/memoryCommands';
 import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
-import { localBrainAdapter } from './core/localBrainBridge';
+import { localBrainAdapter, type LocalBrainStatus } from './core/localBrainBridge';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -103,6 +103,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showCodingLab, setShowCodingLab] = useState<boolean>(false);
   const [showLocalBrain, setShowLocalBrain] = useState<boolean>(false);
+  const [localBrainStatus, setLocalBrainStatus] = useState<LocalBrainStatus | null>(null);
 
   // Conversation Log
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -158,6 +159,23 @@ export default function App() {
       document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, []);
+
+  // Keep the system dashboard honest about the local model's current process state.
+  useEffect(() => {
+    let active = true;
+    const refreshLocalBrainStatus = async () => {
+      const status = await localBrainAdapter.getStatus();
+      if (active) setLocalBrainStatus(status);
+    };
+    void refreshLocalBrainStatus();
+    window.addEventListener('focus', refreshLocalBrainStatus);
+    document.addEventListener('visibilitychange', refreshLocalBrainStatus);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshLocalBrainStatus);
+      document.removeEventListener('visibilitychange', refreshLocalBrainStatus);
+    };
+  }, [showLocalBrain]);
 
   // Android uses the native foreground listener; other platforms keep Web Speech.
   // The listener is armed only while unlocked and idle.
@@ -763,6 +781,8 @@ export default function App() {
       {/* Top Android Telemetry Bar */}
       <TelemetryBar
         telemetry={telemetry}
+        localBrainInstalled={Boolean(localBrainStatus?.modelInstalled)}
+        localBrainInitialized={Boolean(localBrainStatus?.initialized)}
         language={language}
         onLanguageChange={newLang => {
           setLanguage(newLang);
