@@ -345,7 +345,7 @@ export default function App() {
     // The model runs on-device only; no prompt is sent to a remote provider in this path.
     try {
       if (await localBrainAdapter.isAvailable()) {
-        const localContext = [MemoryManager.getMemoriesForPrompt(), getApprovedLocalMemoryContext()].filter(Boolean).join('\\n');
+        const localContext = [MemoryManager.getMemoriesForPrompt(), getApprovedLocalMemoryContext()].filter(Boolean).join('\n');
         const localPrompt = localContext
           ? `Personal context (private, local only):\n${localContext}\n\nUser message: ${queryText}`
           : queryText;
