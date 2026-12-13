@@ -14,6 +14,7 @@ interface LocalBrainPanelProps {
 export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
   const [status, setStatus] = useState<LocalBrainStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [message, setMessage] = useState('');
 
   const refresh = useCallback(async () => {
@@ -45,12 +46,36 @@ export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
       setMessage('Model verified. Initializing the on-device AI engine…');
       const initialized = await localBrainAdapter.initialize();
       await refresh();
-      setMessage(initialized.ready ? 'MRUNEEL Local Brain is installed and initialized on this phone.' : initialized.message);
+      if (initialized.ready) {
+        const reply = await localBrainAdapter.generate('Reply in one short sentence confirming that MRUNEEL local inference is running without internet.');
+        if (!reply.trim()) throw new Error('Local model initialized but returned an empty test response.');
+        setMessage('Model initialized and offline inference test passed: ' + reply.trim().slice(0, 320));
+      } else {
+        setMessage(initialized.message);
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Model import failed. No unverified model was activated.');
       await refresh();
     } finally {
       setBusy(false);
+    }
+  };
+
+  const runOfflineTest = async () => {
+    setTesting(true);
+    setMessage('Initializing the local runtime and running a real on-device inference test…');
+    try {
+      const initialized = await localBrainAdapter.initialize();
+      if (!initialized.ready) throw new Error(initialized.message || 'Local engine did not initialize.');
+      const reply = await localBrainAdapter.generate('Reply in one short sentence confirming that MRUNEEL local inference is running without internet.');
+      if (!reply.trim()) throw new Error('The local model returned an empty response.');
+      await refresh();
+      setMessage('Offline inference test passed. Local model response: ' + reply.trim().slice(0, 320));
+    } catch (error) {
+      await refresh();
+      setMessage(error instanceof Error ? error.message : 'Offline inference test failed.');
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -88,7 +113,8 @@ export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
         <button disabled={busy} onClick={importAndStart} className="w-full rounded-xl bg-sky-500/20 border border-sky-300/60 px-4 py-3 font-semibold text-sky-100 disabled:opacity-50">
           {busy ? 'Please wait…' : installed ? 'Verify / Re-import Model' : 'Import Model & Initialize Brain'}
         </button>
-        <button onClick={() => void refresh()} disabled={busy} className="w-full mt-2 rounded-xl border border-slate-600 px-4 py-2 text-sm text-slate-300 disabled:opacity-50">Refresh status</button>
+        {installed ? <button onClick={() => void runOfflineTest()} disabled={busy || testing} className="w-full mt-2 rounded-xl border border-emerald-400/50 px-4 py-3 text-sm text-emerald-200 disabled:opacity-50">{testing ? 'Testing local inference…' : 'Initialize & Test Offline Brain'}</button> : null}
+        <button onClick={() => void refresh()} disabled={busy || testing} className="w-full mt-2 rounded-xl border border-slate-600 px-4 py-2 text-sm text-slate-300 disabled:opacity-50">Refresh status</button>
         {message ? <p role="status" className="mt-3 text-xs leading-relaxed text-amber-200">{message}</p> : null}
         <p className="mt-4 text-[10px] text-slate-500">Gemma terms: https://ai.google.dev/gemma/terms</p>
       </section>
