@@ -103,6 +103,7 @@ public class NativeWakeWordPlugin extends Plugin {
     private int commandBusyRetries = 0;
     private int commandSessionId = 0;
     private boolean commandOnDevice = false;
+    private boolean commandSystemFallbackAttempted = false;
 
     private void listenForCommandOnMain(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
@@ -123,6 +124,7 @@ public class NativeWakeWordPlugin extends Plugin {
         }
         commandServerRetries = 0;
         commandBusyRetries = 0;
+        commandSystemFallbackAttempted = false;
         final int sessionId = ++commandSessionId;
         commandOnDevice = Build.VERSION.SDK_INT >= 31 &&
             SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
@@ -160,6 +162,16 @@ public class NativeWakeWordPlugin extends Plugin {
                         commandServerRetries = 0;
                         commandBusyRetries = 0;
                         mainHandler.postDelayed(() -> { if (sessionId == commandSessionId) startCommandAttempt(sessionId); }, 350);
+                        return;
+                    } else if (commandOnDevice && !commandSystemFallbackAttempted) {
+                        // On-device availability does not guarantee that this language is installed.
+                        // Retry the language list once with Android's system/network provider.
+                        commandOnDevice = false;
+                        commandSystemFallbackAttempted = true;
+                        commandLanguageIndex = 0;
+                        commandServerRetries = 0;
+                        commandBusyRetries = 0;
+                        mainHandler.postDelayed(() -> { if (sessionId == commandSessionId) startCommandAttempt(sessionId); }, 500);
                         return;
                     }
                 } else if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY &&

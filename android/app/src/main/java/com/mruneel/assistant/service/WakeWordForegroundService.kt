@@ -38,6 +38,7 @@ class WakeWordForegroundService : Service() {
     private var wakeWordTriggered = false
     private var serviceStarted = false
     private var onDeviceRecognizerSelected = false
+    private var systemProviderFallbackAttempted = false
     private val wakeLanguages = arrayOf("mr-IN", "hi-IN", "en-US")
     private var wakeLanguageIndex = 0
     private var restartAttempts = 0
@@ -107,6 +108,13 @@ class WakeWordForegroundService : Service() {
                             wakeLanguageIndex++
                             restartAttempts = 0
                             restartRecognizer(400L)
+                        } else if (onDeviceRecognizerSelected && !systemProviderFallbackAttempted) {
+                            // Device-level availability does not mean every language pack is installed.
+                            onDeviceRecognizerSelected = false
+                            systemProviderFallbackAttempted = true
+                            wakeLanguageIndex = 0
+                            restartAttempts = 0
+                            restartRecognizer(500L)
                         } else {
                             // Keep the service recoverable without hammering the provider.
                             restartRecognizer(5000L)
