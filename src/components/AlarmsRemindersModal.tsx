@@ -79,7 +79,7 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
         ? 'वेळ MRUNEEL मध्ये सेव्ह झाली; system alarm साठी Clock app वापरा.'
         : 'Time saved in MRUNEEL; use your Clock app to create a system alarm.');
     }
-    deviceBridge.sendNotification('MRUNEEL Alarm Saved', `${label} saved in MRUNEEL for `${newAlarm.time}`.`);
+    deviceBridge.sendNotification('MRUNEEL Alarm Saved', `${label} saved in MRUNEEL for ${newAlarm.time}.`);
   };
 
   const handleToggleAlarm = (id: string) => {
