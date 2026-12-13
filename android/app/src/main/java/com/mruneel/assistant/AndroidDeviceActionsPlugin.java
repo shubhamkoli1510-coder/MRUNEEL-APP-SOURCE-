@@ -14,8 +14,6 @@ import android.os.VibratorManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import java.util.ArrayList;
-import java.util.Calendar;
 
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -153,9 +151,7 @@ public class AndroidDeviceActionsPlugin extends Plugin {
         intent.putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour);
         intent.putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minute);
         intent.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label);
-        ArrayList<Integer> repeatDays = new ArrayList<>();
-        for (int day = Calendar.SUNDAY; day <= Calendar.SATURDAY; day++) repeatDays.add(day);
-        intent.putIntegerArrayListExtra(android.provider.AlarmClock.EXTRA_DAYS, repeatDays);
+        // No EXTRA_DAYS: create a one-time alarm by default; never silently make it daily.
         intent.putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false);
         try {
             if (intent.resolveActivity(getContext().getPackageManager()) == null) {
