@@ -32,6 +32,7 @@ public class NativeWakeWordPlugin extends Plugin {
     private static final String ACTION_WAKE_WORD = "com.mruneel.assistant.WAKE_WORD_DETECTED";
     private boolean receiverRegistered = false;
     private SpeechRecognizer commandRecognizer;
+    private final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     private final android.content.BroadcastReceiver wakeReceiver = new android.content.BroadcastReceiver() {
         @Override
@@ -91,6 +92,12 @@ public class NativeWakeWordPlugin extends Plugin {
 
     @PluginMethod
     public void listenForCommand(PluginCall call) {
+        // Capacitor plugin methods may execute off the Android UI thread.
+        // SpeechRecognizer creation and every lifecycle call must run on the main thread.
+        mainHandler.post(() -> listenForCommandOnMain(call));
+    }
+
+    private void listenForCommandOnMain(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
             call.reject("Microphone permission is required for voice commands.");
             return;
@@ -162,8 +169,10 @@ public class NativeWakeWordPlugin extends Plugin {
 
     @PluginMethod
     public void stopCommandListening(PluginCall call) {
-        stopCommandRecognizer();
-        call.resolve();
+        mainHandler.post(() -> {
+            stopCommandRecognizer();
+            call.resolve();
+        });
     }
 
     private void stopCommandRecognizer() {
@@ -202,7 +211,7 @@ public class NativeWakeWordPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        stopCommandRecognizer();
+        mainHandler.post(this::stopCommandRecognizer);
         if (receiverRegistered) {
             try {
                 getContext().unregisterReceiver(wakeReceiver);
