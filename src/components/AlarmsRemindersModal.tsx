@@ -43,6 +43,7 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
   // Form inputs
   const [alarmTime, setAlarmTime] = useState<string>('07:00');
   const [alarmLabel, setAlarmLabel] = useState<string>('');
+  const [alarmStatus, setAlarmStatus] = useState<string>('');
   const [reminderTitle, setReminderTitle] = useState<string>('');
   const [reminderDueAt, setReminderDueAt] = useState<string>(() => toLocalDateTimeInput(new Date(Date.now() + 2 * 60 * 60 * 1000)));
   const [reminderStatus, setReminderStatus] = useState<string>('');
@@ -52,7 +53,7 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
   if (!isOpen) return null;
 
   // Alarm actions
-  const handleAddAlarm = (e: React.FormEvent) => {
+  const handleAddAlarm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!alarmTime) return;
     soundFx.playAffirmative();
@@ -61,10 +62,24 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
     const newAlarm = MemoryManager.addAlarm(alarmTime, label);
     setAlarms(MemoryManager.getAlarms());
     setAlarmLabel('');
-    deviceBridge.sendNotification(
-      'MRUNEEL Alarm Saved',
-      `${label} saved in MRUNEEL for ${newAlarm.time}. Open your Clock app to create a system alarm.`
-    );
+    if (androidDeviceActions.isAndroid()) {
+      try {
+        const [hour, minute] = alarmTime.split(':').map(Number);
+        const result = await androidDeviceActions.requestSystemAlarm(hour, minute, label);
+        setAlarmStatus(result.awaitingUserConfirmation
+          ? (language === 'mr-IN' ? 'Clock उघडले आहे. गजर सेव्ह करण्यासाठी तिथे Confirm करा.' : 'Clock setup opened. Confirm there to save the system alarm.')
+          : (language === 'mr-IN' ? 'गजराची विनंती पाठवली.' : 'Alarm request sent.'));
+      } catch {
+        setAlarmStatus(language === 'mr-IN'
+          ? 'MRUNEEL मध्ये वेळ सेव्ह झाली; Android Clock मध्ये गजर वेगळा सेट करा.'
+          : 'Time saved in MRUNEEL; set the alarm separately in Android Clock.');
+      }
+    } else {
+      setAlarmStatus(language === 'mr-IN'
+        ? 'वेळ MRUNEEL मध्ये सेव्ह झाली; system alarm साठी Clock app वापरा.'
+        : 'Time saved in MRUNEEL; use your Clock app to create a system alarm.');
+    }
+    deviceBridge.sendNotification('MRUNEEL Alarm Saved', `${label} saved in MRUNEEL for `${newAlarm.time}`.`);
   };
 
   const handleToggleAlarm = (id: string) => {
@@ -254,6 +269,7 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
                     className="w-full bg-black/80 border border-amber-500/40 rounded-lg px-3 py-2 text-amber-200 text-xs focus:outline-none focus:border-amber-400"
                   />
                 </div>
+                {alarmStatus && <p role="status" className="text-[11px] text-amber-300/90">{alarmStatus}</p>}
                 <div className="flex justify-end pt-1">
                   <button
                     type="submit"
