@@ -87,6 +87,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
 
   const captureFrame = async () => {
     if (isProcessing) return;
+    if (!window.confirm('हा फोटो MRUNEEL च्या बाह्य Gemini Vision सर्व्हरकडे विश्लेषणासाठी पाठवला जाईल. पुढे पाठवायचा का?')) return;
     soundFx.playScanBlip();
     deviceBridge.vibrate([40, 30, 40]);
     setIsProcessing(true);
@@ -143,6 +144,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!window.confirm('हा फोटो MRUNEEL च्या बाह्य Gemini Vision सर्व्हरकडे विश्लेषणासाठी पाठवला जाईल. पुढे पाठवायचा का?')) {
+      e.target.value = '';
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = async () => {

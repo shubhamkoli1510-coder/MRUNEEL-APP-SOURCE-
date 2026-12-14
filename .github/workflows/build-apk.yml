@@ -2,7 +2,7 @@ name: Build Android APK (MRUNEEL)
 
 on:
   push:
-    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/mruneel-supabase-cloud-memory-phase1 ]
+    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/mruneel-supabase-cloud-memory-phase1, feature/mruneel-independent-local-brain-phase1 ]
   workflow_dispatch:
 
 jobs:
@@ -21,6 +21,64 @@ jobs:
 
       - name: Install Dependencies
         run: npm install --legacy-peer-deps
+
+      - name: Capture npm security audit (diagnostic only)
+        if: always()
+        run: |
+          set +e
+          npm audit --json > npm-audit.json
+          AUDIT_EXIT=$?
+          node -e "const fs=require('fs');const p='npm-audit.json';if(!fs.existsSync(p)){console.log('npm audit report unavailable');process.exit(0)};try{const a=JSON.parse(fs.readFileSync(p,'utf8'));console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, advisories:Object.entries(a.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==='string'?x:{name:x.name,title:x.title,url:x.url,range:x.range})}))},null,2))}catch(e){console.log('Could not parse npm audit report:',e.message)}"
+          echo "npm audit exit code: $AUDIT_EXIT (diagnostic only; does not fail the build)"
+          
+      - name: Upload npm security audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MRUNEEL-npm-security-audit
+          path: npm-audit.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Preview safe npm security fixes (dry run only)
+        if: always()
+        run: |
+          set +e
+          npm audit fix --dry-run --json --legacy-peer-deps > npm-audit-fix-preview.json
+          PREVIEW_EXIT=$?
+          node -e "const fs=require('fs');try{const a=JSON.parse(fs.readFileSync('npm-audit-fix-preview.json','utf8'));console.log(JSON.stringify({added:a.added,removed:a.removed,changed:a.changed,audit:a.audit?.metadata?.vulnerabilities,exitCode:process.env.PREVIEW_EXIT},null,2))}catch(e){console.log('Dry-run output captured; parser note:',e.message)}" 
+          echo "npm audit fix dry-run exit code: $PREVIEW_EXIT (no files are modified by this step)"
+          
+      - name: Upload npm security fix preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MRUNEEL-npm-security-fix-preview
+          path: npm-audit-fix-preview.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Apply compatible npm security fixes in CI workspace
+        if: always()
+        run: |
+          set +e
+          npm audit fix --legacy-peer-deps
+          FIX_EXIT=$?
+          npm audit --json > npm-audit-after-fix.json
+          AUDIT_EXIT=$?
+          node -e "const fs=require('fs');try{const a=JSON.parse(fs.readFileSync('npm-audit-after-fix.json','utf8'));console.log('Post-fix vulnerability counts:',JSON.stringify(a.metadata?.vulnerabilities||{}))}catch(e){console.log('Post-fix audit report unavailable:',e.message)}"
+          echo "npm audit fix exit code: $FIX_EXIT; post-fix audit exit code: $AUDIT_EXIT"
+          
+      - name: Upload post-fix lockfile and audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MRUNEEL-npm-security-fixed-lockfile
+          path: |
+            package-lock.json
+            npm-audit-after-fix.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Build Web App
         run: npm run build
@@ -61,6 +119,20 @@ jobs:
         run: |
           set -o pipefail
           gradle assembleRelease --stacktrace --info 2>&1 | tee gradle-build.log
+
+      - name: Verify APK signature and package identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT" || { echo "ERROR: Android SDK root is unavailable"; exit 1; }
+          BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -n "$BUILD_TOOLS" || { echo "ERROR: Android build-tools not found"; exit 1; }
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.mruneel.assistant.bluejarvis' versionCode='1' versionName='3.8.0'"
+          echo "SUCCESS: APK signature verified and package identity matches the production app."
 
       - name: Upload Gradle Diagnostic Log
         if: always()
