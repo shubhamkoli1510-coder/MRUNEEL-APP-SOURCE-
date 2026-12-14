@@ -35,6 +35,7 @@ import { formatResearchResponse, type ResearchSource } from './core/researchGrou
 import { localBrainAdapter, type LocalBrainStatus } from './core/localBrainBridge';
 import { solveMathOrLogic } from './utils/localMathAndReasoning';
 import { getLocalGeneralKnowledge } from './utils/localGeneralKnowledge';
+import { postApiJson } from './utils/apiClient';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -62,50 +63,6 @@ interface NativeWakeWordPlugin {
 }
 
 const NativeWakeWord = registerPlugin<NativeWakeWordPlugin>('NativeWakeWord');
-
-const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
-
-// Render Free services can sleep after 15 minutes and take about a minute to wake.
-// Retry one transient cold-start/provider failure instead of immediately dropping to offline mode.
-async function postApiJson(url: string, body: unknown): Promise<any> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(attempt === 0 ? 90_000 : 45_000),
-        body: JSON.stringify(body),
-      });
-      const raw = await response.text();
-      let data: any;
-      try {
-        data = raw ? JSON.parse(raw) : {};
-      } catch {
-        throw new Error('The AI server is starting or returned an unreadable response.');
-      }
-      if (!response.ok) {
-        const error = Object.assign(new Error(data.details || data.error || `AI server returned HTTP ${response.status}`), { retryable: response.status >= 500 });
-        if (attempt === 0 && response.status >= 500) {
-          lastError = error;
-          await new Promise(resolve => setTimeout(resolve, 1200));
-          continue;
-        }
-        throw error;
-      }
-      return data;
-    } catch (error) {
-      lastError = error;
-      if (attempt === 0 && (error as { retryable?: boolean } | null)?.retryable !== false) {
-        await new Promise(resolve => setTimeout(resolve, 1200));
-        continue;
-      }
-      throw error;
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error('AI server is unavailable.');
-}
-
 
 export default function App() {
   // Settings & Memory
