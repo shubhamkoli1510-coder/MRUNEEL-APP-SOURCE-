@@ -127,8 +127,18 @@ class WakeWordForegroundService : Service() {
                     SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
                     SpeechRecognizer.ERROR_NETWORK,
                     SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> {
-                        restartAttempts++
-                        restartRecognizer((2000L * restartAttempts).coerceAtMost(8000L))
+                        if (onDeviceRecognizerSelected && !systemProviderFallbackAttempted) {
+                            // The offline recognizer can be present without a downloaded
+                            // Marathi model. Fall back to the system provider once.
+                            onDeviceRecognizerSelected = false
+                            systemProviderFallbackAttempted = true
+                            wakeLanguageIndex = 0
+                            restartAttempts = 0
+                            restartRecognizer(500L)
+                        } else {
+                            restartAttempts++
+                            restartRecognizer((2000L * restartAttempts).coerceAtMost(8000L))
+                        }
                     }
                     else -> restartRecognizer(900L)
                 }
