@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/mruneel-independent-local-brain-phase1
+      - feature/mruneel-local-brain-port-current
   pull_request:
     branches:
       - main
