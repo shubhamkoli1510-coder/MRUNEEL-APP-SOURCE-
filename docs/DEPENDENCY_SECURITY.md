@@ -5,3 +5,5 @@ The GitHub Actions workflow `.github/workflows/dependency-security-audit.yml` au
 The Render build currently reports npm audit findings. Do not run a blind major-version upgrade in production.
 
 Audit reports should be reviewed for both production and development dependency trees; prioritize production-impacting critical/high advisories and apply only compatible fixes.
+
+Lockfile remediation uses npm's compatible security updates only; major-version upgrades remain a separate review.
