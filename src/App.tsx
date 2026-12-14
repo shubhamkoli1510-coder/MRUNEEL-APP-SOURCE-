@@ -69,8 +69,9 @@ export default function App() {
   const [settings, setSettings] = useState<AssistantSettings>(() => MemoryManager.getSettings());
   const [language, setLanguage] = useState<SupportedLanguage>(settings.defaultLanguage || 'mr-IN');
   const [isLocked, setIsLocked] = useState<boolean>(() => {
-    // Check if ?autostart=1 in query params to bypass lock in tests
-    if (typeof window !== 'undefined') {
+    // Test-only lock bypass is permitted in development builds only.
+    // Production APKs must never unlock from a URL/query parameter.
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('autostart') === '1') return false;
     }
