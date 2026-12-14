@@ -135,8 +135,8 @@ app.post('/api/gemini/chat', chatRateLimit, async (req: Request, res: Response) 
     // History, profile, personal memories and device telemetry stay on-device.
     const { message, language = 'mr-IN' } = req.body;
 
-    if (!message || typeof message !== 'string') {
-      res.status(400).json({ error: 'Message is required' });
+    if (typeof message !== 'string' || !message.trim() || message.length > 4000) {
+      res.status(400).json({ error: 'Message must contain 1–4000 characters.' });
       return;
     }
 
