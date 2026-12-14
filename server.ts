@@ -118,7 +118,7 @@ app.post('/api/gemini/research', researchRateLimit, async (req: Request, res: Re
     } | undefined;
     const sources = (metadata?.groundingChunks ?? []).flatMap((chunk) => {
       const uri = chunk.web?.uri;
-      if (!uri || !/^https:\\/\\//i.test(uri)) return [];
+      if (!uri || !uri.toLowerCase().startsWith('https://')) return [];
       return [{ title: chunk.web?.title || new URL(uri).hostname, url: uri }];
     }).filter((source, index, all) => all.findIndex((item) => item.url === source.url) === index).slice(0, 8);
     res.json({ text, sources, searchQueries: metadata?.webSearchQueries ?? [], provider: 'gemini-google-search', timestamp: Date.now() });
