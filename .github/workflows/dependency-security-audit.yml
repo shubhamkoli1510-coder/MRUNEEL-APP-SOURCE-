@@ -1,0 +1,58 @@
+name: MRUNEEL Dependency Security Audit
+
+on:
+  push:
+    branches:
+      - feature/mruneel-independent-local-brain-phase1
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  npm-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Apply non-breaking lockfile security fixes
+        run: npm audit fix --package-lock-only --legacy-peer-deps || true
+      - name: Commit compatible lockfile fixes
+        if: github.event_name == 'push'
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "fix: patch vulnerable transitive dependencies"
+            git push
+          fi
+      - name: Audit all dependencies
+        run: npm audit --json > npm-audit-full.json || true
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --json > npm-audit-production.json || true
+      - name: Print vulnerability details
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          for (const file of ['npm-audit-full.json', 'npm-audit-production.json']) {
+            const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+            console.log(file, JSON.stringify(report.metadata?.vulnerabilities ?? {}));
+            for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+              console.log(name, item.severity, 'direct=' + item.isDirect, 'fix=' + JSON.stringify(item.fixAvailable));
+            }
+          }
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MRUNEEL-Dependency-Audit
+          path: |
+            npm-audit-full.json
+            npm-audit-production.json
+            package-lock.json
+          retention-days: 3
