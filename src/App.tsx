@@ -85,7 +85,7 @@ async function postApiJson(url: string, body: unknown): Promise<any> {
         throw new Error('The AI server is starting or returned an unreadable response.');
       }
       if (!response.ok) {
-        const error = new Error(data.details || data.error || `AI server returned HTTP ${response.status}`);
+        const error = Object.assign(new Error(data.details || data.error || `AI server returned HTTP ${response.status}`), { retryable: response.status >= 500 });
         if (attempt === 0 && response.status >= 500) {
           lastError = error;
           await new Promise(resolve => setTimeout(resolve, 1200));
@@ -96,7 +96,7 @@ async function postApiJson(url: string, body: unknown): Promise<any> {
       return data;
     } catch (error) {
       lastError = error;
-      if (attempt === 0) {
+      if (attempt === 0 && (error as { retryable?: boolean } | null)?.retryable !== false) {
         await new Promise(resolve => setTimeout(resolve, 1200));
         continue;
       }
