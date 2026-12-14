@@ -66,7 +66,6 @@ function rateLimit(limit: number, windowMs: number, message: string) {
 const chatRateLimit = rateLimit(20, 60_000, 'Chat rate limit reached. Try again in a minute.');
 const researchRateLimit = rateLimit(8, 60_000, 'Research rate limit reached. Try again in a minute.');
 const visionRateLimit = rateLimit(5, 60_000, 'Vision rate limit reached. Try again in a minute.');
-const codingRateLimit = rateLimit(8, 60_000, 'Coding API rate limit reached. Try again in a minute.');
 
 // Initialize Gemini only when its server-side key exists.
 const ai = process.env.GEMINI_API_KEY
@@ -294,7 +293,7 @@ const CODING_REF = 'feature/mruneel-blue-jarvis-new-install';
 const CODING_PATH_ALLOWED = (value: unknown): value is string => typeof value === 'string' && value.length <= 180 && value.startsWith('src/') && !value.includes('..') && /^[A-Za-z0-9_./-]+$/.test(value) && !/(^|\/)(\.env[^/]*|secrets?[^/]*|.*\.(pem|p12|keystore|jks))$/i.test(value);
 function codingRateLimit(req: Request, res: Response): boolean { const key = req.ip || req.socket.remoteAddress || 'unknown'; const now = Date.now(); const last = codingRequestTimes.get(key) || 0; if (now - last < 5000) { res.status(429).json({ error: 'Coding Lab requests are limited to one every 5 seconds.' }); return false; } codingRequestTimes.set(key, now); if (codingRequestTimes.size > 1000) codingRequestTimes.clear(); return true; }
 
-app.post('/api/coding/repo-files', codingRateLimit, async (req: Request, res: Response) => {
+app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
   if (!codingRateLimit(req, res)) return;
   try {
     const paths = req.body?.paths;
@@ -316,7 +315,7 @@ app.post('/api/coding/repo-files', codingRateLimit, async (req: Request, res: Re
 });
 
 // Coding Lab: generate a reviewable proposal only. No GitHub writes or shell commands.
-app.post('/api/coding/plan', codingRateLimit, async (req: Request, res: Response) => {
+app.post('/api/coding/plan', async (req: Request, res: Response) => {
   if (!codingRateLimit(req, res)) return;
   try {
     if (!ai) { res.status(503).json({ error: 'Coding Lab AI is unavailable: Gemini is not configured.' }); return; }
