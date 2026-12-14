@@ -9,12 +9,20 @@ import {
   X,
   Volume2,
   Lock,
+  Smartphone,
+  ExternalLink,
+  AlertTriangle,
+  Flashlight,
+  Activity,
+  BatteryCharging,
 } from 'lucide-react';
 import { AssistantSettings, PersonalMemory, SupportedLanguage } from '../types/assistant';
 import { MemoryManager } from '../utils/memoryManager';
-import { saveNewPin } from '../utils/security';
+import { saveNewPin, isCustomPinConfigured } from '../utils/security';
 import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
+import { androidSettings } from '../utils/androidSettings';
+import { androidDeviceActions } from '../utils/androidDeviceActions';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -29,7 +37,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   onUpdateSettings,
 }) => {
-  const [activeTab, setActiveTab] = useState<'voice' | 'memory' | 'security'>('voice');
+  const [activeTab, setActiveTab] = useState<'voice' | 'memory' | 'security' | 'device'>('voice');
   const [memories, setMemories] = useState<PersonalMemory[]>(() => MemoryManager.getMemories());
 
   // Form states for memory
@@ -40,10 +48,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   // Security state
   const [newPinInput, setNewPinInput] = useState('');
   const [pinChangeMsg, setPinChangeMsg] = useState('');
+  const [nativeTorch, setNativeTorch] = useState(false);
+  const [deviceActionMsg, setDeviceActionMsg] = useState('');
+  const [deviceStatus, setDeviceStatus] = useState<{batteryLevel:number|null; isCharging:boolean; isOnline:boolean; networkType:string; musicVolume:number; musicVolumeMax:number} | null>(null);
 
   if (!isOpen) return null;
 
   const handleSettingChange = <K extends keyof AssistantSettings>(key: K, value: AssistantSettings[K]) => {
+    if (key === 'biometricLockEnabled' && value === true && !isCustomPinConfigured()) {
+      setPinChangeMsg('App lock सुरू करण्यापूर्वी नवीन PIN सेट कर. Default PIN सुरक्षित नाही.');
+      return;
+    }
     soundFx.playKeyClick();
     const updated = { ...settings, [key]: value };
     onUpdateSettings(updated);
@@ -134,6 +149,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             }`}
           >
             <Shield className="w-4 h-4" /> सुरक्षा व पिन
+          </button>
+          <button
+            onClick={() => { soundFx.playKeyClick(); setActiveTab('device'); }}
+            className={`flex-1 py-2.5 text-xs font-mono font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${activeTab === 'device' ? 'text-amber-300 border-b-2 border-amber-400 bg-amber-950/30' : 'text-amber-500/60 hover:text-amber-400'}`}
+          >
+            <Smartphone className="w-4 h-4" /> Device / Developer
           </button>
         </div>
 
@@ -234,8 +255,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="font-bold text-amber-300 font-mono">सहाय्यक स्विचेस (System Toggles)</div>
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="font-semibold text-amber-200">वेक वर्ड "मृणील" सक्रिय ठेवा</span>
-                    <p className="text-[11px] text-amber-500/60">Continuous background wake-word listening</p>
+                    <span className="font-semibold text-amber-200">Foreground wake word "मृणील"</span>
+                    <p className="text-[11px] text-amber-500/60">फक्त app foreground/idle असताना; screen-off background lifecycle अजून पूर्ण नाही</p>
                   </div>
                   <input
                     type="checkbox"
@@ -277,8 +298,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-4">
               <div className="p-3 bg-amber-950/20 border border-amber-500/20 rounded-xl text-xs text-amber-300">
                 <p>
-                  मृणील या स्मृती वापरून तुम्हाला वैयक्तिकृत उत्तरे देतो. ही माहिती थेट तुमच्या फोनमध्ये सुरक्षित साठवली जाते.
+                  मृणीलच्या स्मृती या डिव्हाइसवर साठतात. Cloud AI सोबत शेअर करणे स्वतंत्र परवानगीनेच सुरू होईल.
                 </p>
+              </div>
+              <div className="p-3 rounded-xl border border-amber-500/30 bg-black/70 text-xs text-amber-200 flex items-center justify-between gap-3">
+                <div>
+                  <strong className="text-amber-300">Cloud AI ला स्मृती पाठवण्याची परवानगी</strong>
+                  <p className="mt-1 text-[11px] text-amber-400/70">OFF असेल तर तुमच्या वैयक्तिक memory entries server ला पाठवल्या जाणार नाहीत. Default OFF.</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.cloudMemoryConsent}
+                  onChange={e => handleSettingChange('cloudMemoryConsent', e.target.checked)}
+                  aria-label="Allow personal memories to be sent to cloud AI"
+                  className="w-5 h-5 accent-amber-500 cursor-pointer shrink-0"
+                />
               </div>
 
               {/* Add Memory Form */}
@@ -349,6 +383,67 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
+          {/* TAB 4: ANDROID DEVICE / DEVELOPER CONTROLS */}
+          {activeTab === 'device' && (
+            <div className="space-y-3 text-xs text-amber-200">
+              <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-950/20 flex gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                <div>
+                  <strong className="text-amber-300">OS-controlled settings</strong>
+                  <p className="mt-1 text-amber-200/80">MRUNEEL फक्त Android Settings उघडतो. Permission, Developer Options, Accessibility किंवा special access स्वतःहून बदलत नाही. तिथे तू स्वतः निवड कर.</p>
+                </div>
+              </div>
+              <div className="p-3 rounded-xl hud-panel space-y-2">
+                <div className="font-bold text-amber-300 font-mono">Quick device actions (Android native)</div>
+                <p className="text-[11px] text-amber-400/70">खालील controls फक्त तू बटण दाबल्यावर चालतील. Torch साठी Camera permission मागितली जाऊ शकते.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => androidDeviceActions.openScreen('wifi').then(() => setDeviceActionMsg('Wi-Fi settings opened')).catch(e => setDeviceActionMsg(e?.message || 'Could not open Wi-Fi settings'))}
+                    className="p-2.5 rounded-lg border border-amber-500/30 bg-black/70 text-amber-200">📶 Wi-Fi settings</button>
+                  <button onClick={() => androidDeviceActions.openScreen('bluetooth').then(() => setDeviceActionMsg('Bluetooth settings opened')).catch(e => setDeviceActionMsg(e?.message || 'Could not open Bluetooth settings'))}
+                    className="p-2.5 rounded-lg border border-amber-500/30 bg-black/70 text-amber-200">ᛒ Bluetooth settings</button>
+                  <button onClick={() => androidDeviceActions.openScreen('settings').then(() => setDeviceActionMsg('Android Settings opened')).catch(e => setDeviceActionMsg(e?.message || 'Could not open Settings'))}
+                    className="p-2.5 rounded-lg border border-amber-500/30 bg-black/70 text-amber-200">⚙ Android Settings</button>
+                  <button onClick={() => androidDeviceActions.openScreen('camera').then(() => setDeviceActionMsg('Camera app opened')).catch(e => setDeviceActionMsg(e?.message || 'Could not open camera'))}
+                    className="p-2.5 rounded-lg border border-amber-500/30 bg-black/70 text-amber-200">📷 Camera app</button>
+                  <button onClick={() => androidDeviceActions.openScreen('dialer').then(() => setDeviceActionMsg('Dialer opened; no call placed')).catch(e => setDeviceActionMsg(e?.message || 'Could not open dialer'))}
+                    className="col-span-2 p-2.5 rounded-lg border border-amber-500/30 bg-black/70 text-amber-200">☎ Phone dialer (no call)</button>
+                  <button onClick={() => androidDeviceActions.setTorch(!nativeTorch).then(r => { setNativeTorch(r.enabled); setDeviceActionMsg(r.enabled ? 'Torch ON' : 'Torch OFF'); }).catch(e => setDeviceActionMsg(e?.message || 'Torch action failed'))}
+                    className="p-2.5 rounded-lg border border-amber-500/30 bg-black/70 text-amber-200 flex items-center justify-center gap-2"><Flashlight className="w-4 h-4"/>Torch {nativeTorch ? 'OFF' : 'ON'}</button>
+                  <button onClick={() => androidDeviceActions.vibrate(120).then(() => setDeviceActionMsg('Vibration triggered')).catch(e => setDeviceActionMsg(e?.message || 'Vibration failed'))}
+                    className="p-2.5 rounded-lg border border-amber-500/30 bg-black/70 text-amber-200">📳 Vibrate</button>
+                  <button onClick={() => androidDeviceActions.volumeDown().then(r => setDeviceActionMsg('Music volume: '+r.volume+'/'+r.max)).catch(e => setDeviceActionMsg(e?.message || 'Volume action failed'))}
+                    className="p-2.5 rounded-lg border border-amber-500/30 bg-black/70 text-amber-200">🔉 Volume −</button>
+                  <button onClick={() => androidDeviceActions.volumeUp().then(r => setDeviceActionMsg('Music volume: '+r.volume+'/'+r.max)).catch(e => setDeviceActionMsg(e?.message || 'Volume action failed'))}
+                    className="p-2.5 rounded-lg border border-amber-500/30 bg-black/70 text-amber-200">🔊 Volume +</button>
+                  <button onClick={() => androidDeviceActions.getStatus().then(r => { setDeviceStatus(r); setNativeTorch(r.torchEnabled); setDeviceActionMsg('Device status refreshed'); }).catch(e => setDeviceActionMsg(e?.message || 'Status unavailable'))}
+                    className="col-span-2 p-2.5 rounded-lg border border-amber-500/30 bg-black/70 text-amber-200 flex items-center justify-center gap-2"><Activity className="w-4 h-4"/>Read live device status</button>
+                </div>
+                {deviceActionMsg && <p className="text-emerald-300">{deviceActionMsg}</p>}
+                {deviceStatus && <div className="text-[11px] text-amber-200/80 grid grid-cols-2 gap-1 border-t border-amber-500/20 pt-2">
+                  <span>Battery: {deviceStatus.batteryLevel == null ? 'Unavailable' : deviceStatus.batteryLevel+'%'}</span>
+                  <span>Charging: {deviceStatus.isCharging ? 'Yes' : 'No'}</span>
+                  <span>Network: {deviceStatus.networkType} ({deviceStatus.isOnline ? 'Online' : 'Offline'})</span>
+                  <span>Music volume: {deviceStatus.musicVolume}/{deviceStatus.musicVolumeMax}</span>
+                </div>}
+              </div>
+              {[
+                { title: 'App permissions / App info', detail: 'Camera, microphone, location आणि app permissions तपासा', fn: androidSettings.openAppSettings },
+                { title: 'Developer Options', detail: 'USB debugging, animation scale व इतर developer settings (Android मध्ये आधी enable असणे आवश्यक)', fn: androidSettings.openDeveloperOptions },
+                { title: 'Accessibility settings', detail: 'Accessibility service सेटिंग्ज; MRUNEEL सध्या service enable करत नाही', fn: androidSettings.openAccessibilitySettings },
+                { title: 'Notification settings', detail: 'MRUNEEL notifications परवानगी / channel व्यवस्थापन', fn: androidSettings.openNotificationSettings },
+                { title: 'Battery optimization', detail: 'Background battery restrictions पाहा; exemption स्वतः मंजूर कर', fn: androidSettings.openBatterySettings },
+                { title: 'Voice input settings', detail: 'Voice input settings; default assistant selection may vary by Android version', fn: androidSettings.openAssistantSettings },
+                { title: 'Exact alarms', detail: 'Exact alarm special access (Android 12+)', fn: androidSettings.openExactAlarmSettings },
+              ].map(item => (
+                <button key={item.title} onClick={() => item.fn().catch(err => window.alert(err?.message || 'Settings उघडता आले नाही'))}
+                  className="w-full text-left p-3 rounded-xl bg-black/60 border border-amber-500/20 hover:border-amber-400/50 flex items-center justify-between gap-3">
+                  <div><div className="font-bold text-amber-300">{item.title}</div><p className="mt-1 text-amber-400/70">{item.detail}</p></div>
+                  <ExternalLink className="w-4 h-4 shrink-0 text-amber-400" />
+                </button>
+              ))}
+              <p className="text-[11px] text-amber-500/60">Developer controls म्हणजे unrestricted access नाही. USB debugging आणि system-level control enable केल्याने security risk वाढू शकतो; गरज असेल तेव्हाच वापर.</p>
+            </div>
+          )}
           {/* TAB 3: SECURITY */}
           {activeTab === 'security' && (
             <div className="space-y-4 text-xs text-amber-200">
@@ -359,7 +454,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <form onSubmit={handleUpdatePin} className="space-y-3">
                   <p className="text-[11px] text-amber-400/80">
-                    सध्याचा डीफॉल्ट पिन: <strong>1234</strong>. नवीन ४-अंकी गुप्त पिन सेट करा.
+                    सध्याचा default PIN बदलून स्वतःचा PIN सेट करा. App lock सुरू करण्यापूर्वी custom PIN आवश्यक आहे.
                   </p>
                   <div className="flex gap-2">
                     <input
@@ -388,8 +483,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="font-bold text-amber-300 font-mono">बायोमेट्रिक ऑटो-लॉक</div>
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="font-semibold text-amber-200">अॅप सुरू करताना सुरक्षा लॉक विचारा</span>
-                    <p className="text-[11px] text-amber-500/60">Require PIN or Biometrics on app launch</p>
+                    <span className="font-semibold text-amber-200">अॅप सुरू करताना PIN सुरक्षा लॉक विचारा</span>
+                    <p className="text-[11px] text-amber-500/60">Require PIN on app launch; biometric unlock is not implemented yet</p>
                   </div>
                   <input
                     type="checkbox"
