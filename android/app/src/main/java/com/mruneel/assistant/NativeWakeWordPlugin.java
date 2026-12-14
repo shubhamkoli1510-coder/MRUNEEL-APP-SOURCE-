@@ -182,6 +182,23 @@ public class NativeWakeWordPlugin extends Plugin {
                     stopCommandRecognizer();
                     mainHandler.postDelayed(() -> { if (sessionId == commandSessionId) startCommandAttempt(sessionId); }, delay);
                     return;
+                } else if ((error == SpeechRecognizer.ERROR_NETWORK ||
+                    error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ||
+                    error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED) &&
+                    commandOnDevice && !commandSystemFallbackAttempted) {
+                    // The on-device service may exist while the requested language model is
+                    // absent or unavailable. Try Android's online/system provider before
+                    // reporting a network error to the user.
+                    commandOnDevice = false;
+                    commandSystemFallbackAttempted = true;
+                    commandLanguageIndex = 0;
+                    commandServerRetries = 0;
+                    commandBusyRetries = 0;
+                    stopCommandRecognizer();
+                    mainHandler.postDelayed(() -> {
+                        if (sessionId == commandSessionId) startCommandAttempt(sessionId);
+                    }, 500L);
+                    return;
                 } else if (error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED &&
                     commandServerRetries < 2) {
                     commandServerRetries++;
