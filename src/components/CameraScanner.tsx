@@ -133,6 +133,11 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 18 * 1024 * 1024) {
+      setCameraError('फोटो 18 MB पेक्षा लहान निवड. मोठा फोटो server कडे पाठवता येणार नाही.');
+      e.target.value = '';
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = async () => {
