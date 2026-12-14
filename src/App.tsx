@@ -588,6 +588,7 @@ export default function App() {
             conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
           },
           personalMemories: settings.cloudMemoryConsent ? memories : '',
+          cloudMemoryConsent: settings.cloudMemoryConsent === true,
           telemetry: {
             batteryLevel: telemetry.batteryLevel,
             networkType: telemetry.networkType,
