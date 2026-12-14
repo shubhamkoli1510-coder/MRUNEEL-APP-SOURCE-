@@ -64,6 +64,8 @@ interface NativeWakeWordPlugin {
 
 const NativeWakeWord = registerPlugin<NativeWakeWordPlugin>('NativeWakeWord');
 
+const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
+
 export default function App() {
   // Settings & Memory
   const [settings, setSettings] = useState<AssistantSettings>(() => MemoryManager.getSettings());
