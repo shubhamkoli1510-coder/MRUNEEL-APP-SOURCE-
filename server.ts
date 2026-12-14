@@ -199,7 +199,7 @@ app.post('/api/gemini/chat', chatRateLimit, async (req: Request, res: Response) 
         : 'unavailable';
     const networkStatus =
       safeTelemetry.networkType && safeTelemetry.networkType !== 'UNAVAILABLE'
-        ? telemetry.networkType
+        ? String(safeTelemetry.networkType).slice(0, 30)
         : 'unavailable';
 
     const systemInstruction = `
