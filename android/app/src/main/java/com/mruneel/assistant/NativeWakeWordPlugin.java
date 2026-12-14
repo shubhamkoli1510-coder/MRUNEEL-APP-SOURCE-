@@ -190,10 +190,10 @@ public class NativeWakeWordPlugin extends Plugin {
                     !commandOnDevice && !commandSystemFallbackAttempted &&
                     Build.VERSION.SDK_INT >= 31 &&
                     SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
-                    // The on-device service may exist while the requested language model is
-                    // absent or unavailable. Try Android's online/system provider before
-                    // reporting a network error to the user.
-                    commandOnDevice = false;
+                    // Network failures must switch to Android's on-device recognizer.
+                    // The previous implementation accidentally recreated the system
+                    // recognizer here, causing repeated network errors when offline.
+                    commandOnDevice = true;
                     commandSystemFallbackAttempted = true;
                     commandLanguageIndex = 0;
                     commandServerRetries = 0;
