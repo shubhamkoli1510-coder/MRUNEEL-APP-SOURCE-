@@ -126,8 +126,9 @@ public class NativeWakeWordPlugin extends Plugin {
         commandBusyRetries = 0;
         commandSystemFallbackAttempted = false;
         final int sessionId = ++commandSessionId;
-        commandOnDevice = Build.VERSION.SDK_INT >= 31 &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
+        // Prefer Android's system provider online for stronger multilingual decoding.
+        // If language support or network fails, retry once with on-device recognition.
+        commandOnDevice = false;
         try {
             stopCommandRecognizer();
             startCommandAttempt(sessionId);
@@ -163,10 +164,11 @@ public class NativeWakeWordPlugin extends Plugin {
                         commandBusyRetries = 0;
                         mainHandler.postDelayed(() -> { if (sessionId == commandSessionId) startCommandAttempt(sessionId); }, 350);
                         return;
-                    } else if (commandOnDevice && !commandSystemFallbackAttempted) {
-                        // On-device availability does not guarantee that this language is installed.
-                        // Retry the language list once with Android's system/network provider.
-                        commandOnDevice = false;
+                    } else if (!commandOnDevice && !commandSystemFallbackAttempted &&
+                        Build.VERSION.SDK_INT >= 31 &&
+                        SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
+                        // The system provider has no compatible language pack; try on-device once.
+                        commandOnDevice = true;
                         commandSystemFallbackAttempted = true;
                         commandLanguageIndex = 0;
                         commandServerRetries = 0;
@@ -185,7 +187,9 @@ public class NativeWakeWordPlugin extends Plugin {
                 } else if ((error == SpeechRecognizer.ERROR_NETWORK ||
                     error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ||
                     error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED) &&
-                    commandOnDevice && !commandSystemFallbackAttempted) {
+                    !commandOnDevice && !commandSystemFallbackAttempted &&
+                    Build.VERSION.SDK_INT >= 31 &&
+                    SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
                     // The on-device service may exist while the requested language model is
                     // absent or unavailable. Try Android's online/system provider before
                     // reporting a network error to the user.
