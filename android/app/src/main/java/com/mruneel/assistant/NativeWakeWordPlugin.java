@@ -229,8 +229,28 @@ public class NativeWakeWordPlugin extends Plugin {
         recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
         recognitionIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
         recognitionIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-        recognitionIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
         recognitionIntent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
+
+        // Android 14+ providers can detect language changes during a single utterance.
+        // This helps Marathi/Hindi/English code-switching instead of forcing Marathi-only
+        // decoding for the entire command. Older providers safely ignore these extras.
+        if (Build.VERSION.SDK_INT >= 34) {
+            ArrayList<String> allowedLanguages = new ArrayList<>();
+            allowedLanguages.add("mr-IN");
+            allowedLanguages.add("hi-IN");
+            allowedLanguages.add("en-IN");
+            allowedLanguages.add("en-US");
+            recognitionIntent.putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true);
+            recognitionIntent.putStringArrayListExtra(
+                "android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES",
+                allowedLanguages
+            );
+        }
+
+        // Give the recognizer a little more time to capture a natural spoken phrase.
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1200L);
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L);
         commandRecognizer.startListening(recognitionIntent);
     }
 
