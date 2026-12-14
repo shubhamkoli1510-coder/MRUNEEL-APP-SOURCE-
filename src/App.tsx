@@ -62,7 +62,50 @@ interface NativeWakeWordPlugin {
 }
 
 const NativeWakeWord = registerPlugin<NativeWakeWordPlugin>('NativeWakeWord');
+
 const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
+
+// Render Free services can sleep after 15 minutes and take about a minute to wake.
+// Retry one transient cold-start/provider failure instead of immediately dropping to offline mode.
+async function postApiJson(url: string, body: unknown): Promise<any> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(attempt === 0 ? 90_000 : 45_000),
+        body: JSON.stringify(body),
+      });
+      const raw = await response.text();
+      let data: any;
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        throw new Error('The AI server is starting or returned an unreadable response.');
+      }
+      if (!response.ok) {
+        const error = new Error(data.details || data.error || `AI server returned HTTP ${response.status}`);
+        if (attempt === 0 && response.status >= 500) {
+          lastError = error;
+          await new Promise(resolve => setTimeout(resolve, 1200));
+          continue;
+        }
+        throw error;
+      }
+      return data;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 0) {
+        await new Promise(resolve => setTimeout(resolve, 1200));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('AI server is unavailable.');
+}
+
 
 export default function App() {
   // Settings & Memory
@@ -399,13 +442,10 @@ export default function App() {
         return;
       }
       try {
-        const res = await fetch(`${API_BASE_URL}/api/gemini/research`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(45000),
-          body: JSON.stringify({ message: queryText, language }),
+        const data = await postApiJson(`${API_BASE_URL}/api/gemini/research`, {
+          message: queryText,
+          language,
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.details || data.error || 'Research request failed');
         const sources = Array.isArray(data.sources) ? data.sources as ResearchSource[] : [];
         const answer = typeof data.text === 'string' ? data.text : 'Research provider returned no answer.';
         const searchQueries = Array.isArray(data.searchQueries) ? data.searchQueries.filter((q: unknown): q is string => typeof q === 'string') : [];
@@ -538,31 +578,21 @@ export default function App() {
       // Online Gemini Endpoint
       try {
         const memories = MemoryManager.getMemoriesForPrompt();
-        const res = await fetch(`${API_BASE_URL}/api/gemini/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(28000),
-          body: JSON.stringify({
-            message: queryText,
-            history: messages,
-            language,
-            userProfile: {
-              name: settings.userName || '',
-              honorific: settings.honorific || '',
-              conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
-            },
-            personalMemories: settings.cloudMemoryConsent ? memories : '',
-            telemetry: {
-              batteryLevel: telemetry.batteryLevel,
-              networkType: telemetry.networkType,
-            },
-          }),
+        const data = await postApiJson(`${API_BASE_URL}/api/gemini/chat`, {
+          message: queryText,
+          history: messages,
+          language,
+          userProfile: {
+            name: settings.userName || '',
+            honorific: settings.honorific || '',
+            conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
+          },
+          personalMemories: settings.cloudMemoryConsent ? memories : '',
+          telemetry: {
+            batteryLevel: telemetry.batteryLevel,
+            networkType: telemetry.networkType,
+          },
         });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.details || data.error || 'Server processing error');
-        }
 
         const replyText = typeof data.text === 'string' ? data.text.trim() : '';
         if (!replyText) throw new Error('Cloud AI returned an empty answer');
