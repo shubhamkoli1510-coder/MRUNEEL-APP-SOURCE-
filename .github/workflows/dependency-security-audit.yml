@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Apply non-breaking lockfile security fixes
+        run: npm audit fix --package-lock-only --legacy-peer-deps || true
       - name: Audit all dependencies
         run: npm audit --json > npm-audit-full.json || true
       - name: Audit production dependencies
@@ -42,4 +44,5 @@ jobs:
           path: |
             npm-audit-full.json
             npm-audit-production.json
+            package-lock.json
           retention-days: 3
