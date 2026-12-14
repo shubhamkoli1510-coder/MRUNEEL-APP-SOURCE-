@@ -44,10 +44,11 @@ const apiRateBuckets = new Map<string, { count: number; resetAt: number }>();
 function rateLimit(limit: number, windowMs: number, message: string) {
   return (req: Request, res: Response, next: NextFunction) => {
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const key = `${req.path}:${ip}`;
     const now = Date.now();
-    const bucket = apiRateBuckets.get(ip);
+    const bucket = apiRateBuckets.get(key);
     if (!bucket || bucket.resetAt <= now) {
-      apiRateBuckets.set(ip, { count: 1, resetAt: now + windowMs });
+      apiRateBuckets.set(key, { count: 1, resetAt: now + windowMs });
     } else if (bucket.count >= limit) {
       res.status(429).json({ error: message });
       return;
@@ -55,8 +56,8 @@ function rateLimit(limit: number, windowMs: number, message: string) {
       bucket.count += 1;
     }
     if (apiRateBuckets.size > 5000) {
-      for (const [key, value] of apiRateBuckets) {
-        if (value.resetAt <= now) apiRateBuckets.delete(key);
+      for (const [bucketKey, value] of apiRateBuckets) {
+        if (value.resetAt <= now) apiRateBuckets.delete(bucketKey);
       }
     }
     next();
