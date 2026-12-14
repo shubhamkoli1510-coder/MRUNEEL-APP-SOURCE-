@@ -252,9 +252,9 @@ SELF-IMPROVEMENT FEEDBACK
     if (safeHistory.length > 0) {
       const recent = safeHistory
         .map((item: any) => `${item.sender === 'user' ? 'User' : 'MRUNEEL'}: ${item.text}`)
-        .join('\\n');
+        .join('\n');
       if (recent.trim()) {
-        promptToSend = `Recent conversation context:\\n${recent}\\n\\nUser Question:\\n${message.trim()}`;
+        promptToSend = `Recent conversation context:\n${recent}\n\nUser Question:\n${message.trim()}`;
       }
     }
 
@@ -477,7 +477,7 @@ app.post('/api/coding/plan', async (req: Request, res: Response) => {
       '',
       'SOURCE FILES:',
       JSON.stringify(safeFiles),
-    ].join('\\n');
+    ].join('\n');
 
     const response = await ai.models.generateContent({
       model: 'gemini-3.1-flash-lite',
