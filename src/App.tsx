@@ -299,12 +299,12 @@ export default function App() {
       return;
     }
 
-    // Coding intents open the proposal-only Coding Lab; no automatic source mutation.
+    // Coding intents open Coding Lab. Repo reads are automatic; code changes remain reviewable proposals only.
     if (agentTurn.route.decision.intent === 'coding') {
       setShowCodingLab(true);
       const codingNotice = language === 'mr-IN'
-        ? 'Coding Lab उघडलं. बदलाचा प्रस्ताव तयार करण्यासाठी संबंधित file path आणि source code तिथे दे. मी repository आपोआप बदलत नाही.'
-        : 'Coding Lab opened. Provide the exact file path and source there to generate a reviewable proposal. Repository files are not changed automatically.';
+        ? 'Coding Lab उघडलं. तिथे task लिही आणि GitHub मधून source files वाच असा पर्याय वापर—source code हाताने paste करायची गरज नाही. सध्या JARVIS प्रस्ताव आणि reviewable patch तयार करू शकतो; स्वतःहून commit, push किंवा app update करत नाही.'
+        : 'Coding Lab opened. Enter the coding task and fetch source files from GitHub; you do not need to paste source manually. JARVIS can create a reviewable patch proposal, but it does not yet commit, push, or update the installed app automatically.';
       const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: codingNotice, language, timestamp: Date.now(), actionsTaken: ['Coding Lab opened', 'Proposal-only; no files changed'] };
       setMessages(prev => [...prev, reply]);
       setAssistantState('speaking');
