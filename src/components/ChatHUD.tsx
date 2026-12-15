@@ -79,7 +79,7 @@ export const ChatHUD: React.FC<ChatHUDProps> = ({
       <div className="px-3 py-1.5 bg-amber-950/30 border-b border-amber-500/20 flex items-center justify-between text-[11px] font-mono text-amber-300 select-none">
         <div className="flex items-center gap-1.5">
           <Bot className="w-3.5 h-3.5 text-amber-400" />
-          <span>MRUNEEL CONVERSATIONAL HUD</span>
+          <span>JARVIS CONVERSATIONAL HUD</span>
         </div>
         <span className="text-amber-500/70">{messages.length} संदेश</span>
       </div>
@@ -91,8 +91,8 @@ export const ChatHUD: React.FC<ChatHUDProps> = ({
             <Sparkles className="w-8 h-8 text-amber-500/40 mb-2 animate-pulse" />
             <p className="text-xs">
               {language === 'mr-IN'
-                ? 'मी मृणील. बोला किंवा खालील कमांड निवडा.'
-                : 'MRUNEEL core ready. Speak or enter command.'}
+                ? 'मी जार्विस. बोला किंवा खालील कमांड निवडा.'
+                : 'JARVIS core ready. Speak or enter command.'}
             </p>
           </div>
         ) : (
@@ -215,10 +215,10 @@ export const ChatHUD: React.FC<ChatHUDProps> = ({
           onChange={e => setInputText(e.target.value)}
           placeholder={
             language === 'mr-IN'
-              ? 'मृणीलला संदेश पाठवा किंवा विचारा...'
+              ? 'जार्विसला संदेश पाठवा किंवा विचारा...'
               : language === 'hi-IN'
-              ? 'मृणील से कुछ पूछें या आदेश दें...'
-              : 'Type command for MRUNEEL...'
+              ? 'जार्विस से कुछ पूछें या आदेश दें...'
+              : 'Type command for JARVIS...'
           }
           className="flex-1 bg-zinc-950/80 border border-amber-500/25 rounded-lg px-3 py-1.5 text-xs text-amber-100 placeholder:text-amber-500/40 focus:outline-none focus:border-amber-400 transition-colors"
         />
