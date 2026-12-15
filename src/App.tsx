@@ -117,8 +117,8 @@ export default function App() {
       sender: 'mruneel',
       text:
         settings.defaultLanguage === 'mr-IN'
-          ? `हा बछा, मी इथंच आहे, बोल! "मृणील" म्हणा किंवा कोरवर टॅप करा.`
-          : `MRUNEEL ready. Say "Mruneel" or tap the core. Phone actions depend on supported integrations and permissions.`,
+          ? `हा बछा, मी इथंच आहे, बोल! "जार्विस" म्हणा किंवा कोरवर टॅप करा.`
+          : `JARVIS ready. Say "Jarvis" or tap the core. Phone actions depend on supported integrations and permissions.`,
       language: settings.defaultLanguage,
       timestamp: Date.now(),
     },
@@ -326,10 +326,10 @@ export default function App() {
     let deterministicText = mathResult?.spokenResponse || localFact?.answer || '';
     if (!deterministicText && asksIdentity) {
       deterministicText = language === 'mr-IN'
-        ? 'मी MRUNEEL आहे — तुझा AI सहाय्यक. मी प्रश्नांची उत्तरं देऊ शकतो, गणित सोडवू शकतो, उपलब्ध माहिती समजावू शकतो आणि परवानगी असलेल्या फोनच्या सुविधा वापरण्यात मदत करू शकतो.'
+        ? 'मी JARVIS आहे — तुझा AI सहाय्यक. मी प्रश्नांची उत्तरं देऊ शकतो, गणित सोडवू शकतो, उपलब्ध माहिती समजावू शकतो आणि परवानगी असलेल्या फोनच्या सुविधा वापरण्यात मदत करू शकतो.'
         : language === 'hi-IN'
-          ? 'मैं MRUNEEL हूँ — आपका AI सहायक। मैं सवालों के जवाब दे सकता हूँ, गणित हल कर सकता हूँ और उपलब्ध फोन सुविधाओं में मदद कर सकता हूँ।'
-          : 'I am MRUNEEL, your AI assistant. I can answer questions, solve calculations, explain information, and help with supported phone features.';
+          ? 'मैं JARVIS हूँ — आपका AI सहायक। मैं सवालों के जवाब दे सकता हूँ, गणित हल कर सकता हूँ और उपलब्ध फोन सुविधाओं में मदद कर सकता हूँ।'
+          : 'I am JARVIS, your AI assistant. I can answer questions, solve calculations, explain information, and help with supported phone features.';
     } else if (!deterministicText && asksCapabilities) {
       deterministicText = language === 'mr-IN'
         ? 'मी प्रश्नांची उत्तरं, गणित, सामान्य ज्ञान, भाषांतर, लेखन, नोट्स, रिमाइंडर, अलार्मसाठी मदत आणि उपलब्ध Android सुविधा हाताळू शकतो. कॅमेरा व व्हॉइस सुविधा परवानग्या आणि फोनच्या सपोर्टवर अवलंबून आहेत. इंटरनेटशिवाय स्थानिक AI ची क्षमता मर्यादित असू शकते.'
@@ -454,7 +454,7 @@ export default function App() {
         }
       }
     } catch (error) {
-      console.warn('MRUNEEL Local Brain unavailable; continuing with existing provider routing:', error);
+      console.warn('JARVIS Local Brain unavailable; continuing with existing provider routing:', error);
     }
 
       // Execute Autonomous Offline Engine with conversational & emotional intelligence
@@ -499,7 +499,7 @@ export default function App() {
         }
       } else if (offlineResult.type === 'SET_ALARM') {
         const time = (offlineResult.payload?.time as string) || '07:00';
-        const label = (offlineResult.payload?.label as string) || 'MRUNEEL गजर';
+        const label = (offlineResult.payload?.label as string) || 'JARVIS गजर';
         MemoryManager.addAlarm(time, label);
       } else if (offlineResult.type === 'ADD_NOTE') {
         const content = (offlineResult.payload?.content as string) || queryText;
@@ -910,7 +910,7 @@ export default function App() {
           {/* 5. Autonomous Coding Lab */}
           <button
             onClick={() => { soundFx.playKeyClick(); setShowCodingLab(true); }}
-            aria-label="Open MRUNEEL Coding Lab"
+            aria-label="Open JARVIS Coding Lab"
             className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-zinc-950/80 border border-emerald-500/30 hover:border-emerald-400 active:scale-95 transition-all cursor-pointer group"
           >
             <Code2 className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
@@ -920,7 +920,7 @@ export default function App() {
           {/* On-device Local AI Brain */}
           <button
             onClick={() => { soundFx.playKeyClick(); setShowLocalBrain(true); }}
-            aria-label="Open MRUNEEL On-device Local AI Brain"
+            aria-label="Open JARVIS On-device Local AI Brain"
             className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-zinc-950/80 border border-sky-500/30 hover:border-sky-400 active:scale-95 transition-all cursor-pointer group"
           >
             <BrainCircuit className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
