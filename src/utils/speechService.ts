@@ -77,28 +77,11 @@ class SpeechService {
   }
 
   /**
-   * Check if transcript matches wake word "Mruneel" in English, Marathi or Hindi phonetics
+   * Check if transcript matches the JARVIS wake word in supported language phonetics
    */
   public checkWakeWordMatch(transcript: string): boolean {
     const clean = transcript.toLowerCase().trim();
-    const wakePatterns = [
-      'mruneel',
-      'mrunil',
-      'marunil',
-      'mrunal',
-      'mrunal',
-      'runeel',
-      'मृणील',
-      'मृणाल',
-      'म्रुनील',
-      'मरुनिल',
-      'मृणिल',
-      'हे मृणील',
-      'hey mruneel',
-      'hi mruneel',
-      'ok mruneel',
-      'jarvis'
-    ];
+    const wakePatterns = [\n      "jarvis",\n      "jarvis assistant",\n      "जार्विस",\n      "जार्वीस",\n      "जारविस",\n      "जार्विस असिस्टंट"\n    ];
     return wakePatterns.some(pattern => clean.includes(pattern));
   }
 
@@ -136,7 +119,7 @@ class SpeechService {
 
             // Extract any trailing command spoken immediately after the wake word
             let extractedCommand = transcript;
-            const wakePatterns = ['mruneel', 'mrunil', 'मृणील', 'म्रुनील', 'jarvis'];
+            const wakePatterns = ['jarvis', 'जार्विस', 'जार्वीस', 'जारविस'];
             for (const p of wakePatterns) {
               const idx = extractedCommand.toLowerCase().indexOf(p);
               if (idx !== -1) {
