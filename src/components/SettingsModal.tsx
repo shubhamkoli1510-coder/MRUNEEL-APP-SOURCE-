@@ -104,7 +104,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="flex items-center gap-2">
             <Settings className="w-5 h-5 text-amber-400" />
             <h2 className="font-mono text-sm tracking-wider text-amber-300 font-bold">
-              MRUNEEL CONFIGURATION & MEMORY
+              JARVIS CONFIGURATION & MEMORY
             </h2>
           </div>
           <button
@@ -255,7 +255,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="font-bold text-amber-300 font-mono">सहाय्यक स्विचेस (System Toggles)</div>
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="font-semibold text-amber-200">Foreground wake word "मृणील"</span>
+                    <span className="font-semibold text-amber-200">Foreground wake word "जार्विस"</span>
                     <p className="text-[11px] text-amber-500/60">फक्त app foreground/idle असताना; screen-off background lifecycle अजून पूर्ण नाही</p>
                   </div>
                   <input
@@ -298,7 +298,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-4">
               <div className="p-3 bg-amber-950/20 border border-amber-500/20 rounded-xl text-xs text-amber-300">
                 <p>
-                  मृणीलच्या स्मृती या डिव्हाइसवर साठतात. Cloud AI सोबत शेअर करणे स्वतंत्र परवानगीनेच सुरू होईल.
+                  जार्विसच्या स्मृती या डिव्हाइसवर साठतात. Cloud AI सोबत शेअर करणे स्वतंत्र परवानगीनेच सुरू होईल.
                 </p>
               </div>
               <div className="p-3 rounded-xl border border-amber-500/30 bg-black/70 text-xs text-amber-200 flex items-center justify-between gap-3">
@@ -390,7 +390,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                 <div>
                   <strong className="text-amber-300">OS-controlled settings</strong>
-                  <p className="mt-1 text-amber-200/80">MRUNEEL फक्त Android Settings उघडतो. Permission, Developer Options, Accessibility किंवा special access स्वतःहून बदलत नाही. तिथे तू स्वतः निवड कर.</p>
+                  <p className="mt-1 text-amber-200/80">JARVIS फक्त Android Settings उघडतो. Permission, Developer Options, Accessibility किंवा special access स्वतःहून बदलत नाही. तिथे तू स्वतः निवड कर.</p>
                 </div>
               </div>
               <div className="p-3 rounded-xl hud-panel space-y-2">
@@ -429,8 +429,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {[
                 { title: 'App permissions / App info', detail: 'Camera, microphone, location आणि app permissions तपासा', fn: androidSettings.openAppSettings },
                 { title: 'Developer Options', detail: 'USB debugging, animation scale व इतर developer settings (Android मध्ये आधी enable असणे आवश्यक)', fn: androidSettings.openDeveloperOptions },
-                { title: 'Accessibility settings', detail: 'Accessibility service सेटिंग्ज; MRUNEEL सध्या service enable करत नाही', fn: androidSettings.openAccessibilitySettings },
-                { title: 'Notification settings', detail: 'MRUNEEL notifications परवानगी / channel व्यवस्थापन', fn: androidSettings.openNotificationSettings },
+                { title: 'Accessibility settings', detail: 'Accessibility service सेटिंग्ज; JARVIS सध्या service enable करत नाही', fn: androidSettings.openAccessibilitySettings },
+                { title: 'Notification settings', detail: 'JARVIS notifications परवानगी / channel व्यवस्थापन', fn: androidSettings.openNotificationSettings },
                 { title: 'Battery optimization', detail: 'Background battery restrictions पाहा; exemption स्वतः मंजूर कर', fn: androidSettings.openBatterySettings },
                 { title: 'Voice input settings', detail: 'Voice input settings; default assistant selection may vary by Android version', fn: androidSettings.openAssistantSettings },
                 { title: 'Exact alarms', detail: 'Exact alarm special access (Android 12+)', fn: androidSettings.openExactAlarmSettings },
@@ -480,7 +480,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div className="p-3.5 rounded-xl hud-panel space-y-3">
-                <div className="font-bold text-amber-300 font-mono">बायोमेट्रिक ऑटो-लॉक</div>
+                <div className="font-bold text-amber-300 font-mono">PIN सुरक्षा लॉक</div>
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="font-semibold text-amber-200">अॅप सुरू करताना PIN सुरक्षा लॉक विचारा</span>
