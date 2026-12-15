@@ -83,7 +83,7 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
       {/* Left: Assistant Logo & Time */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_#fbbf24]"></div>
-        <span className="font-bold tracking-wider text-amber-300 font-mono text-[11px] sm:text-xs">MRUNEEL</span>
+        <span className="font-bold tracking-wider text-amber-300 font-mono text-[11px] sm:text-xs">JARVIS</span>
         <span className="text-amber-500/40 hidden xs:inline">|</span>
         <span className="font-mono text-amber-200/90 tracking-wider text-[10px] sm:text-xs hidden xs:inline">{timeStr}</span>
       </div>
