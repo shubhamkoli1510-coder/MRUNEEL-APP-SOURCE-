@@ -125,7 +125,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlockSuccess, languag
         </div>
 
         <h1 className="text-xl font-bold tracking-widest text-amber-300 font-mono text-center">
-          MRUNEEL SECURITY
+          JARVIS SECURITY
         </h1>
         <p className="text-xs text-amber-400/70 mb-4 font-mono text-center">
           {language === 'mr-IN'
@@ -213,7 +213,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlockSuccess, languag
         </div>
 
         <p className="text-[11px] text-amber-500/50 mt-4 text-center font-mono">
-          MRUNEEL BIOMETRIC SECURITY SUBSYSTEM
+          JARVIS SECURITY SUBSYSTEM
         </p>
       </div>
     </div>
