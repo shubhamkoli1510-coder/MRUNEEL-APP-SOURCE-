@@ -384,7 +384,7 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
   if (!Array.isArray(requested) || requested.length < 1 || requested.length > 5) {
     res.status(400).json({ error: 'Request 1–5 file paths.' }); return;
   }
-  const ref = (process.env.MRUNEEL_CODING_REPO_REF || 'main').trim();
+  const ref = (process.env.MRUNEEL_CODING_REPO_REF || 'feature/mruneel-local-brain-port-current').trim();
   const files: Array<{path:string;content:string}> = [];
   try {
     for (const raw of requested) {
@@ -464,7 +464,7 @@ app.post('/api/coding/plan', async (req: Request, res: Response) => {
     }
 
     const codingPrompt = [
-      'You are MRUNEEL Coding Lab, a cautious senior software engineer.',
+      'You are JARVIS Coding Lab, a cautious senior software engineer.',
       'Analyze the requested change using only the supplied source files.',
       'Return a concise implementation plan and proposed unified diff.',
       'Do not invent missing files, dependencies, test results, or repository state.',
