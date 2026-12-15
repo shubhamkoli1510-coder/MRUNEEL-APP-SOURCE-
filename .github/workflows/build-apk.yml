@@ -1,4 +1,4 @@
-name: Build Android APK (MRUNEEL)
+name: Build Android APK (JARVIS)
 
 on:
   push:
@@ -41,7 +41,7 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Restore MRUNEEL Release Signing Key
+      - name: Restore JARVIS Release Signing Key
         working-directory: android
         env:
           MRUNEEL_KEYSTORE_BASE64: ${{ secrets.MRUNEEL_KEYSTORE_BASE64 }}
@@ -72,15 +72,15 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: MRUNEEL-Gradle-Diagnostic
+          name: JARVIS-Gradle-Diagnostic
           path: android/gradle-build.log
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Upload MRUNEEL Signed Release APK
+      - name: Upload JARVIS Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MRUNEEL-Blue-JARVIS-Signed-Release-APK
+          name: JARVIS-Signed-Release-APK
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
