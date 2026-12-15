@@ -87,7 +87,7 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
     if (!result?.unifiedDiff || !reviewApproved || !canCodingLoopExport(loopState)) { setNotice('Patch export करण्यापूर्वी proposal approve कर.'); return; }
     const patch = new Blob([result.unifiedDiff], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(patch);
-    const link = document.createElement('a'); link.href = url; link.download = 'mruneel-proposal.patch'; link.click();
+    const link = document.createElement('a'); link.href = url; link.download = 'jarvis-proposal.patch'; link.click();
     URL.revokeObjectURL(url); setLoopState(prev => transitionCodingLoop(prev, { type: 'export_completed' })); setNotice('Patch download सुरू झाला. Apply करण्यापूर्वी review आणि tests आवश्यक आहेत.');
   };
 
@@ -95,7 +95,7 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
     <div className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-3">
       <section className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-amber-500/40 bg-[#07111f] text-sky-100 shadow-2xl">
         <header className="sticky top-0 z-10 flex items-center justify-between p-4 bg-[#07111f] border-b border-amber-500/20">
-          <div className="flex items-center gap-2"><Code2 className="text-amber-400"/><div><h2 className="font-bold text-amber-300">MRUNEEL CODING LAB</h2><p className="text-[10px] text-sky-300/70">Repository Read • Proposal • Review</p></div></div>
+          <div className="flex items-center gap-2"><Code2 className="text-amber-400"/><div><h2 className="font-bold text-amber-300">JARVIS CODING LAB</h2><p className="text-[10px] text-sky-300/70">Repository Read • Proposal • Review</p></div></div>
           <button onClick={onClose} aria-label="Close Coding Lab" className="p-2"><X/></button>
         </header>
         <div className="p-4 space-y-3">
@@ -107,7 +107,7 @@ export const CodingLab: React.FC<CodingLabProps> = ({ isOpen, onClose }) => {
           <textarea value={filePaths} onChange={e => {setFilePaths(e.target.value); setFiles([]); setResult(null); setApprovedSnapshot(null); setLoopState(initialCodingLoopState);}} rows={3} placeholder="src/App.tsx\nsrc/core/brainRouter.ts" className="w-full rounded-lg bg-black/50 border border-sky-800 p-2 text-xs font-mono"/>
           <button disabled={loading} onClick={fetchRepoFiles} className="w-full rounded-lg border border-sky-600 py-2 text-sm disabled:opacity-50">{loading ? 'वाचत आहे...' : 'GitHub मधून source files वाच'}</button>
           {!!files.length && <div className="space-y-2 border border-sky-800 rounded-lg p-2"><p className="text-xs text-emerald-300">Fetched source — edits केल्यास proposal reset होईल</p>{files.map((f, i) => <div key={f.path} className="space-y-1"><label className="text-xs text-amber-200">{f.path}</label><textarea value={f.content} onChange={e => {setFiles(prev => prev.map((item, j) => j === i ? {...item, content: e.target.value} : item)); setResult(null); setApprovedSnapshot(null); setLoopState(initialCodingLoopState);}} rows={4} className="w-full rounded bg-black/60 border border-sky-900 p-2 text-[11px] font-mono"/></div>)}</div>}
-          <p className="text-[10px] text-sky-300/70">Read-only public repository; 5 files max, 20k characters/file, 50k total. Server ref defaults to main.</p>
+          <p className="text-[10px] text-sky-300/70">Repository source fetch is read-only; 5 files max, 20k characters/file, 50k total. Server ref defaults to main.</p>
           <button disabled={loading || !files.length} onClick={generatePlan} className="w-full flex items-center justify-center gap-2 rounded-lg bg-amber-500 text-black font-bold py-3 disabled:opacity-50">{loading ? <Loader2 className="animate-spin"/> : <Code2/>}{loading ? 'Plan तयार होत आहे...' : 'CODE PLAN तयार कर'}</button>
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
           {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
