@@ -39,7 +39,7 @@ class WakeWordForegroundService : Service() {
     private var serviceStarted = false
     private var onDeviceRecognizerSelected = false
     private var systemProviderFallbackAttempted = false
-    private val wakeLanguages = arrayOf("mr-IN", "hi-IN", "en-US")
+    private val wakeLanguages = arrayOf("mr-IN", "hi-IN", "en-IN", "en-US")
     private var wakeLanguageIndex = 0
     private var restartAttempts = 0
     private var restartRunnable: Runnable? = null
