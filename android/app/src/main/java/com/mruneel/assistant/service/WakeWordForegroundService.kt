@@ -27,7 +27,7 @@ import java.util.Locale
 class WakeWordForegroundService : Service() {
     companion object {
         const val ACTION_WAKE_WORD = "com.mruneel.assistant.WAKE_WORD_DETECTED"
-        private const val CHANNEL_ID = "mruneel_service_channel"
+        private const val CHANNEL_ID = "jarvis_service_channel"
         private const val NOTIFICATION_ID = 1001
     }
 
@@ -45,8 +45,8 @@ class WakeWordForegroundService : Service() {
     private var restartRunnable: Runnable? = null
 
     private val wakePatterns = listOf(
-        "mruneel", "mrunil", "mrunal", "runeel",
-        "मृणील", "मृणाल", "म्रुनील", "मरुनिल", "मृणिल", "हे मृणील"
+        "jarvis", "jarvis assistant", "जार्विस", "जार्विस असिस्टंट",
+        "जार्विस", "जार्वीस", "जारविस", "हे जार्विस"
     )
 
     override fun onCreate() {
@@ -256,8 +256,8 @@ class WakeWordForegroundService : Service() {
             )
         }
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("MRUNEEL AI Active")
-            .setContentText(if (onDeviceRecognizerSelected) "On-device speech provider • Say 'Mruneel'" else "System speech provider • network may be required • Say 'Mruneel'")
+            .setContentTitle("JARVIS AI Active")
+            .setContentText(if (onDeviceRecognizerSelected) "On-device speech provider • Say 'Jarvis'" else "System speech provider • network may be required • Say 'Jarvis'")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
@@ -269,7 +269,7 @@ class WakeWordForegroundService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "MRUNEEL Background Assistant Service",
+                "JARVIS Background Assistant Service",
                 NotificationManager.IMPORTANCE_LOW
             )
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
