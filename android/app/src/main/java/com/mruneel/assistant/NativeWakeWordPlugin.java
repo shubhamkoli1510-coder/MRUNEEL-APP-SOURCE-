@@ -301,9 +301,9 @@ public class NativeWakeWordPlugin extends Plugin {
             case SpeechRecognizer.ERROR_NETWORK:
             case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: return "System speech provider needs a network connection.";
             case SpeechRecognizer.ERROR_NO_MATCH:
-            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "No clear speech was detected. Please try again.";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "आवाज स्पष्ट ऐकू आला नाही. फोनजवळून थोडं हळू आणि सलग बोला; पुन्हा core टॅप करून प्रयत्न करा. (No clear speech detected.)";
             case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
-            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE: return "This speech provider does not have the selected language pack.";
+            case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE: return "या फोनच्या speech provider मध्ये Marathi/Hindi language pack उपलब्ध नाही. Google app मध्ये Speech Services by Google चे Marathi आणि Hindi offline भाषापॅक तपासा; English (India) fallback देखील प्रयत्न केला आहे.";
             default: return "Android speech recognition failed (code " + error + ").";
         }
     }
