@@ -94,7 +94,7 @@ export class MemoryManager {
     localStorage.setItem(ALARMS_KEY, JSON.stringify(alarms));
   }
 
-  public static addAlarm(time: string, label: string = 'MRUNEEL गजर'): AlarmItem {
+  public static addAlarm(time: string, label: string = 'JARVIS गजर'): AlarmItem {
     const list = this.getAlarms();
     const newAlarm: AlarmItem = {
       id: `alm-${Date.now()}`,
