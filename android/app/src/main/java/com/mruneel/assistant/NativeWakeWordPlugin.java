@@ -97,7 +97,7 @@ public class NativeWakeWordPlugin extends Plugin {
         mainHandler.post(() -> listenForCommandOnMain(call));
     }
 
-    private static final String[] COMMAND_LANGUAGES = {"mr-IN", "hi-IN", "en-US"};
+    private static final String[] COMMAND_LANGUAGES = {"mr-IN", "hi-IN", "en-IN", "en-US"};
     private int commandLanguageIndex = 0;
     private int commandServerRetries = 0;
     private int commandBusyRetries = 0;
@@ -270,8 +270,8 @@ public class NativeWakeWordPlugin extends Plugin {
         }
 
         // Give the recognizer a little more time to capture a natural spoken phrase.
-        recognitionIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1200L);
-        recognitionIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L);
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1500L);
+        recognitionIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2600L);
         commandRecognizer.startListening(recognitionIntent);
     }
 
