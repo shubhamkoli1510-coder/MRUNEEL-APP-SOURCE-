@@ -1,12 +1,12 @@
 {
-  "name": "MRUNEEL Personal AI Assistant",
-  "short_name": "MRUNEEL",
+  "name": "JARVIS Personal AI Assistant",
+  "short_name": "JARVIS",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#030303",
   "theme_color": "#030303",
   "orientation": "portrait-primary",
-  "description": "JARVIS-inspired Futuristic AI Assistant for Android with Marathi, Hindi and English voice recognition",
+  "description": "Personal AI assistant for Android with Marathi, Hindi and English voice recognition",
   "icons": [
     {
       "src": "/icon-192.png",
