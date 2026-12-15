@@ -81,7 +81,14 @@ class SpeechService {
    */
   public checkWakeWordMatch(transcript: string): boolean {
     const clean = transcript.toLowerCase().trim();
-    const wakePatterns = [\n      "jarvis",\n      "jarvis assistant",\n      "जार्विस",\n      "जार्वीस",\n      "जारविस",\n      "जार्विस असिस्टंट"\n    ];
+    const wakePatterns = [
+      'jarvis',
+      'jarvis assistant',
+      'जार्विस',
+      'जार्वीस',
+      'जारविस',
+      'जार्विस असिस्टंट'
+    ];
     return wakePatterns.some(pattern => clean.includes(pattern));
   }
 
