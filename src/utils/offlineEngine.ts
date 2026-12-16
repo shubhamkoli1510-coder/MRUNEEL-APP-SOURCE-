@@ -164,7 +164,8 @@ export function parseOfflineCommand(
   // 2. BATTERY & SYSTEM TELEMETRY
   if (
     clean.includes('battery') ||
-    clean.includes('चार्जिंग') ||\n    /\b(battery|charge|charging)\b/.test(clean) ||
+    clean.includes('चार्जिंग') ||
+    /\b(battery|charge|charging)\b/.test(clean) ||
     clean.includes('बॅटरी') ||
     clean.includes('बैटरी') ||
     clean.includes('power level')
@@ -293,7 +294,8 @@ export function parseOfflineCommand(
     clean.includes('note') ||
     clean.includes('नोट') ||
     clean.includes('टीप') ||
-    clean.includes('लिहा') ||\n    /\b(note|tip|lih|lihun|write)\b/.test(clean) ||
+    clean.includes('लिहा') ||
+    /\b(note|tip|lih|lihun|write)\b/.test(clean) ||
     clean.includes('लिखो')
   ) {
     let content = text
@@ -334,7 +336,8 @@ export function parseOfflineCommand(
     clean.includes('reminder') ||
     clean.includes('रिमाइंडर') ||
     clean.includes('आठवण') ||
-    clean.includes('स्मरणपत्र') ||\n    /\b(remind|reminder|athavan|aathvan)\b/.test(clean)
+    clean.includes('स्मरणपत्र') ||
+    /\b(remind|reminder|athavan|aathvan)\b/.test(clean)
   ) {
     let reminderText = text
       .replace(/^(मृणील|mruneel|रिमाइंडर लावा|स्मरणपत्र ठेवा|remind me to|set reminder)\s*/i, '')
@@ -375,7 +378,8 @@ export function parseOfflineCommand(
     clean.includes('कॅमेरा') ||
     clean.includes('स्कॅन') ||
     clean.includes('फोटो') ||
-    clean.includes('बघ') ||\n    /\b(camera|scanner|photo|bagh|paha|kadh)\b/.test(clean)
+    clean.includes('बघ') ||
+    /\b(camera|scanner|photo|bagh|paha|kadh)\b/.test(clean)
   ) {
     if (lang === 'mr-IN') {
       return {
