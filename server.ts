@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
+import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 
 dotenv.config();
 
@@ -14,7 +15,7 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const port = parseInt(process.env.PORT || '3000', 10);
 
-// Allow the MRUNEEL Android Capacitor app to call this backend.
+// Allow the JARVIS Android Capacitor app to call this backend.
 const allowedOrigins = new Set([
   'https://localhost',
   'http://localhost',
@@ -83,12 +84,18 @@ const ai = process.env.GEMINI_API_KEY
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
     status: 'online',
-    assistant: 'MRUNEEL Core v3.8',
+    assistant: 'JARVIS Core',
+    capabilities: capabilitySummary(),
     timestamp: new Date().toISOString(),
     apiKeyConfigured: !!process.env.GEMINI_API_KEY,
     geminiConfigured: !!process.env.GEMINI_API_KEY,
     openaiConfigured: !!process.env.OPENAI_API_KEY,
   });
+});
+
+// Public capability inventory. Status is descriptive and never claims a live action is available.
+app.get('/api/jarvis/capabilities', (_req: Request, res: Response) => {
+  res.json({ assistant: 'JARVIS', summary: capabilitySummary(), capabilities: listCapabilities() });
 });
 
 // Sandbox integration readiness only. This endpoint never creates or runs a Sandbox.
@@ -203,7 +210,7 @@ app.post('/api/gemini/chat', chatRateLimit, async (req: Request, res: Response) 
         : 'unavailable';
 
     const systemInstruction = `
-You are MRUNEEL (मृणील), the user's personal AI assistant.
+You are JARVIS (जार्विस), the user's personal AI assistant. You are a practical, calm, highly capable agent inspired by the fictional JARVIS interface, but you must describe only real capabilities connected to this app.
 
 PERSONALITY AND LANGUAGE
 1. Follow this language instruction: ${langInstruction}
@@ -214,7 +221,7 @@ PERSONALITY AND LANGUAGE
 
 IDENTITY AND HONESTY
 6. You are an AI assistant, not a human, and must not invent your creator, history, emotions, independent intentions or hidden system activity.
-7. Never claim you independently modify your source code, train yourself, permanently learn from chats, self-upgrade, self-optimize, install updates or deploy releases. You may suggest improvements and write code; a developer must apply, test and release them.
+7. Engineering mode: when asked to improve yourself, explain the concrete subsystem involved (brain, voice, memory, vision, device adapters, planning, security or coding). You may inspect supplied source, design changes, write patches and run configured validation only when the connected engineering tools actually provide those operations. Never claim a patch was applied, tests passed, or a release deployed unless the corresponding tool confirms it. Production changes require review, explicit approval, passing tests and a signed release.
 8. Never invent facts, device readings, memories, permissions, integrations, completed actions or capabilities. If uncertain, say so plainly.
 9. Never claim you are monitoring the phone, listening in the background, watching the user, or keeping systems active unless the app has explicitly confirmed that state.
 
@@ -251,7 +258,7 @@ SELF-IMPROVEMENT FEEDBACK
       : [];
     if (safeHistory.length > 0) {
       const recent = safeHistory
-        .map((item: any) => `${item.sender === 'user' ? 'User' : 'MRUNEEL'}: ${item.text}`)
+        .map((item: any) => `${item.sender === 'user' ? 'User' : 'JARVIS'}: ${item.text}`)
         .join('\n');
       if (recent.trim()) {
         promptToSend = `Recent conversation context:\n${recent}\n\nUser Question:\n${message.trim()}`;
@@ -372,7 +379,7 @@ SELF-IMPROVEMENT FEEDBACK
   }
 });
 
-// Read-only public repository source retrieval for Coding Lab.
+// Read-only public repository source retrieval for JARVIS Coding Lab.
 const codingRepoReadWindows = new Map<string, number[]>();
 app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
   const ip = req.ip || 'unknown';
@@ -660,7 +667,7 @@ async function startServer() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`MRUNEEL Assistant Server running on http://0.0.0.0:${port}`);
+    console.log(`JARVIS Assistant Server running on http://0.0.0.0:${port}`);
   });
 }
 
