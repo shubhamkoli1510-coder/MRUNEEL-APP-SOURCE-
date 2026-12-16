@@ -357,10 +357,13 @@ export default function App() {
       try {
         if (deviceIntent.type === 'TOGGLE_TORCH') {
           const enabled = deviceIntent.payload?.state === true;
-          const result = Capacitor.getPlatform() === 'android'
-            ? await androidDeviceActions.setTorch(enabled)
-            : await deviceBridge.toggleTorch(enabled);
-          setIsTorchActive(Capacitor.getPlatform() === 'android' ? result.enabled : Boolean(result));
+          if (Capacitor.getPlatform() === 'android') {
+            const result = await androidDeviceActions.setTorch(enabled);
+            setIsTorchActive(result.enabled);
+          } else {
+            const result = await deviceBridge.toggleTorch(enabled);
+            setIsTorchActive(Boolean(result));
+          }
           actionText = language === 'mr-IN'
             ? (enabled ? 'टॉर्च प्रत्यक्ष चालू केली.' : 'टॉर्च प्रत्यक्ष बंद केली.')
             : (enabled ? 'Flashlight is now on.' : 'Flashlight is now off.');
