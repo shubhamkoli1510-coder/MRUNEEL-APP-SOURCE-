@@ -348,6 +348,70 @@ export default function App() {
     // Safe native device intents go through the shared planner + executor + adapter.
     // A direct, explicit user command is consent for these allowlisted low-impact actions only.
     const deviceIntent = parseOfflineCommand(queryText, language, { honorific: settings.honorific });
+
+    // Execute local actions before cloud chat: otherwise the model merely describes them.
+    // Every success message below follows a confirmed local/native operation.
+    if (['TOGGLE_TORCH', 'CHECK_BATTERY', 'ADD_NOTE', 'SET_REMINDER', 'OPEN_CAMERA'].includes(deviceIntent.type)) {
+      let actionText = deviceIntent.spokenResponse;
+      const actionsTaken: string[] = [];
+      try {
+        if (deviceIntent.type === 'TOGGLE_TORCH') {
+          const enabled = deviceIntent.payload?.state === true;
+          const result = Capacitor.getPlatform() === 'android'
+            ? await androidDeviceActions.setTorch(enabled)
+            : await deviceBridge.toggleTorch(enabled);
+          setIsTorchActive(Capacitor.getPlatform() === 'android' ? result.enabled : Boolean(result));
+          actionText = language === 'mr-IN'
+            ? (enabled ? 'टॉर्च प्रत्यक्ष चालू केली.' : 'टॉर्च प्रत्यक्ष बंद केली.')
+            : (enabled ? 'Flashlight is now on.' : 'Flashlight is now off.');
+          actionsTaken.push('Torch state confirmed by device adapter');
+        } else if (deviceIntent.type === 'CHECK_BATTERY') {
+          let battery = telemetry.batteryLevel;
+          let charging = telemetry.isCharging;
+          if (Capacitor.getPlatform() === 'android') {
+            const status = await androidDeviceActions.getStatus();
+            battery = status.batteryLevel == null ? null : status.batteryLevel / 100;
+            charging = status.isCharging;
+            setTelemetry(prev => ({ ...prev, batteryLevel: battery, isCharging: charging, isOnline: status.isOnline, networkType: status.networkType }));
+          }
+          const percent = battery == null ? null : Math.round(battery * 100);
+          actionText = language === 'mr-IN'
+            ? (percent == null ? 'फोनची बॅटरी माहिती सध्या मिळाली नाही.' : `फोनची बॅटरी ${percent}% आहे. ${charging === true ? 'चार्जिंग सुरू आहे.' : charging === false ? 'चार्जिंग सुरू नाही.' : ''}`)
+            : (percent == null ? 'Current battery status is unavailable.' : `Battery is ${percent}%. ${charging === true ? 'Charging.' : charging === false ? 'Not charging.' : ''}`);
+          actionsTaken.push(percent == null ? 'Battery status unavailable' : `Battery status confirmed: ${percent}%`);
+        } else if (deviceIntent.type === 'ADD_NOTE') {
+          const content = String(deviceIntent.payload?.content || queryText);
+          const note = MemoryManager.addNote(content, String(deviceIntent.payload?.title || 'JARVIS Note'));
+          actionText = language === 'mr-IN' ? 'तुझी टीप फोनमध्ये स्थानिकरीत्या सेव्ह केली.' : 'Your note has been saved locally on this phone.';
+          actionsTaken.push(`Local note saved: ${note.id}`);
+        } else if (deviceIntent.type === 'SET_REMINDER') {
+          const title = String(deviceIntent.payload?.title || queryText);
+          const reminder = MemoryManager.addReminder(title);
+          setShowAlarms(true);
+          actionText = language === 'mr-IN'
+            ? 'आठवण JARVIS च्या स्थानिक यादीत सेव्ह केली. ती फोनची notification म्हणून schedule झालेली नाही.'
+            : 'Reminder saved in JARVIS local list. It has not been scheduled as an Android notification.';
+          actionsTaken.push(`Local reminder saved: ${reminder.id}`);
+        } else if (deviceIntent.type === 'OPEN_CAMERA') {
+          setShowCamera(true);
+          actionText = language === 'mr-IN' ? 'कॅमेरा उघडत आहे.' : 'Opening the camera.';
+          actionsTaken.push('Camera panel opened');
+        }
+      } catch (error) {
+        actionText = language === 'mr-IN'
+          ? 'ही कृती पूर्ण करता आली नाही. फोनची परवानगी आणि सुविधा तपास.'
+          : 'I could not complete that action. Check device support and permissions.';
+        actionsTaken.push(`Action failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+      }
+      const actionReply: ChatMessage = {
+        id: `bot-${Date.now()}`, sender: 'mruneel', text: actionText, language, timestamp: Date.now(),
+        isOfflineResponse: !navigator.onLine, actionsTaken,
+      };
+      setMessages(prev => [...prev, actionReply]);
+      setAssistantState('speaking');
+      speechService.speak(actionText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+      return;
+    }
     if (deviceIntent.type === 'OPEN_SCREEN' || deviceIntent.type === 'OPEN_APP' || deviceIntent.type === 'SET_ALARM' || deviceIntent.type === 'ADJUST_VOLUME') {
       if (deviceIntent.type === 'SET_ALARM' && typeof deviceIntent.payload?.time !== 'string') {
         const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: deviceIntent.spokenResponse, language, timestamp: Date.now(), actionsTaken: ['No alarm action executed; time needed'] };
