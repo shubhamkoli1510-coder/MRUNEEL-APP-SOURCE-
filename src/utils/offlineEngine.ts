@@ -78,10 +78,10 @@ export function extractTimeFromText(text: string): string | null {
  * Detect language of a given text prompt
  */
 export function detectLanguage(text: string, preferred: SupportedLanguage = 'mr-IN'): SupportedLanguage {
-  const hasDevanagari = /[\\u0900-\\u097F]/.test(text);
+  const hasDevanagari = /[\u0900-\u097F]/.test(text);
   if (!hasDevanagari) {
     // Recognize common Roman-script Marathi/Kolhapuri speech transcripts.
-    const romanMarathi = /\\b(aahe|ahe|kay|kiti|kar|kara|karun|chalu|band|ughad|dakhav|sang|mala|majha|maza|tu|tula|tip|lih|athavan|lav|laga|vajta|kadh|photo)\\b/i;
+    const romanMarathi = /\b(aahe|ahe|kay|kiti|kar|kara|karun|chalu|band|ughad|dakhav|sang|mala|majha|maza|tu|tula|tip|lih|athavan|lav|laga|vajta|kadh|photo)\b/i;
     return romanMarathi.test(text) ? 'mr-IN' : 'en-US';
   }
 
@@ -164,7 +164,7 @@ export function parseOfflineCommand(
   // 2. BATTERY & SYSTEM TELEMETRY
   if (
     clean.includes('battery') ||
-    clean.includes('चार्जिंग') ||\n    /\\b(battery|charge|charging)\\b/.test(clean) ||
+    clean.includes('चार्जिंग') ||\n    /\b(battery|charge|charging)\b/.test(clean) ||
     clean.includes('बॅटरी') ||
     clean.includes('बैटरी') ||
     clean.includes('power level')
@@ -260,7 +260,7 @@ export function parseOfflineCommand(
     clean.includes('फ्लॅश') ||
     clean.includes('दिवा')
   ) {
-    const isTurnOn = !/\\b(off|band)\\b/.test(clean) && !clean.includes('बंद');
+    const isTurnOn = !/\b(off|band)\b/.test(clean) && !clean.includes('बंद');
     if (lang === 'mr-IN') {
       return {
         type: 'TOGGLE_TORCH',
@@ -293,7 +293,7 @@ export function parseOfflineCommand(
     clean.includes('note') ||
     clean.includes('नोट') ||
     clean.includes('टीप') ||
-    clean.includes('लिहा') ||\n    /\\b(note|tip|lih|lihun|write)\\b/.test(clean) ||
+    clean.includes('लिहा') ||\n    /\b(note|tip|lih|lihun|write)\b/.test(clean) ||
     clean.includes('लिखो')
   ) {
     let content = text
@@ -334,7 +334,7 @@ export function parseOfflineCommand(
     clean.includes('reminder') ||
     clean.includes('रिमाइंडर') ||
     clean.includes('आठवण') ||
-    clean.includes('स्मरणपत्र') ||\n    /\\b(remind|reminder|athavan|aathvan)\\b/.test(clean)
+    clean.includes('स्मरणपत्र') ||\n    /\b(remind|reminder|athavan|aathvan)\b/.test(clean)
   ) {
     let reminderText = text
       .replace(/^(मृणील|mruneel|रिमाइंडर लावा|स्मरणपत्र ठेवा|remind me to|set reminder)\s*/i, '')
@@ -375,7 +375,7 @@ export function parseOfflineCommand(
     clean.includes('कॅमेरा') ||
     clean.includes('स्कॅन') ||
     clean.includes('फोटो') ||
-    clean.includes('बघ') ||\n    /\\b(camera|scanner|photo|bagh|paha|kadh)\\b/.test(clean)
+    clean.includes('बघ') ||\n    /\b(camera|scanner|photo|bagh|paha|kadh)\b/.test(clean)
   ) {
     if (lang === 'mr-IN') {
       return {
