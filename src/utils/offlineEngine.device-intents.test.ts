@@ -48,3 +48,22 @@ test('recognizes allowlisted YouTube launcher in Marathi', () => {
   assert.equal(result.type, 'OPEN_APP');
   assert.equal(result.payload?.appId, 'youtube');
 });
+
+test('recognizes Roman Marathi torch on and off commands', () => {
+  assert.equal(parseOfflineCommand('torch chalu kar').payload?.state, true);
+  assert.equal(parseOfflineCommand('torch band kar').payload?.state, false);
+  assert.equal(parseOfflineCommand('torch chalu kar').spokenResponse.includes('टॉर्च'), true);
+});
+
+test('recognizes Roman Marathi note command', () => {
+  const result = parseOfflineCommand('tip lih udya bazarala jaycha');
+  assert.equal(result.type, 'ADD_NOTE');
+});
+
+test('recognizes Roman Marathi reminder command', () => {
+  assert.equal(parseOfflineCommand('athavan kar mala dava ghyaycha').type, 'SET_REMINDER');
+});
+
+test('recognizes Roman Marathi camera command', () => {
+  assert.equal(parseOfflineCommand('camera ughad').type, 'OPEN_CAMERA');
+});
