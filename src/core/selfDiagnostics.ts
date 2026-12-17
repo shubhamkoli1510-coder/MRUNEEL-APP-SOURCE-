@@ -45,14 +45,15 @@ export class SelfDiagnosticsRegistry implements SelfImprovementDiagnostics {
 
   async collect(): Promise<SelfImprovementFinding[]> {
     const findings = new Map(this.reported);
+    // Use one stable snapshot so registrations changing during async checks
+    // cannot mismatch a result with a different check.
+    const checks = [...this.checks.values()];
     const results = await Promise.allSettled(
-      [...this.checks.values()].map(async check => ({
+      checks.map(async check => ({
         check,
         result: await check.run(),
       })),
     );
-
-    const checks = [...this.checks.values()];
     for (let index = 0; index < results.length; index++) {
       const check = checks[index];
       const outcome = results[index];
