@@ -46,7 +46,7 @@ test("handles removed lines beginning with diff-like prefixes", () => {
       "+++ b/src/example.ts",
       "@@ -1,2 +1,2 @@",
       "---- legacy header",
-      "+++ retained line",
+      " +++ retained line",
       "+const safe = true;",
     ].join("\n"),
   };
@@ -91,7 +91,7 @@ test("rejects hunk count mismatch and preserves original inputs", () => {
     unifiedDiff: [
       "--- a/src/example.ts",
       "+++ b/src/example.ts",
-      "@@ -1,2 +1,1 @@",
+      "@@ -1,2 +1,2 @@",
       " one",
       "-two",
     ].join("\n"),
