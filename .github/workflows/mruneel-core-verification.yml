@@ -3,6 +3,7 @@ name: MRUNEEL Core Verification
 on:
   push:
     branches:
+      - feature/jarvis-self-improvement-engine-v1
       - feature/mruneel-jarvis-parity-foundation-phase1
       - feature/mruneel-coding-agent-approval-gate-phase1
       - feature/mruneel-coding-agent-consent-architecture-phase1
