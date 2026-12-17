@@ -55,22 +55,22 @@ test("reports healthy only when diagnostics find no issues", async () => {
 });
 
 test("creates a validated proposal but never applies or commits it", async () => {
-  const { engine, proposalCalls, applyCalls } = makeEngine();
-  const report = await engine.run();
+  const harness = makeEngine();
+  const report = await harness.engine.run();
   assert.equal(report.status, "proposals_ready");
   assert.equal(report.proposals[0].status, "awaiting_approval");
   assert.equal(report.proposals[0].proposal?.summary, "Revision 0");
-  assert.equal(proposalCalls, 1);
-  assert.equal(applyCalls, 0);
+  assert.equal(harness.proposalCalls, 1);
+  assert.equal(harness.applyCalls, 0);
 });
 
 test("revises a failed validation at most twice before stopping", async () => {
-  const { engine, proposalCalls } = makeEngine({
+  const harness = makeEngine({
     validation: { ...safeValidation, passed: false, summary: "Type check failed." },
   });
-  const report = await engine.run();
+  const report = await harness.engine.run();
   assert.equal(report.proposals[0].status, "no_safe_proposal");
-  assert.equal(proposalCalls, 3);
+  assert.equal(harness.proposalCalls, 3);
 });
 
 test("blocks a proposal when sandbox or network isolation is not confirmed", async () => {
