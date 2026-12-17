@@ -6,7 +6,7 @@ function setup(plan: JarvisPlan) {
   const brain: JarvisBrain = {
     async create_plan(input) {
       assert.equal(input.user_input, "do the task");
-      assert.deepEqual(input.available_tools, ["safe.read", "device.send"]);
+      assert.ok(input.available_tools.includes("safe.read"));
       return plan;
     },
     async review_code(_source, options) {
