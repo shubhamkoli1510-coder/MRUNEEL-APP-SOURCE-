@@ -27,6 +27,7 @@ import { androidDeviceActions } from './utils/androidDeviceActions';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { runAgentTurn } from './core/agentKernel';
+import { createLocalJarvisAgent } from './core/localJarvisAgent';
 import { createTaskPlan } from './core/taskPlanner';
 import { executePlanStep } from './core/taskExecutor';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
@@ -250,6 +251,15 @@ export default function App() {
   const handleUserQuery = async (queryText: string, visionSnapshot?: string) => {
     if (!queryText.trim()) return;
 
+    // Parse the user's request once so the deterministic action router and the
+    // local JARVIS agent share the same validated intent.
+    const deviceIntent = parseOfflineCommand(queryText, language, {
+      batteryLevel: telemetry.batteryLevel,
+      isCharging: telemetry.isCharging,
+      conversationalContext,
+      honorific: settings.honorific || '',
+    });
+
     // Brain Router: classify and gate high-risk external actions before AI processing.
     const agentTurn = runAgentTurn({ text: queryText });
     const brainRoute = agentTurn.route;
@@ -345,67 +355,80 @@ export default function App() {
       return;
     }
 
-    // Safe native device intents go through the shared planner + executor + adapter.
-    // A direct, explicit user command is consent for these allowlisted low-impact actions only.
-    const deviceIntent = parseOfflineCommand(queryText, language, { honorific: settings.honorific });
-
-    // Execute local actions before cloud chat: otherwise the model merely describes them.
-    // Every success message below follows a confirmed local/native operation.
+    // The local JARVIS agent now executes only the parsed, low-impact action.
+    // Its tool allowlist excludes calls, messages, purchases, sharing and settings changes.
     if (['TOGGLE_TORCH', 'CHECK_BATTERY', 'ADD_NOTE', 'SET_REMINDER', 'OPEN_CAMERA'].includes(deviceIntent.type)) {
-      let actionText = deviceIntent.spokenResponse;
-      const actionsTaken: string[] = [];
-      try {
-        if (deviceIntent.type === 'TOGGLE_TORCH') {
-          const enabled = deviceIntent.payload?.state === true;
+      const agent = createLocalJarvisAgent(deviceIntent, {
+        setTorch: async enabled => {
           if (Capacitor.getPlatform() === 'android') {
             const result = await androidDeviceActions.setTorch(enabled);
             setIsTorchActive(result.enabled);
-          } else {
-            const result = await deviceBridge.toggleTorch(enabled);
-            setIsTorchActive(Boolean(result));
+            return result;
           }
+          const enabledState = await deviceBridge.toggleTorch(enabled);
+          setIsTorchActive(Boolean(enabledState));
+          return { enabled: Boolean(enabledState) };
+        },
+        getBattery: async () => {
+          if (Capacitor.getPlatform() === 'android') {
+            const status = await androidDeviceActions.getStatus();
+            const batteryLevel = status.batteryLevel == null ? null : status.batteryLevel / 100;
+            setTelemetry(prev => ({ ...prev, batteryLevel, isCharging: status.isCharging, isOnline: status.isOnline, networkType: status.networkType }));
+            return { batteryLevel, isCharging: status.isCharging };
+          }
+          return { batteryLevel: telemetry.batteryLevel, isCharging: telemetry.isCharging };
+        },
+        addNote: (content, title) => MemoryManager.addNote(content, title),
+        addReminder: title => MemoryManager.addReminder(title),
+        openCamera: () => setShowCamera(true),
+      }, getApprovedLocalMemoryContext());
+
+      const plan = await agent.think(queryText);
+      const results = await agent.execute(plan);
+      const result = results[0];
+      let actionText = language === 'mr-IN' ? 'ही कृती पूर्ण झाली नाही.' : 'The requested action was not completed.';
+      const actionsTaken: string[] = [];
+
+      if (result?.status === 'completed') {
+        actionsTaken.push(`JARVIS Agent tool: ${result.tool}`);
+        if (deviceIntent.type === 'TOGGLE_TORCH') {
+          const enabled = (result.result as { enabled?: boolean }).enabled === true;
           actionText = language === 'mr-IN'
             ? (enabled ? 'टॉर्च प्रत्यक्ष चालू केली.' : 'टॉर्च प्रत्यक्ष बंद केली.')
             : (enabled ? 'Flashlight is now on.' : 'Flashlight is now off.');
           actionsTaken.push('Torch state confirmed by device adapter');
         } else if (deviceIntent.type === 'CHECK_BATTERY') {
-          let battery = telemetry.batteryLevel;
-          let charging = telemetry.isCharging;
-          if (Capacitor.getPlatform() === 'android') {
-            const status = await androidDeviceActions.getStatus();
-            battery = status.batteryLevel == null ? null : status.batteryLevel / 100;
-            charging = status.isCharging;
-            setTelemetry(prev => ({ ...prev, batteryLevel: battery, isCharging: charging, isOnline: status.isOnline, networkType: status.networkType }));
-          }
-          const percent = battery == null ? null : Math.round(battery * 100);
+          const battery = result.result as { batteryLevel: number | null; isCharging: boolean | null };
+          const percent = battery.batteryLevel == null ? null : Math.round(battery.batteryLevel * 100);
           actionText = language === 'mr-IN'
-            ? (percent == null ? 'फोनची बॅटरी माहिती सध्या मिळाली नाही.' : `फोनची बॅटरी ${percent}% आहे. ${charging === true ? 'चार्जिंग सुरू आहे.' : charging === false ? 'चार्जिंग सुरू नाही.' : ''}`)
-            : (percent == null ? 'Current battery status is unavailable.' : `Battery is ${percent}%. ${charging === true ? 'Charging.' : charging === false ? 'Not charging.' : ''}`);
+            ? (percent == null ? 'फोनची बॅटरी माहिती सध्या मिळाली नाही.' : `फोनची बॅटरी ${percent}% आहे. ${battery.isCharging === true ? 'चार्जिंग सुरू आहे.' : battery.isCharging === false ? 'चार्जिंग सुरू नाही.' : ''}`)
+            : (percent == null ? 'Current battery status is unavailable.' : `Battery is ${percent}%. ${battery.isCharging === true ? 'Charging.' : battery.isCharging === false ? 'Not charging.' : ''}`);
           actionsTaken.push(percent == null ? 'Battery status unavailable' : `Battery status confirmed: ${percent}%`);
         } else if (deviceIntent.type === 'ADD_NOTE') {
-          const content = String(deviceIntent.payload?.content || queryText);
-          const note = MemoryManager.addNote(content, String(deviceIntent.payload?.title || 'JARVIS Note'));
           actionText = language === 'mr-IN' ? 'तुझी टीप फोनमध्ये स्थानिकरीत्या सेव्ह केली.' : 'Your note has been saved locally on this phone.';
-          actionsTaken.push(`Local note saved: ${note.id}`);
+          actionsTaken.push(`Local note saved: ${(result.result as { id: string }).id}`);
         } else if (deviceIntent.type === 'SET_REMINDER') {
-          const title = String(deviceIntent.payload?.title || queryText);
-          const reminder = MemoryManager.addReminder(title);
           setShowAlarms(true);
           actionText = language === 'mr-IN'
             ? 'आठवण JARVIS च्या स्थानिक यादीत सेव्ह केली. ती फोनची notification म्हणून schedule झालेली नाही.'
             : 'Reminder saved in JARVIS local list. It has not been scheduled as an Android notification.';
-          actionsTaken.push(`Local reminder saved: ${reminder.id}`);
+          actionsTaken.push(`Local reminder saved: ${(result.result as { id: string }).id}`);
         } else if (deviceIntent.type === 'OPEN_CAMERA') {
-          setShowCamera(true);
-          actionText = language === 'mr-IN' ? 'कॅमेरा उघडत आहे.' : 'Opening the camera.';
-          actionsTaken.push('Camera panel opened');
+          actionText = language === 'mr-IN' ? 'कॅमेरा पॅनेल उघडलं.' : 'Camera panel opened.';
+          actionsTaken.push('Camera panel opened; Android permission remains user-controlled');
         }
-      } catch (error) {
+      } else if (result?.status === 'failed') {
         actionText = language === 'mr-IN'
-          ? 'ही कृती पूर्ण करता आली नाही. फोनची परवानगी आणि सुविधा तपास.'
-          : 'I could not complete that action. Check device support and permissions.';
-        actionsTaken.push(`Action failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+          ? 'कृती अयशस्वी झाली. कोणतीही यशस्वी कृती झाल्याचा दावा करत नाही.'
+          : 'The action failed. I am not reporting it as successful.';
+        actionsTaken.push(`Action failed: ${result.error}`);
+      } else if (result?.status === 'approval_required') {
+        actionText = language === 'mr-IN' ? 'या कृतीसाठी स्पष्ट मंजुरी आवश्यक आहे.' : 'Explicit approval is required for this action.';
+        actionsTaken.push(`Approval required: ${result.tool}`);
+      } else {
+        actionsTaken.push('No matching local JARVIS tool was executed');
       }
+
       const actionReply: ChatMessage = {
         id: `bot-${Date.now()}`, sender: 'mruneel', text: actionText, language, timestamp: Date.now(),
         isOfflineResponse: !navigator.onLine, actionsTaken,
