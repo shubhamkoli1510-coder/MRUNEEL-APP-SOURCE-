@@ -276,8 +276,8 @@ export function solveArithmeticAndLogic(
 
   // 1. Percentage calculations:
   // e.g. "500 चा 20 टक्के किती?", "20% of 1500", "200 चे 10 टक्के"
-  const pctMatch1 = norm.match(/(\d+(?:\.\d+)?)\s*(?:चा|चे|च्या|of)\s*(\d+(?:\.\d+)?)\s*(?:टक्के|टक्केवारी|%|percent)/i);
-  const pctMatch2 = norm.match(/(\d+(?:\.\d+)?)\s*(?:%|percent|टक्के)\s*(?:of|चा|चे|च्या)\s*(\d+(?:\.\d+)?)/i);
+  const pctMatch1 = norm.match(/(\d+(?:\.\d+)?)\s*(?:चा|चे|च्या|cha|che|chya|of)\s*(\d+(?:\.\d+)?)\s*(?:टक्के|टक्केवारी|%|percent|takke|takka|takkewari)(?=\s|$|[?!.,])/i);
+  const pctMatch2 = norm.match(/(\d+(?:\.\d+)?)\s*(?:%|percent|टक्के|takke|takka)\s*(?:of|चा|चे|च्या|cha|che|chya)\s*(\d+(?:\.\d+)?)/i);
 
   if (pctMatch1) {
     const base = parseFloat(pctMatch1[1]);
