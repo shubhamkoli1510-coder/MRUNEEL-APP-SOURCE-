@@ -251,6 +251,15 @@ export default function App() {
   const handleUserQuery = async (queryText: string, visionSnapshot?: string) => {
     if (!queryText.trim()) return;
 
+    // Parse the user's request once so the deterministic action router and the
+    // local JARVIS agent share the same validated intent.
+    const deviceIntent = parseOfflineCommand(queryText, language, {
+      batteryLevel: telemetry.batteryLevel,
+      isCharging: telemetry.isCharging,
+      conversationalContext,
+      honorific: settings.honorific || '',
+    });
+
     // Brain Router: classify and gate high-risk external actions before AI processing.
     const agentTurn = runAgentTurn({ text: queryText });
     const brainRoute = agentTurn.route;
