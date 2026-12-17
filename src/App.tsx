@@ -37,6 +37,7 @@ import { localBrainAdapter, type LocalBrainStatus } from './core/localBrainBridg
 import { solveMathOrLogic } from './utils/localMathAndReasoning';
 import { getLocalGeneralKnowledge } from './utils/localGeneralKnowledge';
 import { postApiJson } from './utils/apiClient';
+import { runtimeDiagnostics } from './core/runtimeDiagnostics';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -110,6 +111,58 @@ export default function App() {
   const [showCodingLab, setShowCodingLab] = useState<boolean>(false);
   const [showLocalBrain, setShowLocalBrain] = useState<boolean>(false);
   const [localBrainStatus, setLocalBrainStatus] = useState<LocalBrainStatus | null>(null);
+
+  // Register read-only health checks against the live app state.
+  useEffect(() => {
+    const removeSpeechCheck = runtimeDiagnostics.register({
+      id: 'speech-recognition-support',
+      title: 'Speech recognition availability',
+      severity: 'medium',
+      affectedFiles: ['src/utils/speechService.ts'],
+      run: async () => ({
+        healthy: speechService.isSpeechSupported(),
+        evidence: 'This runtime does not expose the Web Speech recognition API; Android native speech bridge may still be available.',
+      }),
+    });
+    const removeMemoryCheck = runtimeDiagnostics.register({
+      id: 'local-memory-storage',
+      title: 'Local memory storage availability',
+      severity: 'high',
+      affectedFiles: ['src/core/memoryStore.ts', 'src/core/memoryCommands.ts'],
+      run: async () => {
+        try {
+          if (typeof localStorage === 'undefined') return { healthy: false, evidence: 'Local storage API is unavailable.' };
+          localStorage.getItem('mruneel_approved_memory_v1');
+          return { healthy: true };
+        } catch {
+          return { healthy: false, evidence: 'Local storage access was denied or failed.' };
+        }
+      },
+    });
+    return () => {
+      removeSpeechCheck();
+      removeMemoryCheck();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!localBrainStatus) return;
+    const removeBrainCheck = runtimeDiagnostics.register({
+      id: 'local-brain-readiness',
+      title: 'On-device AI brain readiness',
+      severity: 'medium',
+      affectedFiles: ['src/core/localBrainBridge.ts'],
+      run: async () => ({
+        healthy: localBrainStatus.available && localBrainStatus.initialized && localBrainStatus.modelInstalled,
+        evidence: !localBrainStatus.modelInstalled
+          ? 'No local model is installed; offline model inference is unavailable.'
+          : !localBrainStatus.initialized
+            ? 'The local model is installed but not initialized.'
+            : 'The local inference plugin reports unavailable.',
+      }),
+    });
+    return removeBrainCheck;
+  }, [localBrainStatus]);
 
   // Conversation Log
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
