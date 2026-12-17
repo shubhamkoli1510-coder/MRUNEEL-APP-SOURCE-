@@ -117,7 +117,7 @@ export default function App() {
       sender: 'mruneel',
       text:
         settings.defaultLanguage === 'mr-IN'
-          ? `हा बछा, मी इथंच आहे, बोल! "जार्विस" म्हणा किंवा कोरवर टॅप करा.`
+          ? `हो, मी इथेच आहे. बोल! "जार्विस" म्हणा किंवा कोरवर टॅप करा.`
           : `JARVIS ready. Say "Jarvis" or tap the core. Phone actions depend on supported integrations and permissions.`,
       language: settings.defaultLanguage,
       timestamp: Date.now(),
