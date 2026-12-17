@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { validateSandboxJobRequest, type SandboxJobRequest } from "./sandboxJobPolicy";
 
-const MAX_FILE_CHARACTERS = 20_000;
-const MAX_TOTAL_CHARACTERS = 50_000;
+const MAX_FILE_CHARACTERS = 200_000;
+const MAX_TOTAL_CHARACTERS = 250_000;
 
 export interface SandboxInputFile {
   path: string;
