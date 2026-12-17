@@ -120,7 +120,7 @@ export default function App() {
       severity: 'medium',
       affectedFiles: ['src/utils/speechService.ts'],
       run: async () => ({
-        healthy: speechService.isSpeechSupported(),
+        healthy: Capacitor.getPlatform() === 'android' || speechService.isSpeechSupported(),
         evidence: 'This runtime does not expose the Web Speech recognition API; Android native speech bridge may still be available.',
       }),
     });
@@ -146,19 +146,20 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!localBrainStatus) return;
     const removeBrainCheck = runtimeDiagnostics.register({
       id: 'local-brain-readiness',
       title: 'On-device AI brain readiness',
       severity: 'medium',
       affectedFiles: ['src/core/localBrainBridge.ts'],
       run: async () => ({
-        healthy: localBrainStatus.available && localBrainStatus.initialized && localBrainStatus.modelInstalled,
-        evidence: !localBrainStatus.modelInstalled
-          ? 'No local model is installed; offline model inference is unavailable.'
-          : !localBrainStatus.initialized
-            ? 'The local model is installed but not initialized.'
-            : 'The local inference plugin reports unavailable.',
+        healthy: Boolean(localBrainStatus?.available && localBrainStatus.initialized && localBrainStatus.modelInstalled),
+        evidence: !localBrainStatus
+          ? 'The local inference plugin has not reported a status yet.'
+          : !localBrainStatus.modelInstalled
+            ? 'No local model is installed; offline model inference is unavailable.'
+            : !localBrainStatus.initialized
+              ? 'The local model is installed but not initialized.'
+              : 'The local inference plugin reports unavailable.',
       }),
     });
     return removeBrainCheck;
