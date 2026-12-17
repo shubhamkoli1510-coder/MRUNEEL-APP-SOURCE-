@@ -27,7 +27,7 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.RECORD_AUDIO',
     webApiStatus: 'prompt',
     isNativeOnly: false,
-    description: 'Enables continuous listening for "Mruneel" wake word and conversational speech recognition.',
+    description: 'Enables speech recognition while MRUNEEL is active and microphone permission is granted; background and screen-off listening are not guaranteed.',
     purpose: 'Real-time voice assistant interaction in Marathi, Hindi, and English.'
   },
   {
@@ -45,8 +45,8 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.POST_NOTIFICATIONS',
     webApiStatus: 'prompt',
     isNativeOnly: false,
-    description: 'Sends real-time alarm alerts, reminder triggers, and assistant updates to the Android status bar.',
-    purpose: 'Timely reminders and alert notifications.'
+    description: 'Allows user-visible app notifications when permission is granted; scheduled alarm and reminder delivery is not implemented yet.',
+    purpose: 'App status notifications; scheduled reminders are a future capability.'
   },
   {
     id: 'perm-vibrate',
@@ -77,12 +77,12 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
   },
   {
     id: 'perm-hotword-bg',
-    name: 'Screen-Off Always-On Hotword Service',
+    name: 'Foreground Wake Word Service',
     androidManifestKey: 'android.permission.FOREGROUND_SERVICE_MICROPHONE',
     webApiStatus: 'unsupported',
     isNativeOnly: true,
-    description: 'Requires Android Native Foreground Service with WakeLock to listen for "Mruneel" while the phone screen is locked or turned off.',
-    purpose: 'True hands-free background wake-word activation (included in provided APK source).'
+    description: 'A visible, permissioned Android foreground service can listen during an active app session; screen-off, reboot, and process-death recovery are not guaranteed.',
+    purpose: 'User-controlled wake-word listening while the foreground service is running.'
   },
   {
     id: 'perm-exact-alarm',
@@ -90,8 +90,8 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.SCHEDULE_EXACT_ALARM',
     webApiStatus: 'unsupported',
     isNativeOnly: true,
-    description: 'Allows Android AlarmManager to trigger ringers precisely at target minute even during deep Doze battery mode.',
-    purpose: 'Guaranteed wakeup alarms in native APK.'
+    description: 'Android exact-alarm permission can support precise scheduling, but MRUNEEL does not currently implement its own AlarmManager scheduler.',
+    purpose: 'Reserved for a future native alarm and reminder scheduler; no guaranteed wakeup alarms today.'
   }
 ];
 

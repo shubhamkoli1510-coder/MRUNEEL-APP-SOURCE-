@@ -10,6 +10,7 @@ import {
   Volume2,
   Sparkles,
   Code2,
+  BrainCircuit,
 } from 'lucide-react';
 import {
   AssistantSettings,
@@ -29,8 +30,12 @@ import { runAgentTurn } from './core/agentKernel';
 import { createTaskPlan } from './core/taskPlanner';
 import { executePlanStep } from './core/taskExecutor';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
-import { createMemoryCommandStore, handleMemoryCommand } from './core/memoryCommands';
+import { createMemoryCommandStore, getApprovedLocalMemoryContext, handleMemoryCommand } from './core/memoryCommands';
 import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
+import { localBrainAdapter, type LocalBrainStatus } from './core/localBrainBridge';
+import { solveMathOrLogic } from './utils/localMathAndReasoning';
+import { getLocalGeneralKnowledge } from './utils/localGeneralKnowledge';
+import { postApiJson } from './utils/apiClient';
 
 // Components
 import { TelemetryBar } from './components/TelemetryBar';
@@ -44,14 +49,21 @@ import { AndroidPermissionsHub } from './components/AndroidPermissionsHub';
 import { AndroidApkExportModal } from './components/AndroidApkExportModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CodingLab } from './components/CodingLab';
+import { LocalBrainPanel } from './components/LocalBrainPanel';
 
 interface NativeWakeWordPlugin {
   start(): Promise<void>;
   stop(): Promise<void>;
+  listenForCommand(options: { language: string }): Promise<{ mode: 'on-device' | 'system-provider' }>;
+  stopCommandListening(): Promise<void>;
   addListener(eventName: 'wakeWordDetected', listenerFunc: (event: { transcript: string }) => void): Promise<{ remove: () => Promise<void> }>;
+  addListener(eventName: 'commandResult', listenerFunc: (event: { transcript: string; isFinal: boolean }) => void): Promise<{ remove: () => Promise<void> }>;
+  addListener(eventName: 'commandError', listenerFunc: (event: { message: string; code: number }) => void): Promise<{ remove: () => Promise<void> }>;
+  addListener(eventName: 'commandEnd', listenerFunc: () => void): Promise<{ remove: () => Promise<void> }>;
 }
 
 const NativeWakeWord = registerPlugin<NativeWakeWordPlugin>('NativeWakeWord');
+
 const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
 
 export default function App() {
@@ -59,8 +71,9 @@ export default function App() {
   const [settings, setSettings] = useState<AssistantSettings>(() => MemoryManager.getSettings());
   const [language, setLanguage] = useState<SupportedLanguage>(settings.defaultLanguage || 'mr-IN');
   const [isLocked, setIsLocked] = useState<boolean>(() => {
-    // Check if ?autostart=1 in query params to bypass lock in tests
-    if (typeof window !== 'undefined') {
+    // Test-only lock bypass is permitted in development builds only.
+    // Production APKs must never unlock from a URL/query parameter.
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('autostart') === '1') return false;
     }
@@ -94,6 +107,8 @@ export default function App() {
   const [showApkExport, setShowApkExport] = useState<boolean>(false);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showCodingLab, setShowCodingLab] = useState<boolean>(false);
+  const [showLocalBrain, setShowLocalBrain] = useState<boolean>(false);
+  const [localBrainStatus, setLocalBrainStatus] = useState<LocalBrainStatus | null>(null);
 
   // Conversation Log
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -102,8 +117,8 @@ export default function App() {
       sender: 'mruneel',
       text:
         settings.defaultLanguage === 'mr-IN'
-          ? `हा बछा, मी इथंच आहे, बोल! "मृणील" म्हणा किंवा कोरवर टॅप करा.`
-          : `MRUNEEL ready. Say "Mruneel" or tap the core. Phone actions depend on supported integrations and permissions.`,
+          ? `हो, मी इथेच आहे. बोल! "जार्विस" म्हणा किंवा कोरवर टॅप करा.`
+          : `JARVIS ready. Say "Jarvis" or tap the core. Phone actions depend on supported integrations and permissions.`,
       language: settings.defaultLanguage,
       timestamp: Date.now(),
     },
@@ -116,13 +131,56 @@ export default function App() {
     soundFx.setSoundEnabled(soundEnabled);
   }, [soundEnabled]);
 
-  // Subscribe to real hardware telemetry
+  // Subscribe to web telemetry and refresh native Android status on resume.
   useEffect(() => {
     const unsubscribe = deviceBridge.subscribeTelemetry(update => {
       setTelemetry(prev => ({ ...prev, ...update }));
     });
-    return () => unsubscribe();
+    let active = true;
+    const refreshNativeStatus = async () => {
+      if (Capacitor.getPlatform() !== 'android' || document.visibilityState === 'hidden') return;
+      try {
+        const status = await androidDeviceActions.getStatus();
+        if (!active) return;
+        setTelemetry(prev => ({
+          ...prev,
+          batteryLevel: status.batteryLevel == null ? prev.batteryLevel : status.batteryLevel / 100,
+          isCharging: status.isCharging,
+          isOnline: status.isOnline,
+          networkType: status.networkType,
+        }));
+      } catch (error) {
+        console.warn('Native Android telemetry refresh unavailable.', error);
+      }
+    };
+    const refreshWhenVisible = () => { void refreshNativeStatus(); };
+    void refreshNativeStatus();
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      active = false;
+      unsubscribe();
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
   }, []);
+
+  // Keep the system dashboard honest about the local model's current process state.
+  useEffect(() => {
+    let active = true;
+    const refreshLocalBrainStatus = async () => {
+      const status = await localBrainAdapter.getStatus();
+      if (active) setLocalBrainStatus(status);
+    };
+    void refreshLocalBrainStatus();
+    window.addEventListener('focus', refreshLocalBrainStatus);
+    document.addEventListener('visibilitychange', refreshLocalBrainStatus);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshLocalBrainStatus);
+      document.removeEventListener('visibilitychange', refreshLocalBrainStatus);
+    };
+  }, [showLocalBrain]);
 
   // Android uses the native foreground listener; other platforms keep Web Speech.
   // The listener is armed only while unlocked and idle.
@@ -241,12 +299,12 @@ export default function App() {
       return;
     }
 
-    // Coding intents open the proposal-only Coding Lab; no automatic source mutation.
+    // Coding intents open Coding Lab. Repo reads are automatic; code changes remain reviewable proposals only.
     if (agentTurn.route.decision.intent === 'coding') {
       setShowCodingLab(true);
       const codingNotice = language === 'mr-IN'
-        ? 'Coding Lab उघडलं. बदलाचा प्रस्ताव तयार करण्यासाठी संबंधित file path आणि source code तिथे दे. मी repository आपोआप बदलत नाही.'
-        : 'Coding Lab opened. Provide the exact file path and source there to generate a reviewable proposal. Repository files are not changed automatically.';
+        ? 'Coding Lab उघडलं. तिथे task लिही आणि GitHub मधून source files वाच असा पर्याय वापर—source code हाताने paste करायची गरज नाही. सध्या JARVIS प्रस्ताव आणि reviewable patch तयार करू शकतो; स्वतःहून commit, push किंवा app update करत नाही.'
+        : 'Coding Lab opened. Enter the coding task and fetch source files from GitHub; you do not need to paste source manually. JARVIS can create a reviewable patch proposal, but it does not yet commit, push, or update the installed app automatically.';
       const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: codingNotice, language, timestamp: Date.now(), actionsTaken: ['Coding Lab opened', 'Proposal-only; no files changed'] };
       setMessages(prev => [...prev, reply]);
       setAssistantState('speaking');
@@ -254,9 +312,109 @@ export default function App() {
       return;
     }
 
+    // Deterministic local answers must run before any generative model.
+    // This prevents a weak local LLM response from overriding exact math and known facts.
+    const mathResult = solveMathOrLogic(queryText, undefined, settings.honorific || '');
+    const localFact = mathResult ? null : getLocalGeneralKnowledge(
+      queryText,
+      language === 'hi-IN' ? 'hi-IN' : language === 'en-US' ? 'en-US' : 'mr-IN',
+      settings.honorific || ''
+    );
+    const normalizedQuestion = queryText.toLowerCase().replace(/[?!.,]/g, ' ').trim();
+    const asksIdentity = /(?:तुझं नाव|तुझे नाव|तुमचं नाव|तुमचे नाव|तू कोण|तुम्ही कोण|नाव काय|who are you|your name|what is your name|tu kon|tujha nav|tujhe nav|nav kay)/i.test(normalizedQuestion);
+    const asksCapabilities = /(?:काय काय करू शकतोस|काय करू शकतोस|काय करू शकतेस|काय कामे करतोस|क्षमता|तुझी कामे|what can you do|your capabilities|how can you help|kay kay karu shakto|kay karu shakto|tu kay karu)/i.test(normalizedQuestion);
+    let deterministicText = mathResult?.spokenResponse || localFact?.answer || '';
+    if (!deterministicText && asksIdentity) {
+      deterministicText = language === 'mr-IN'
+        ? 'मी JARVIS आहे — तुझा AI सहाय्यक. मी प्रश्नांची उत्तरं देऊ शकतो, गणित सोडवू शकतो, उपलब्ध माहिती समजावू शकतो आणि परवानगी असलेल्या फोनच्या सुविधा वापरण्यात मदत करू शकतो.'
+        : language === 'hi-IN'
+          ? 'मैं JARVIS हूँ — आपका AI सहायक। मैं सवालों के जवाब दे सकता हूँ, गणित हल कर सकता हूँ और उपलब्ध फोन सुविधाओं में मदद कर सकता हूँ।'
+          : 'I am JARVIS, your AI assistant. I can answer questions, solve calculations, explain information, and help with supported phone features.';
+    } else if (!deterministicText && asksCapabilities) {
+      deterministicText = language === 'mr-IN'
+        ? 'मी प्रश्नांची उत्तरं, गणित, सामान्य ज्ञान, भाषांतर, लेखन, नोट्स, रिमाइंडर, अलार्मसाठी मदत आणि उपलब्ध Android सुविधा हाताळू शकतो. कॅमेरा व व्हॉइस सुविधा परवानग्या आणि फोनच्या सपोर्टवर अवलंबून आहेत. इंटरनेटशिवाय स्थानिक AI ची क्षमता मर्यादित असू शकते.'
+        : language === 'hi-IN'
+          ? 'मैं सवालों के जवाब, गणित, सामान्य ज्ञान, अनुवाद, लेखन, नोट्स, रिमाइंडर और समर्थित Android सुविधाओं में मदद कर सकता हूँ। कुछ सुविधाएँ अनुमति और इंटरनेट पर निर्भर हैं।'
+          : 'I can answer questions, solve math, provide built-in general facts, translate, draft text, manage supported notes and reminders, and help with supported Android actions. Camera and voice features depend on permissions and device support; offline AI has more limited capabilities.';
+    }
+    if (deterministicText) {
+      const reply = { id: `bot-${Date.now()}`, sender: 'mruneel' as const, text: deterministicText, language, timestamp: Date.now(), isOfflineResponse: !navigator.onLine, actionsTaken: [mathResult ? 'Deterministic local math engine' : localFact ? `Local fact: ${localFact.topic}` : 'Built-in assistant identity/capabilities'] };
+      setMessages(prev => [...prev, reply]);
+      setAssistantState('speaking');
+      speechService.speak(deterministicText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+      return;
+    }
+
     // Safe native device intents go through the shared planner + executor + adapter.
     // A direct, explicit user command is consent for these allowlisted low-impact actions only.
     const deviceIntent = parseOfflineCommand(queryText, language, { honorific: settings.honorific });
+
+    // Execute local actions before cloud chat: otherwise the model merely describes them.
+    // Every success message below follows a confirmed local/native operation.
+    if (['TOGGLE_TORCH', 'CHECK_BATTERY', 'ADD_NOTE', 'SET_REMINDER', 'OPEN_CAMERA'].includes(deviceIntent.type)) {
+      let actionText = deviceIntent.spokenResponse;
+      const actionsTaken: string[] = [];
+      try {
+        if (deviceIntent.type === 'TOGGLE_TORCH') {
+          const enabled = deviceIntent.payload?.state === true;
+          if (Capacitor.getPlatform() === 'android') {
+            const result = await androidDeviceActions.setTorch(enabled);
+            setIsTorchActive(result.enabled);
+          } else {
+            const result = await deviceBridge.toggleTorch(enabled);
+            setIsTorchActive(Boolean(result));
+          }
+          actionText = language === 'mr-IN'
+            ? (enabled ? 'टॉर्च प्रत्यक्ष चालू केली.' : 'टॉर्च प्रत्यक्ष बंद केली.')
+            : (enabled ? 'Flashlight is now on.' : 'Flashlight is now off.');
+          actionsTaken.push('Torch state confirmed by device adapter');
+        } else if (deviceIntent.type === 'CHECK_BATTERY') {
+          let battery = telemetry.batteryLevel;
+          let charging = telemetry.isCharging;
+          if (Capacitor.getPlatform() === 'android') {
+            const status = await androidDeviceActions.getStatus();
+            battery = status.batteryLevel == null ? null : status.batteryLevel / 100;
+            charging = status.isCharging;
+            setTelemetry(prev => ({ ...prev, batteryLevel: battery, isCharging: charging, isOnline: status.isOnline, networkType: status.networkType }));
+          }
+          const percent = battery == null ? null : Math.round(battery * 100);
+          actionText = language === 'mr-IN'
+            ? (percent == null ? 'फोनची बॅटरी माहिती सध्या मिळाली नाही.' : `फोनची बॅटरी ${percent}% आहे. ${charging === true ? 'चार्जिंग सुरू आहे.' : charging === false ? 'चार्जिंग सुरू नाही.' : ''}`)
+            : (percent == null ? 'Current battery status is unavailable.' : `Battery is ${percent}%. ${charging === true ? 'Charging.' : charging === false ? 'Not charging.' : ''}`);
+          actionsTaken.push(percent == null ? 'Battery status unavailable' : `Battery status confirmed: ${percent}%`);
+        } else if (deviceIntent.type === 'ADD_NOTE') {
+          const content = String(deviceIntent.payload?.content || queryText);
+          const note = MemoryManager.addNote(content, String(deviceIntent.payload?.title || 'JARVIS Note'));
+          actionText = language === 'mr-IN' ? 'तुझी टीप फोनमध्ये स्थानिकरीत्या सेव्ह केली.' : 'Your note has been saved locally on this phone.';
+          actionsTaken.push(`Local note saved: ${note.id}`);
+        } else if (deviceIntent.type === 'SET_REMINDER') {
+          const title = String(deviceIntent.payload?.title || queryText);
+          const reminder = MemoryManager.addReminder(title);
+          setShowAlarms(true);
+          actionText = language === 'mr-IN'
+            ? 'आठवण JARVIS च्या स्थानिक यादीत सेव्ह केली. ती फोनची notification म्हणून schedule झालेली नाही.'
+            : 'Reminder saved in JARVIS local list. It has not been scheduled as an Android notification.';
+          actionsTaken.push(`Local reminder saved: ${reminder.id}`);
+        } else if (deviceIntent.type === 'OPEN_CAMERA') {
+          setShowCamera(true);
+          actionText = language === 'mr-IN' ? 'कॅमेरा उघडत आहे.' : 'Opening the camera.';
+          actionsTaken.push('Camera panel opened');
+        }
+      } catch (error) {
+        actionText = language === 'mr-IN'
+          ? 'ही कृती पूर्ण करता आली नाही. फोनची परवानगी आणि सुविधा तपास.'
+          : 'I could not complete that action. Check device support and permissions.';
+        actionsTaken.push(`Action failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+      }
+      const actionReply: ChatMessage = {
+        id: `bot-${Date.now()}`, sender: 'mruneel', text: actionText, language, timestamp: Date.now(),
+        isOfflineResponse: !navigator.onLine, actionsTaken,
+      };
+      setMessages(prev => [...prev, actionReply]);
+      setAssistantState('speaking');
+      speechService.speak(actionText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+      return;
+    }
     if (deviceIntent.type === 'OPEN_SCREEN' || deviceIntent.type === 'OPEN_APP' || deviceIntent.type === 'SET_ALARM' || deviceIntent.type === 'ADJUST_VOLUME') {
       if (deviceIntent.type === 'SET_ALARM' && typeof deviceIntent.payload?.time !== 'string') {
         const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: deviceIntent.spokenResponse, language, timestamp: Date.now(), actionsTaken: ['No alarm action executed; time needed'] };
@@ -310,13 +468,10 @@ export default function App() {
         return;
       }
       try {
-        const res = await fetch(`${API_BASE_URL}/api/gemini/research`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(45000),
-          body: JSON.stringify({ message: queryText, language }),
+        const data = await postApiJson(`${API_BASE_URL}/api/gemini/research`, {
+          message: queryText,
+          language,
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.details || data.error || 'Research request failed');
         const sources = Array.isArray(data.sources) ? data.sources as ResearchSource[] : [];
         const answer = typeof data.text === 'string' ? data.text : 'Research provider returned no answer.';
         const searchQueries = Array.isArray(data.searchQueries) ? data.searchQueries.filter((q: unknown): q is string => typeof q === 'string') : [];
@@ -341,6 +496,34 @@ export default function App() {
     const isOnline = navigator.onLine && !settings.offlineFirstMode;
 
     if (!isOnline) {
+    // Local Brain first: after safety gates, memory commands, device actions and research routing.
+    // The model runs on-device only; no prompt is sent to a remote provider in this path.
+    try {
+      // The native LiteRT-LM bridge accepts at most 12,000 characters.
+      // Preserve the complete current message and trim only older local context.
+      if (queryText.length <= 12_000 && await localBrainAdapter.isAvailable()) {
+        const localContext = [MemoryManager.getMemoriesForPrompt(), getApprovedLocalMemoryContext()].filter(Boolean).join('\n');
+        const contextBudget = Math.max(0, 12_000 - queryText.length - 160);
+        const boundedContext = localContext.slice(0, contextBudget);
+        const localPrompt = boundedContext
+          ? `Personal context (private, local only):\n${boundedContext}\n\nUser message: ${queryText}`
+          : queryText;
+        const localAnswer = await localBrainAdapter.generate(localPrompt);
+        if (localAnswer.trim()) {
+          const localReply: ChatMessage = {
+            id: `bot-${Date.now()}`, sender: 'mruneel', text: localAnswer.trim(), language,
+            timestamp: Date.now(), isOfflineResponse: true, actionsTaken: ['AI Provider: on-device Gemma 3 1B INT4'],
+          };
+          setMessages(prev => [...prev, localReply]);
+          setAssistantState('speaking');
+          speechService.speak(localAnswer.trim(), language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+          return;
+        }
+      }
+    } catch (error) {
+      console.warn('JARVIS Local Brain unavailable; continuing with existing provider routing:', error);
+    }
+
       // Execute Autonomous Offline Engine with conversational & emotional intelligence
       const offlineResult = parseOfflineCommand(queryText, language, {
         batteryLevel: telemetry.batteryLevel,
@@ -383,7 +566,7 @@ export default function App() {
         }
       } else if (offlineResult.type === 'SET_ALARM') {
         const time = (offlineResult.payload?.time as string) || '07:00';
-        const label = (offlineResult.payload?.label as string) || 'MRUNEEL गजर';
+        const label = (offlineResult.payload?.label as string) || 'JARVIS गजर';
         MemoryManager.addAlarm(time, label);
       } else if (offlineResult.type === 'ADD_NOTE') {
         const content = (offlineResult.payload?.content as string) || queryText;
@@ -421,31 +604,22 @@ export default function App() {
       // Online Gemini Endpoint
       try {
         const memories = MemoryManager.getMemoriesForPrompt();
-        const res = await fetch(`${API_BASE_URL}/api/gemini/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(28000),
-          body: JSON.stringify({
-            message: queryText,
-            history: messages,
-            language,
-            userProfile: {
-              name: settings.userName || '',
-              honorific: settings.honorific || '',
-              conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
-            },
-            personalMemories: settings.cloudMemoryConsent ? memories : '',
-            telemetry: {
-              batteryLevel: telemetry.batteryLevel,
-              networkType: telemetry.networkType,
-            },
-          }),
+        const data = await postApiJson(`${API_BASE_URL}/api/gemini/chat`, {
+          message: queryText,
+          history: messages,
+          language,
+          userProfile: {
+            name: settings.userName || '',
+            honorific: settings.honorific || '',
+            conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
+          },
+          personalMemories: settings.cloudMemoryConsent ? memories : '',
+          cloudMemoryConsent: settings.cloudMemoryConsent === true,
+          telemetry: {
+            batteryLevel: telemetry.batteryLevel,
+            networkType: telemetry.networkType,
+          },
         });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.details || data.error || 'Server processing error');
-        }
 
         const replyText = typeof data.text === 'string' ? data.text.trim() : '';
         if (!replyText) throw new Error('Cloud AI returned an empty answer');
@@ -531,6 +705,75 @@ export default function App() {
 
     if (activeListenStopRef.current) {
       activeListenStopRef.current();
+    }
+
+    if (Capacitor.getPlatform() === 'android') {
+      let cancelled = false;
+      const subscriptions: Array<{ remove: () => Promise<void> }> = [];
+      const cleanup = () => {
+        if (cancelled) return;
+        cancelled = true;
+        void NativeWakeWord.stopCommandListening().catch(() => undefined);
+        subscriptions.forEach(subscription => void subscription.remove().catch(() => undefined));
+      };
+      activeListenStopRef.current = cleanup;
+      const beginNativeCommand = async () => {
+        try {
+          subscriptions.push(await NativeWakeWord.addListener('commandResult', event => {
+            if (cancelled) return;
+            setInterimVoiceText(event.transcript);
+            if (event.isFinal && event.transcript.trim()) {
+              cleanup();
+              handleUserQuery(event.transcript.trim());
+            }
+          }));
+          subscriptions.push(await NativeWakeWord.addListener('commandError', event => {
+            if (cancelled) return;
+            cleanup();
+            setAssistantState('idle');
+            setInterimVoiceText('');
+            setMessages(prev => [...prev, {
+              id: `err-${Date.now()}`,
+              sender: 'mruneel',
+              text: language === 'mr-IN' ? `व्हॉइस ओळख सूचना: ${event.message}` : `Voice recognition: ${event.message}`,
+              language,
+              timestamp: Date.now(),
+              actionsTaken: ['Native Android speech recognition']
+            }]);
+          }));
+          subscriptions.push(await NativeWakeWord.addListener('commandEnd', () => {
+            if (!cancelled) {
+              setAssistantState(prev => prev === 'listening' ? 'idle' : prev);
+              setInterimVoiceText('');
+            }
+          }));
+          if (!cancelled) {
+            const status = await NativeWakeWord.listenForCommand({ language });
+            if (status.mode === 'system-provider') {
+              setInterimVoiceText(language === 'mr-IN'
+                ? 'फोनचा speech provider वापरला जात आहे; offline भाषा उपलब्ध असेलच असे नाही.'
+                : 'Using the system speech provider; offline language support may not be available.');
+            }
+          }
+        } catch (error) {
+          if (cancelled) return;
+          cleanup();
+          setAssistantState('idle');
+          setInterimVoiceText('');
+          setMessages(prev => [...prev, {
+            id: `err-${Date.now()}`,
+            sender: 'mruneel',
+            text: language === 'mr-IN'
+              ? `Android voice recognition सुरू झाले नाही: ${error instanceof Error ? error.message : String(error)}`
+              : `Android voice recognition could not start: ${error instanceof Error ? error.message : String(error)}`,
+            language,
+            timestamp: Date.now(),
+            actionsTaken: ['Native Android speech recognition']
+          }]);
+        }
+      };
+      void beginNativeCommand();
+      return;
     }
 
     activeListenStopRef.current = speechService.listenForCommand(
@@ -635,6 +878,8 @@ export default function App() {
       {/* Top Android Telemetry Bar */}
       <TelemetryBar
         telemetry={telemetry}
+        localBrainInstalled={Boolean(localBrainStatus?.modelInstalled)}
+        localBrainInitialized={Boolean(localBrainStatus?.initialized)}
         language={language}
         onLanguageChange={newLang => {
           setLanguage(newLang);
@@ -687,7 +932,7 @@ export default function App() {
         {/* Bottom Feature Navigation Deck */}
         <nav
           aria-label="Assistant Modules"
-          className="w-full grid grid-cols-6 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
+          className="w-full grid grid-cols-7 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
         >
           {/* 1. Camera Vision Scanner */}
           <button
@@ -732,14 +977,24 @@ export default function App() {
           {/* 5. Autonomous Coding Lab */}
           <button
             onClick={() => { soundFx.playKeyClick(); setShowCodingLab(true); }}
-            aria-label="Open MRUNEEL Coding Lab"
+            aria-label="Open JARVIS Coding Lab"
             className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-zinc-950/80 border border-emerald-500/30 hover:border-emerald-400 active:scale-95 transition-all cursor-pointer group"
           >
             <Code2 className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
             <span className="text-[9px] text-emerald-300/90 font-mono mt-1">CODING</span>
           </button>
 
-          {/* 5. Settings & Personal Memory */}
+          {/* On-device Local AI Brain */}
+          <button
+            onClick={() => { soundFx.playKeyClick(); setShowLocalBrain(true); }}
+            aria-label="Open JARVIS On-device Local AI Brain"
+            className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-zinc-950/80 border border-sky-500/30 hover:border-sky-400 active:scale-95 transition-all cursor-pointer group"
+          >
+            <BrainCircuit className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
+            <span className="text-[9px] text-sky-300/90 font-mono mt-1">LOCAL AI</span>
+          </button>
+
+          {/* Settings & Personal Memory */}
           <button
             onClick={() => { soundFx.playKeyClick(); setShowSettings(true); }}
             aria-label="Open Assistant Settings and Memory"
@@ -784,6 +1039,7 @@ export default function App() {
       />
 
       <CodingLab isOpen={showCodingLab} onClose={() => setShowCodingLab(false)} />
+      <LocalBrainPanel isOpen={showLocalBrain} onClose={() => setShowLocalBrain(false)} />
     </div>
   );
 }

@@ -21,13 +21,13 @@ import androidx.core.app.NotificationCompat
 import java.util.Locale
 
 /**
- * Microphone service started explicitly by NativeWakeWordPlugin while the app is visible
- * and RECORD_AUDIO permission has been granted. It stops itself after one wake event.
+ * Explicitly started wake-word service. A single recognizer owns the microphone;
+ * it is destroyed before the command recognizer is allowed to start.
  */
 class WakeWordForegroundService : Service() {
     companion object {
         const val ACTION_WAKE_WORD = "com.mruneel.assistant.WAKE_WORD_DETECTED"
-        private const val CHANNEL_ID = "mruneel_service_channel"
+        private const val CHANNEL_ID = "jarvis_service_channel"
         private const val NOTIFICATION_ID = 1001
     }
 
@@ -37,10 +37,16 @@ class WakeWordForegroundService : Service() {
     private var isListening = false
     private var wakeWordTriggered = false
     private var serviceStarted = false
+    private var onDeviceRecognizerSelected = false
+    private var systemProviderFallbackAttempted = false
+    private val wakeLanguages = arrayOf("mr-IN", "hi-IN", "en-IN", "en-US")
+    private var wakeLanguageIndex = 0
+    private var restartAttempts = 0
+    private var restartRunnable: Runnable? = null
 
     private val wakePatterns = listOf(
-        "mruneel", "mrunil", "mrunal", "runeel",
-        "मृणील", "मृणाल", "म्रुनील", "मरुनिल", "मृणिल", "हे मृणील"
+        "jarvis", "jarvis assistant", "जार्विस", "जार्विस असिस्टंट",
+        "जार्विस", "जार्वीस", "जारविस", "हे जार्विस"
     )
 
     override fun onCreate() {
@@ -51,8 +57,8 @@ class WakeWordForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (serviceStarted) return START_NOT_STICKY
         serviceStarted = true
-
-        // Plugin starts this service from a visible Activity after runtime permission approval.
+        onDeviceRecognizerSelected = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
         startForeground(NOTIFICATION_ID, createNotification())
         mainHandler.post {
             if (!wakeWordTriggered) {
@@ -68,15 +74,20 @@ class WakeWordForegroundService : Service() {
             stopSelf()
             return
         }
-
-        speechRecognizer?.destroy()
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        releaseRecognizer()
+        speechRecognizer = if (onDeviceRecognizerSelected) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(this)
+        }
+        val language = wakeLanguages[wakeLanguageIndex]
         recognizerIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "mr-IN")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "mr-IN")
-            putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("en-US", "hi-IN"))
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
+            // Do not force offline mode: many devices have no installed offline Marathi pack.
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
@@ -90,13 +101,56 @@ class WakeWordForegroundService : Service() {
 
             override fun onError(error: Int) {
                 isListening = false
-                scheduleRestart(1200)
+                when (error) {
+                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
+                        if (wakeLanguageIndex < wakeLanguages.lastIndex) {
+                            wakeLanguageIndex++
+                            restartAttempts = 0
+                            restartRecognizer(400L)
+                        } else if (onDeviceRecognizerSelected && !systemProviderFallbackAttempted) {
+                            // Device-level availability does not mean every language pack is installed.
+                            onDeviceRecognizerSelected = false
+                            systemProviderFallbackAttempted = true
+                            wakeLanguageIndex = 0
+                            restartAttempts = 0
+                            restartRecognizer(500L)
+                        } else {
+                            // Keep the service recoverable without hammering the provider.
+                            restartRecognizer(5000L)
+                        }
+                    }
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+                        restartAttempts++
+                        restartRecognizer((900L * restartAttempts).coerceAtMost(4000L))
+                    }
+                    SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
+                    SpeechRecognizer.ERROR_NETWORK,
+                    SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> {
+                        if (onDeviceRecognizerSelected && !systemProviderFallbackAttempted) {
+                            // The offline recognizer can be present without a downloaded
+                            // Marathi model. Fall back to the system provider once.
+                            onDeviceRecognizerSelected = false
+                            systemProviderFallbackAttempted = true
+                            wakeLanguageIndex = 0
+                            restartAttempts = 0
+                            restartRecognizer(500L)
+                        } else {
+                            restartAttempts++
+                            restartRecognizer((2000L * restartAttempts).coerceAtMost(8000L))
+                        }
+                    }
+                    else -> restartRecognizer(900L)
+                }
             }
 
             override fun onResults(results: Bundle?) {
                 isListening = false
                 checkMatches(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
-                if (!wakeWordTriggered) scheduleRestart(500)
+                if (!wakeWordTriggered) {
+                    restartAttempts = 0
+                    scheduleRestart(450L)
+                }
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
@@ -108,18 +162,47 @@ class WakeWordForegroundService : Service() {
     }
 
     private fun scheduleRestart(delayMs: Long) {
-        if (!wakeWordTriggered) {
-            mainHandler.postDelayed({ startListening() }, delayMs)
+        if (wakeWordTriggered) return
+        restartRunnable?.let { mainHandler.removeCallbacks(it) }
+        val task = Runnable {
+            restartRunnable = null
+            startListening()
         }
+        restartRunnable = task
+        mainHandler.postDelayed(task, delayMs)
+    }
+
+    private fun restartRecognizer(delayMs: Long) {
+        if (wakeWordTriggered) return
+        restartRunnable?.let { mainHandler.removeCallbacks(it) }
+        releaseRecognizer()
+        val task = Runnable {
+            restartRunnable = null
+            if (!wakeWordTriggered) {
+                initSpeechRecognizer()
+                startListening()
+            }
+        }
+        restartRunnable = task
+        mainHandler.postDelayed(task, delayMs)
+    }
+
+    private fun releaseRecognizer() {
+        isListening = false
+        try { speechRecognizer?.cancel() } catch (_: Exception) {}
+        try { speechRecognizer?.destroy() } catch (_: Exception) {}
+        speechRecognizer = null
+        recognizerIntent = null
     }
 
     private fun startListening() {
         if (wakeWordTriggered || isListening || speechRecognizer == null || recognizerIntent == null) return
         try {
+            isListening = true
             speechRecognizer?.startListening(recognizerIntent)
-        } catch (error: Exception) {
+        } catch (_: Exception) {
             isListening = false
-            scheduleRestart(1500)
+            restartRecognizer(1500L)
         }
     }
 
@@ -137,23 +220,19 @@ class WakeWordForegroundService : Service() {
     private fun onWakeWordDetected(spokenText: String) {
         if (wakeWordTriggered) return
         wakeWordTriggered = true
-        isListening = false
+        restartRunnable?.let { mainHandler.removeCallbacks(it) }
+        restartRunnable = null
         mainHandler.removeCallbacksAndMessages(null)
-
-        try {
-            speechRecognizer?.stopListening()
-            speechRecognizer?.cancel()
-        } catch (ignored: Exception) { }
+        releaseRecognizer()
         triggerHapticFeedback()
-
-        // Package-scoped, non-exported receiver bridge; do not launch an Activity from background.
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        // Broadcast only after the wake recognizer has been cancelled and destroyed.
         sendBroadcast(
             Intent(ACTION_WAKE_WORD)
                 .setPackage(packageName)
                 .putExtra("transcript", spokenText)
         )
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
 
     private fun triggerHapticFeedback() {
@@ -165,7 +244,7 @@ class WakeWordForegroundService : Service() {
                 @Suppress("DEPRECATION")
                 vibrator?.vibrate(120)
             }
-        } catch (ignored: Exception) { }
+        } catch (_: Exception) {}
     }
 
     private fun createNotification(): Notification {
@@ -176,10 +255,9 @@ class WakeWordForegroundService : Service() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
             )
         }
-
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("MRUNEEL AI Active")
-            .setContentText("मृणील व्हॉइस कोर सक्रिय आहे • Say 'Mruneel'")
+            .setContentTitle("JARVIS AI Active")
+            .setContentText(if (onDeviceRecognizerSelected) "On-device speech provider • Say 'Jarvis'" else "System speech provider • network may be required • Say 'Jarvis'")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
@@ -191,7 +269,7 @@ class WakeWordForegroundService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "MRUNEEL Background Assistant Service",
+                "JARVIS Background Assistant Service",
                 NotificationManager.IMPORTANCE_LOW
             )
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
@@ -200,13 +278,10 @@ class WakeWordForegroundService : Service() {
 
     override fun onDestroy() {
         wakeWordTriggered = true
-        isListening = false
+        restartRunnable?.let { mainHandler.removeCallbacks(it) }
+        restartRunnable = null
         mainHandler.removeCallbacksAndMessages(null)
-        try {
-            speechRecognizer?.cancel()
-            speechRecognizer?.destroy()
-        } catch (ignored: Exception) { }
-        speechRecognizer = null
+        releaseRecognizer()
         super.onDestroy()
     }
 

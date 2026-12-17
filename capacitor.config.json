@@ -1,6 +1,6 @@
 {
-  "appId": "com.mruneel.assistant",
-  "appName": "MRUNEEL",
+  "appId": "com.mruneel.assistant.bluejarvis",
+  "appName": "JARVIS",
   "webDir": "dist",
   "bundledWebRuntime": false,
   "server": {

@@ -77,27 +77,17 @@ class SpeechService {
   }
 
   /**
-   * Check if transcript matches wake word "Mruneel" in English, Marathi or Hindi phonetics
+   * Check if transcript matches the JARVIS wake word in supported language phonetics
    */
   public checkWakeWordMatch(transcript: string): boolean {
     const clean = transcript.toLowerCase().trim();
     const wakePatterns = [
-      'mruneel',
-      'mrunil',
-      'marunil',
-      'mrunal',
-      'mrunal',
-      'runeel',
-      'मृणील',
-      'मृणाल',
-      'म्रुनील',
-      'मरुनिल',
-      'मृणिल',
-      'हे मृणील',
-      'hey mruneel',
-      'hi mruneel',
-      'ok mruneel',
-      'jarvis'
+      'jarvis',
+      'jarvis assistant',
+      'जार्विस',
+      'जार्वीस',
+      'जारविस',
+      'जार्विस असिस्टंट'
     ];
     return wakePatterns.some(pattern => clean.includes(pattern));
   }
@@ -136,7 +126,7 @@ class SpeechService {
 
             // Extract any trailing command spoken immediately after the wake word
             let extractedCommand = transcript;
-            const wakePatterns = ['mruneel', 'mrunil', 'मृणील', 'म्रुनील', 'jarvis'];
+            const wakePatterns = ['jarvis', 'जार्विस', 'जार्वीस', 'जारविस'];
             for (const p of wakePatterns) {
               const idx = extractedCommand.toLowerCase().indexOf(p);
               if (idx !== -1) {
@@ -328,37 +318,39 @@ class SpeechService {
 
       let targetVoice: SpeechSynthesisVoice | undefined;
 
+      const findEnglishVoice = () => voices.find(v =>
+        v.lang.toLowerCase().includes('en-in') ||
+        v.lang.toLowerCase().includes('en-us') ||
+        v.lang.toLowerCase().startsWith('en')
+      );
+
       if (lang === 'mr-IN') {
         targetVoice = voices.find(v =>
           v.lang.toLowerCase().includes('mr') ||
           v.name.toLowerCase().includes('marathi')
-        );
-
-        if (!targetVoice) {
-          targetVoice = voices.find(v =>
-            v.lang.toLowerCase().includes('hi-in') ||
-            v.name.toLowerCase().includes('hindi')
-          );
-        }
+        ) || voices.find(v =>
+          v.lang.toLowerCase().includes('hi-in') ||
+          v.name.toLowerCase().includes('hindi')
+        ) || findEnglishVoice();
       } else if (lang === 'hi-IN') {
         targetVoice = voices.find(v =>
           v.lang.toLowerCase().includes('hi') ||
           v.name.toLowerCase().includes('hindi')
-        );
+        ) || findEnglishVoice();
       } else {
         targetVoice = voices.find(v =>
           (v.name.toLowerCase().includes('male') ||
             v.name.toLowerCase().includes('david') ||
             v.name.toLowerCase().includes('george')) &&
           v.lang.toLowerCase().includes('en')
-        ) || voices.find(v =>
-          v.lang.toLowerCase().includes('en-us') ||
-          v.lang.toLowerCase().includes('en-in')
-        );
+        ) || findEnglishVoice();
       }
 
       if (targetVoice) {
         utterance.voice = targetVoice;
+        // Match the selected installed voice's locale. Keeping mr-IN when only
+        // Hindi/English data exists can result in silent or failed playback.
+        utterance.lang = targetVoice.lang;
       }
 
       utterance.onend = () => onEnd?.();

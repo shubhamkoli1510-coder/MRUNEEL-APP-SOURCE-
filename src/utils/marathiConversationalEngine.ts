@@ -7,7 +7,7 @@
 export type EmotionType = 'sadness' | 'anger' | 'happiness' | 'stress' | 'neutral';
 
 export interface ConversationalContext {
-  lastTopic?: 'battery' | 'alarm' | 'reminder' | 'note' | 'torch' | 'camera' | 'emotion' | 'greeting' | 'math' | 'knowledge' | 'general';
+  lastTopic?: 'battery' | 'alarm' | 'reminder' | 'note' | 'torch' | 'camera' | 'emotion' | 'greeting' | 'math' | 'knowledge' | 'capabilities' | 'general';
   lastEmotion?: EmotionType;
   lastQuery?: string;
   userName?: string;

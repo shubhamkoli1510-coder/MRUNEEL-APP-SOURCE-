@@ -1,8 +1,9 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
+  // Keep the existing application ID so this branded update can upgrade the installed app.
   appId: 'com.mruneel.assistant.bluejarvis',
-  appName: 'MRUNEEL',
+  appName: 'JARVIS',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

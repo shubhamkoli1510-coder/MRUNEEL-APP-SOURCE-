@@ -9,6 +9,16 @@ export function createMemoryCommandStore(adapter?: MemoryStorageAdapter): Memory
   try { if (typeof localStorage === "undefined") return null; return new MemoryStore(localStorage); } catch { return null; }
 }
 
+/** Returns only explicitly approved ordinary memories for private on-device model context. */
+export function getApprovedLocalMemoryContext(): string {
+  const store = createMemoryCommandStore();
+  if (!store) return "";
+  return store.list()
+    .filter((record) => record.sensitivity === "ordinary")
+    .map((record) => `- ${record.text}`)
+    .join("\n");
+}
+
 /** Handles only explicit remember/recall/forget phrasing. No implicit background saving. */
 export function handleMemoryCommand(text: string, store: MemoryStore | null, language: "mr-IN" | "en-US" = "mr-IN"): MemoryCommandResult {
   const input = text.trim();

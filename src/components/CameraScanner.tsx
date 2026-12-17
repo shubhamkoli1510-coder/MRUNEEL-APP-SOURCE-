@@ -3,8 +3,7 @@ import { Camera, X, RefreshCw, Sparkles, Upload, Flashlight, AlertCircle } from 
 import { SupportedLanguage } from '../types/assistant';
 import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
-
-const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
+import { postApiJson } from '../utils/apiClient';
 
 interface CameraScannerProps {
   isOpen: boolean;
@@ -110,23 +109,14 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       }
 
       // Call Gemini Vision API on backend
-      const res = await fetch(`${API_BASE_URL}/api/gemini/vision`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: base64Data,
-          language,
-          prompt:
-            language === 'mr-IN'
-              ? 'या चित्रात कोणती वस्तू, मजकूर, दृश्य किंवा कागदपत्र दिसत आहे ते ओळखून सविस्तर मराठीत सांगा.'
-              : 'Identify and describe the objects, text, scene, and details in this image.'
-        }),
+      const data = await postApiJson('https://mruneel-core-api.onrender.com/api/gemini/vision', {
+        imageBase64: base64Data,
+        language,
+        prompt:
+          language === 'mr-IN'
+            ? 'या चित्रात कोणती वस्तू, मजकूर, दृश्य किंवा कागदपत्र दिसत आहे ते ओळखून सविस्तर मराठीत सांगा.'
+            : 'Identify and describe the objects, text, scene, and details in this image.',
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.details || data.error || 'Failed to analyze frame');
-      }
 
       soundFx.playAffirmative();
       deviceBridge.vibrate(80);
@@ -143,6 +133,11 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 18 * 1024 * 1024) {
+      setCameraError('फोटो 18 MB पेक्षा लहान निवड. मोठा फोटो server कडे पाठवता येणार नाही.');
+      e.target.value = '';
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = async () => {
@@ -151,17 +146,11 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
       soundFx.playScanBlip();
 
       try {
-        const res = await fetch(`${API_BASE_URL}/api/gemini/vision`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            imageBase64: base64Data,
-            language,
-            mimeType: file.type,
-          }),
+        const data = await postApiJson('https://mruneel-core-api.onrender.com/api/gemini/vision', {
+          imageBase64: base64Data,
+          language,
+          mimeType: file.type,
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.details || 'Vision error');
         soundFx.playAffirmative();
         onScanResult(data.analysis, base64Data);
         onClose();

@@ -1,8 +1,8 @@
-name: Build Android APK (MRUNEEL)
+name: Build Android APK (JARVIS)
 
 on:
   push:
-    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/native-wakeword-bridge, feature/autonomous-coding-lab, feature/mruneel-jarvis-parity-foundation-phase1, feature/mruneel-diff-hunk-boundary-guard-phase1 ]
+    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/native-wakeword-bridge, feature/autonomous-coding-lab, feature/mruneel-jarvis-parity-foundation-phase1, feature/mruneel-diff-hunk-boundary-guard-phase1, feature/mruneel-local-brain-port-current ]
   pull_request:
     branches: [ feature/native-wakeword-bridge, feature/mruneel-safe-launchers-phase1 ]
   workflow_dispatch:
@@ -41,23 +41,46 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Build Installable Debug APK
+      - name: Restore JARVIS Release Signing Key
         working-directory: android
-        run: gradle assembleDebug --stacktrace --info
+        env:
+          MRUNEEL_KEYSTORE_BASE64: ${{ secrets.MRUNEEL_KEYSTORE_BASE64 }}
+          MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$MRUNEEL_KEYSTORE_BASE64" || { echo "Missing GitHub secret: MRUNEEL_KEYSTORE_BASE64"; exit 1; }
+          test -n "$MRUNEEL_KEYSTORE_PASSWORD" || { echo "Missing GitHub secret: MRUNEEL_KEYSTORE_PASSWORD"; exit 1; }
+          mkdir -p app/build
+          printf '%s' "$MRUNEEL_KEYSTORE_BASE64" | base64 --decode > app/build/mruneel-upload.p12
+          keytool -list -storetype PKCS12 -keystore app/build/mruneel-upload.p12 -storepass "$MRUNEEL_KEYSTORE_PASSWORD" -alias mruneel-upload
+
+      - name: Build Signed Release APK
+        working-directory: android
+        env:
+          MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
+        run: gradle assembleRelease --stacktrace --info
+
+      - name: Verify Release APK Signature and Alignment
+        working-directory: android
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | head -n 1
 
       - name: Upload Gradle Diagnostic Log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: MRUNEEL-Gradle-Diagnostic
+          name: JARVIS-Gradle-Diagnostic
           path: android/gradle-build.log
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Upload MRUNEEL Debug APK
+      - name: Upload JARVIS Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MRUNEEL-Blue-JARVIS-Debug-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: JARVIS-Signed-Release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14

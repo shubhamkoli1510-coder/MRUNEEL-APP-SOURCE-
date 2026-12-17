@@ -9,12 +9,15 @@ import {
   Globe,
   Volume2,
   VolumeX,
+  BrainCircuit,
 } from 'lucide-react';
 import { DeviceTelemetry, SupportedLanguage } from '../types/assistant';
 import { soundFx } from '../utils/audioSynthesizer';
 
 interface TelemetryBarProps {
   telemetry: DeviceTelemetry;
+  localBrainInstalled: boolean;
+  localBrainInitialized: boolean;
   language: SupportedLanguage;
   onLanguageChange: (lang: SupportedLanguage) => void;
   isTorchOn: boolean;
@@ -28,6 +31,8 @@ interface TelemetryBarProps {
 
 export const TelemetryBar: React.FC<TelemetryBarProps> = ({
   telemetry,
+  localBrainInstalled,
+  localBrainInitialized,
   language,
   onLanguageChange,
   isTorchOn,
@@ -71,14 +76,14 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
 
   const batteryPercent = telemetry.batteryLevel !== null
     ? Math.round(telemetry.batteryLevel * 100)
-    : 85;
+    : null;
 
   return (
     <header className="w-full bg-black/90 border-b border-amber-500/20 px-2 sm:px-3 py-1.5 text-xs flex items-center justify-between backdrop-blur-md sticky top-0 z-40 select-none overflow-x-hidden">
       {/* Left: Assistant Logo & Time */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_#fbbf24]"></div>
-        <span className="font-bold tracking-wider text-amber-300 font-mono text-[11px] sm:text-xs">MRUNEEL</span>
+        <span className="font-bold tracking-wider text-amber-300 font-mono text-[11px] sm:text-xs">JARVIS</span>
         <span className="text-amber-500/40 hidden xs:inline">|</span>
         <span className="font-mono text-amber-200/90 tracking-wider text-[10px] sm:text-xs hidden xs:inline">{timeStr}</span>
       </div>
@@ -140,17 +145,32 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
           {soundEnabled ? <Volume2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> : <VolumeX className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-500" />}
         </button>
 
+        {/* Verified local model runtime status */}
+        <div
+          className={`flex items-center gap-0.5 px-1 py-0.5 rounded border font-mono text-[9px] sm:text-[10px] ${
+            localBrainInitialized
+              ? 'border-emerald-500/40 text-emerald-300'
+              : localBrainInstalled
+              ? 'border-amber-500/30 text-amber-300'
+              : 'border-zinc-700 text-zinc-500'
+          }`}
+          title={localBrainInitialized ? 'Local model runtime initialized in this app session' : localBrainInstalled ? 'Model file installed; runtime not initialized' : 'No local model installed; cloud or offline rules may be used'}
+        >
+          <BrainCircuit className="w-3 h-3" />
+          <span>{localBrainInitialized ? 'LOCAL READY' : localBrainInstalled ? 'MODEL' : 'LOCAL OFF'}</span>
+        </div>
+
         {/* Battery Telemetry */}
         <div
           className="flex items-center gap-0.5 sm:gap-1 text-amber-300 font-mono text-[10px] sm:text-[11px]"
-          title={`Android Battery: ${batteryPercent}% ${telemetry.isCharging ? '(Charging)' : ''}`}
+          title={batteryPercent === null ? 'Android Battery: unavailable' : `Android Battery: ${batteryPercent}% ${telemetry.isCharging ? '(Charging)' : ''}`}
         >
           {telemetry.isCharging ? (
             <BatteryCharging className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-yellow-400 animate-pulse" />
           ) : (
             <Battery className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400" />
           )}
-          <span>{batteryPercent}%</span>
+          <span>{batteryPercent === null ? '--' : `${batteryPercent}%`}</span>
         </div>
 
         {/* Lock System */}
