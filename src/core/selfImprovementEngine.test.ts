@@ -54,6 +54,19 @@ test("reports healthy only when diagnostics find no issues", async () => {
   assert.deepEqual(await engine.run(), { status: "healthy", findingsScanned: 0, proposals: [] });
 });
 
+test("scans every diagnostic finding instead of stopping at an arbitrary count", async () => {
+  const findings = Array.from({ length: 8 }, (_, index) => ({
+    ...finding,
+    id: "bug-" + index,
+    title: "Issue " + index,
+  }));
+  const harness = makeEngine({ findings });
+  const report = await harness.engine.run();
+  assert.equal(report.findingsScanned, 8);
+  assert.equal(report.proposals.length, 8);
+  assert.equal(harness.proposalCalls, 8);
+});
+
 test("creates a validated proposal but never applies or commits it", async () => {
   const harness = makeEngine();
   const report = await harness.engine.run();
