@@ -62,14 +62,14 @@ test("rejects secret paths, traversal, and unsupported commands", () => {
 test("rejects oversized individual and aggregate file contents", () => {
   const tooLargeFile = buildSandboxExecutionPlan({
     ...valid,
-    files: [{ path: "src/core/large.ts", content: "x".repeat(20_001) }],
+    files: [{ path: "src/core/large.ts", content: "x".repeat(200_001) }],
   });
   const tooLargeAggregate = buildSandboxExecutionPlan({
     ...valid,
     files: [
-      { path: "src/core/a.ts", content: "a".repeat(20_000) },
-      { path: "src/core/b.ts", content: "b".repeat(20_000) },
-      { path: "src/core/c.ts", content: "c".repeat(10_001) },
+      { path: "src/core/a.ts", content: "a".repeat(100_000) },
+      { path: "src/core/b.ts", content: "b".repeat(100_000) },
+      { path: "src/core/c.ts", content: "c".repeat(50_001) },
     ],
   });
   assert.equal(tooLargeFile.valid, false);
