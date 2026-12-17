@@ -64,7 +64,6 @@ export interface SelfImprovementReport {
   proposals: SelfImprovementProposal[];
 }
 
-const MAX_FINDINGS = 5;
 const MAX_FILES = 5;
 const MAX_SOURCE_CHARS = 50_000;
 const MAX_REVISIONS = 2;
@@ -99,7 +98,7 @@ export class SelfImprovementEngine {
     }
 
     const proposals: SelfImprovementProposal[] = [];
-    for (const finding of findings.slice(0, MAX_FINDINGS)) {
+    for (const finding of findings) {
       if (!finding || !finding.id?.trim() || !finding.title?.trim() ||
           !finding.evidence?.trim() || !Array.isArray(finding.affectedFiles) ||
           finding.affectedFiles.length === 0 || finding.affectedFiles.length > MAX_FILES ||
@@ -191,7 +190,7 @@ export class SelfImprovementEngine {
     const ready = proposals.some(item => item.status === "awaiting_approval");
     return {
       status: ready ? "proposals_ready" : "attention_required",
-      findingsScanned: Math.min(findings.length, MAX_FINDINGS),
+      findingsScanned: findings.length,
       proposals,
     };
   }
