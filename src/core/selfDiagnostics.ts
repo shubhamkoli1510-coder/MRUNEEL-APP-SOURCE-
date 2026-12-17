@@ -52,10 +52,11 @@ export class SelfDiagnosticsRegistry implements SelfImprovementDiagnostics {
       })),
     );
 
+    const checks = [...this.checks.values()];
     for (let index = 0; index < results.length; index++) {
+      const check = checks[index];
       const outcome = results[index];
       if (outcome.status === "rejected") {
-        const check = [...this.checks.values()][index];
         findings.set(check.id, {
           id: check.id,
           title: check.title,
@@ -64,12 +65,11 @@ export class SelfDiagnosticsRegistry implements SelfImprovementDiagnostics {
           affectedFiles: [...check.affectedFiles],
         });
       } else if (!outcome.value.result.healthy) {
-        const { check, result } = outcome.value;
         findings.set(check.id, {
           id: check.id,
           title: check.title,
           severity: check.severity,
-          evidence: result.evidence?.trim() || "Diagnostic check reported an unhealthy state.",
+          evidence: outcome.value.result.evidence?.trim() || "Diagnostic check reported an unhealthy state.",
           affectedFiles: [...check.affectedFiles],
         });
       } else {
