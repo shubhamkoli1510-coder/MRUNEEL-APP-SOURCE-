@@ -9,7 +9,8 @@ export const JARVIS_SANDBOX_MANIFEST_LIMITS = Object.freeze({
 
 const ALLOWED_ANDROID_FILES = new Set([
   "android/build.gradle", "android/settings.gradle", "android/gradle.properties",
-  "android/app/build.gradle", "android/app/proguard-rules.pro",
+  "android/build.gradle.kts", "android/settings.gradle.kts",
+  "android/app/build.gradle", "android/app/build.gradle.kts", "android/app/proguard-rules.pro",
   "android/variables.gradle", "android/gradlew", "android/gradlew.bat",
 ]);
 
