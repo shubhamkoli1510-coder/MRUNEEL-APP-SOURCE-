@@ -20,7 +20,7 @@ function makeFetch(entries: Array<{ path: string; bytes: Uint8Array; mode?: stri
   const blobs = new Map<string, Uint8Array>();
   const treeEntries = entries.map(entry => {
     const sha = gitBlobSha(entry.bytes);
-    blobs.set(sha, entry.bytes);
+    blobs.set(entry.path, entry.bytes);
     return {
       path: entry.path,
       mode: entry.mode ?? "100644",
@@ -37,8 +37,11 @@ function makeFetch(entries: Array<{ path: string; bytes: Uint8Array; mode?: stri
     if (url.includes("/git/trees/")) {
       return new Response(JSON.stringify({ truncated: options.truncated ?? false, tree: treeEntries }), { status: 200 });
     }
-    const sha = url.split("/").pop() ?? "";
-    const bytes = blobs.get(sha);
+    const rawMarker = "/" + commitSha + "/";
+    const rawIndex = url.indexOf(rawMarker);
+    const encodedPath = rawIndex >= 0 ? url.slice(rawIndex + rawMarker.length) : "";
+    const path = encodedPath.split("/").map(decodeURIComponent).join("/");
+    const bytes = blobs.get(path);
     if (!bytes) return new Response("missing", { status: 404 });
     if (options.corruptBlob) return new Response(Buffer.from([1, 2, 3]), { status: 200 });
     return new Response(Buffer.from(bytes), { status: 200 });
