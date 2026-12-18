@@ -40,7 +40,8 @@ export function createSelfImprovementSandboxPlanHandler(
         { path: "package.json", maxCharacters: 200000 },
         { path: "package-lock.json", maxCharacters: 200000 },
       ]);
-      if (snapshot.ref.toLowerCase() !== sourceRef.toLowerCase() || !Array.isArray(snapshot.files) ||
+      if (typeof snapshot.ref !== "string" || !/^[a-f0-9]{40}$/i.test(snapshot.ref) ||
+          snapshot.ref.toLowerCase() !== sourceRef.toLowerCase() || !Array.isArray(snapshot.files) ||
           snapshot.files.length !== paths.length + 2) {
         res.status(502).json({ error: "Source provider returned a different commit than the proposal snapshot.", readOnly: true, executionEnabled: false });
         return;
