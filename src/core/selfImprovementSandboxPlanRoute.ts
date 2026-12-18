@@ -47,7 +47,17 @@ export function createSelfImprovementSandboxPlanHandler(
         { path: "package.json", maxCharacters: 200000 },
         { path: "package-lock.json", maxCharacters: 200000 },
       ]);
+      if (!/^[a-f0-9]{40}$/i.test(snapshot.ref) || !Array.isArray(snapshot.files) ||
+          snapshot.files.length !== paths.length + 2) {
+        res.status(502).json({ error: "Source provider returned an incomplete or non-immutable snapshot.", readOnly: true, executionEnabled: false });
+        return;
+      }
       const sourceFiles = snapshot.files.slice(0, paths.length);
+      if (sourceFiles.some((file, index) => !file || file.path !== paths[index] ||
+          typeof file.content !== "string" || !file.content.trim())) {
+        res.status(502).json({ error: "Source provider returned unexpected or incomplete source files.", readOnly: true, executionEnabled: false });
+        return;
+      }
       if (sourceFiles.reduce((sum, file) => sum + file.content.length, 0) > 50000) {
         res.status(413).json({ error: "Source snapshot exceeds the 50,000-character review limit.", executionEnabled: false });
         return;
