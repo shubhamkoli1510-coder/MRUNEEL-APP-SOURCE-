@@ -13,6 +13,20 @@ const ALLOWED_ANDROID_FILES = new Set([
   "android/variables.gradle", "android/gradlew", "android/gradlew.bat",
 ]);
 
+function isAllowedSnapshotPath(path: string): boolean {
+  if (!path || path.length > 512 || path.startsWith("/") || path.includes("\\\\") ||
+      path.includes("\\0") || path.split("/").some(part => !part || part === "." || part === "..")) return false;
+  if (/(^|\\/)\\.env(?:$|[./])/i.test(path) ||
+      /(^|\\/)(?:\\.git|node_modules|dist|build|secrets?|\\.gradle)(\\/|$)/i.test(path) ||
+      /\\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(path)) return false;
+  return path.startsWith("src/") || path.startsWith("public/") ||
+    path.startsWith("android/app/src/") || path.startsWith("android/gradle/wrapper/") ||
+    ALLOWED_ANDROID_FILES.has(path) ||
+    ["package.json", "package-lock.json", "tsconfig.json", "vite.config.ts",
+      "index.html", "server.ts", "capacitor.config.ts", "postcss.config.js",
+      "tailwind.config.ts", "eslint.config.js"].includes(path);
+}
+
 export interface SandboxManifestFile {
   path: string;
   encoding: "base64";
@@ -51,18 +65,9 @@ export function createSandboxSnapshotManifest(
   let totalBytes = 0;
   let encodedBytes = 0;
   const files = snapshot.files.map(file => {
-    if (!file || typeof file.path !== "string" || !file.path ||
-        file.path.startsWith("/") || file.path.includes("\\") ||
-        file.path.split("/").some(part => !part || part === "." || part === "..") ||
-        !file.path.startsWith("src/") && !file.path.startsWith("public/") &&
-        !file.path.startsWith("android/app/src/") &&
-        !file.path.startsWith("android/gradle/wrapper/") &&
-        !ALLOWED_ANDROID_FILES.has(file.path) &&
-        !["package.json", "package-lock.json", "tsconfig.json", "vite.config.ts",
-          "index.html", "server.ts", "capacitor.config.ts", "postcss.config.js",
-          "tailwind.config.ts", "eslint.config.js"].includes(file.path) ||
-        /(^|\\/)\\.env(?:$|[./])|(^|\\/)(?:\\.git|node_modules|dist|build|secrets?)(\\/|$)|\\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(file.path)) {
+    if (!file || typeof file.path !== "string" || !isAllowedSnapshotPath(file.path)) {
       throw new Error("Snapshot contains an unsupported or unsafe file path.");
+    }
     }
     if (seen.has(file.path)) throw new Error("Snapshot contains duplicate file paths.");
     seen.add(file.path);
