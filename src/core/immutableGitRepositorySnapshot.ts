@@ -68,7 +68,9 @@ function validateRepositoryPath(path: string): void {
     throw new Error("Repository tree contains an unsafe path.");
   }
   if (/(^|\/)\.env(?:$|[./])/i.test(path) ||
-      /(^|\/)(\.git|node_modules|dist|build|\.gradle|secrets?)(\/|$)/i.test(path) ||
+      /(^|\/)(?:\.git|node_modules|dist|build|\.gradle)(\/|$)/i.test(path) ||
+      /(^|\/)(?:secrets?|credentials?)(?:[._-][^/]+)?$/i.test(path) ||
+      /(^|\/)(?:id_rsa|id_ed25519|\.npmrc|\.netrc|\.pypirc)$/i.test(path) ||
       /\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(path)) {
     throw new Error("Repository snapshot contains a protected or generated path: " + path.slice(0, 160));
   }
