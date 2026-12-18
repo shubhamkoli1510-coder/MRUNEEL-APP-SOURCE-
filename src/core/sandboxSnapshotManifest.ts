@@ -84,6 +84,19 @@ export function createSandboxSnapshotManifest(
     };
   });
 
+  const sourceCanonical = JSON.stringify({
+    repository: snapshot.repository,
+    commitSha: snapshot.commitSha,
+    treeSha: snapshot.treeSha,
+    files: files.map(({ path, byteLength, sha256, gitBlobSha }) => ({
+      path, gitBlobSha, byteLength, sha256,
+    })),
+  });
+  const sourceManifestSha256 = createHash("sha256").update(sourceCanonical, "utf8").digest("hex");
+  if (sourceManifestSha256 !== snapshot.manifestSha256) {
+    throw new Error("Source snapshot manifest hash does not match its file inventory.");
+  }
+
   if (totalBytes !== snapshot.totalBytes || totalBytes > JARVIS_SANDBOX_MANIFEST_LIMITS.maxTotalBytes ||
       encodedBytes > JARVIS_SANDBOX_MANIFEST_LIMITS.maxEncodedBytes) {
     throw new Error("Snapshot exceeds the bounded sandbox manifest transfer limits.");
