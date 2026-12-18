@@ -35,12 +35,13 @@ function makeEngine(overrides: Partial<{
   findings: SelfImprovementFinding[];
   validation: SelfImprovementValidation;
   diff: string;
+  sourceFiles: Array<{ path: string; content: string }>;
 }> = {}) {
   let validationCalls = 0;
   let proposalCalls = 0;
   const engine = new SelfImprovementEngine(
     { async collect() { return overrides.findings ?? [finding]; } },
-    { async read(paths) { return paths.map(path => ({ path, content: "const value = 0.05;\n" })); } },
+    { async read(paths) { return overrides.sourceFiles ?? paths.map(path => ({ path, content: "const value = 0.05;\n" })); } },
     { async propose({ revision }) {
       proposalCalls++;
       return { ...proposal, unifiedDiff: overrides.diff ?? proposal.unifiedDiff, summary: "Revision " + revision };
@@ -177,6 +178,20 @@ test("blocks protected paths and incomplete source snapshots", async () => {
   const { engine } = makeEngine({ findings: [protectedFinding] });
   const report = await engine.run();
   assert.equal(report.proposals[0].status, "blocked");
+});
+
+test("blocks duplicate or out-of-order source snapshots returned by the reader", async () => {
+  const harness = makeEngine({
+    findings: [{ ...finding, affectedFiles: ["src/math.ts", "src/format.ts"] }],
+    sourceFiles: [
+      { path: "src/math.ts", content: "const value = 0.05;\n" },
+      { path: "src/math.ts", content: "const format = true;\n" },
+    ],
+  });
+  const report = await harness.engine.run();
+  assert.equal(report.proposals[0].status, "blocked");
+  assert.match(report.proposals[0].errors[0], /incomplete, unexpected, empty/);
+  assert.equal(harness.proposalCalls, 0);
 });
 
 test("rejects malformed diffs without running validation", async () => {
