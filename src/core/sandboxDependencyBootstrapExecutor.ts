@@ -13,7 +13,7 @@ export interface DependencyBootstrapDriver {
     | { type: "output"; stream: "stdout" | "stderr"; data: string }
     | { type: "exit"; exit_code: number }
   >>;
-  captureFilesystemSnapshot(id: string): Promise<{ id: string; sandboxGroupId: string }>;
+  captureFilesystemSnapshot(id: string, kind: "filesystem"): Promise<{ id: string; sandboxGroupId: string }>;
   waitForSnapshot(snapshotGroupId: string, snapshotId: string, options: { timeoutMs: number; signal: AbortSignal }): Promise<{ id: string; sandboxGroupId: string; status: "available" | "failed" }>;
   terminate(id: string): Promise<unknown>;
 }
@@ -179,7 +179,7 @@ export async function runApprovedDependencyBootstrap(input: {
       if (!exitSeen) throw new Error("Dependency install ended without a verified exit event.");
     }, plan.timeoutSeconds * 1000, "Dependency installation");
 
-    const captured = await driver.captureFilesystemSnapshot(sandboxId);
+    const captured = await driver.captureFilesystemSnapshot(sandboxId, "filesystem");
     if (!captured?.id?.trim() || captured.sandboxGroupId !== sandbox.sandboxGroupId) {
       throw new Error("Filesystem snapshot did not return a valid ID in the bootstrap sandbox group.");
     }
@@ -215,12 +215,11 @@ export async function runApprovedDependencyBootstrap(input: {
   } finally {
     if (sandboxId) {
       try {
-        await Promise.race([
-          driver.terminate(sandboxId),
-          new Promise<never>((_, reject) => setTimeout(
-            () => reject(new Error("Dependency sandbox cleanup timed out.")), cleanupMs,
-          )),
-        ]);
+        await withDeadline(
+          () => driver.terminate(sandboxId!),
+          cleanupMs,
+          "Dependency sandbox termination",
+        );
         cleanup = "terminated";
       } catch {
         cleanup = "unconfirmed";
