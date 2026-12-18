@@ -1,4 +1,4 @@
-import type { SandboxDependencyBootstrapPlan } from "./sandboxDependencyBootstrapPolicy";
+import { buildSandboxDependencyBootstrapPlan, type SandboxDependencyBootstrapPlan } from "./sandboxDependencyBootstrapPolicy";
 
 export interface DependencyBootstrapDriver {
   create(input: {
@@ -114,6 +114,21 @@ export async function runApprovedDependencyBootstrap(input: {
   if (sha256(input.packageJsonContent) !== plan.packageJsonSha256 ||
       sha256(input.packageLockContent) !== plan.packageLockSha256) {
     throw new Error("Dependency files do not match the approved bootstrap plan.");
+  }
+  const rebuiltPlan = buildSandboxDependencyBootstrapPlan({
+    packageJsonContent: input.packageJsonContent,
+    packageLockContent: input.packageLockContent,
+  });
+  if (!rebuiltPlan.valid || rebuiltPlan.planHash !== plan.planHash ||
+      rebuiltPlan.dependencyFingerprint !== plan.dependencyFingerprint ||
+      plan.command !== rebuiltPlan.command ||
+      plan.timeoutSeconds !== rebuiltPlan.timeoutSeconds ||
+      plan.nodeVersion !== rebuiltPlan.nodeVersion ||
+      plan.npmVersion !== rebuiltPlan.npmVersion ||
+      JSON.stringify(plan.networkPolicy) !== JSON.stringify(rebuiltPlan.networkPolicy) ||
+      JSON.stringify(plan.afterInstallNetworkPolicy) !== JSON.stringify(rebuiltPlan.afterInstallNetworkPolicy) ||
+      plan.captureFilesystemSnapshot !== true) {
+    throw new Error("Dependency bootstrap plan fields changed after approval.");
   }
 
   const startupMs = Math.max(1, input.startupTimeoutSeconds ?? 120) * 1000;
