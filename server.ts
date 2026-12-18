@@ -552,6 +552,8 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
       projectFiles,
       commands: ['npm run test', 'npm run lint', 'npm run build'],
       timeoutSeconds: 600,
+      repository: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
+      sourceRef: ref,
     });
     if (!built.plan.valid || !built.plan.planHash || !built.plan.request) {
       res.status(400).json({ error: built.plan.errors.join(' '), executionEnabled: false, readOnly: true });
