@@ -18,7 +18,9 @@ function isAllowedSnapshotPath(path: string): boolean {
   if (!path || path.length > 512 || path.startsWith("/") || path.includes("\\") ||
       path.includes("\0") || path.split("/").some(part => !part || part === "." || part === "..")) return false;
   if (/(^|\/)\.env(?:$|[./])/i.test(path) ||
-      /(^|\/)(?:\.git|node_modules|dist|build|secrets?|\.gradle)(\/|$)/i.test(path) ||
+      /(^|\/)(?:\.git|node_modules|dist|build|\.gradle)(\/|$)/i.test(path) ||
+      /(^|\/)(?:secrets?|credentials?)(?:[._-][^/]+)?$/i.test(path) ||
+      /(^|\/)(?:id_rsa|id_ed25519|\.npmrc|\.netrc|\.pypirc)$/i.test(path) ||
       /\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(path)) return false;
   return path.startsWith("src/") || path.startsWith("public/") ||
     path.startsWith("android/app/src/") || path.startsWith("android/gradle/wrapper/") ||
