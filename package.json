@@ -14,7 +14,7 @@
     "test:autonomous-agent": "tsx --test src/core/autonomousAgent.test.ts",
     "test:local-jarvis-agent": "tsx --test src/core/localJarvisAgent.test.ts",
     "test:device-intents": "tsx --test src/utils/offlineEngine.device-intents.test.ts",
-    "test": "npm run test:decision && npm run test:autonomous-agent && npm run test:self-improvement && npm run test:self-diagnostics && npm run test:runtime-diagnostics && npm run test:local-jarvis-agent && npm run test:device-intents && npm run test:registry && npm run test:router && npm run test:memory && npm run test:memory-store && npm run test:memory-commands && npm run test:research-grounding && npm run test:jarvis-parity && npm run test:agent-kernel && npm run test:task-executor && npm run test:android-adapter && npm run test:android-adapter-integration && npm run test:offline-truthfulness && npm run test:security-truthfulness && npm run test:memory-privacy && npm run test:coding-agent-policy && npm run test:coding-lab-approval && npm run test:autonomous-coding-loop && npm run test:coding-proposal-diff && npm run test:apply-proposal-diff && npm run test:self-improvement-sandbox-plan && npm run test:sandbox-policy && npm run test:render-sandbox-adapter && npm run test:sandbox-execution-plan && npm run test:sandbox-lifecycle-policy && npm run test:sandbox-lifecycle-executor",
+    "test": "npm run test:decision && npm run test:autonomous-agent && npm run test:self-improvement && npm run test:self-diagnostics && npm run test:runtime-diagnostics && npm run test:local-jarvis-agent && npm run test:device-intents && npm run test:registry && npm run test:router && npm run test:memory && npm run test:memory-store && npm run test:memory-commands && npm run test:research-grounding && npm run test:jarvis-parity && npm run test:agent-kernel && npm run test:task-executor && npm run test:android-adapter && npm run test:android-adapter-integration && npm run test:offline-truthfulness && npm run test:security-truthfulness && npm run test:memory-privacy && npm run test:coding-agent-policy && npm run test:coding-lab-approval && npm run test:autonomous-coding-loop && npm run test:coding-proposal-diff && npm run test:apply-proposal-diff && npm run test:self-improvement-sandbox-plan && npm run test:sandbox-policy && npm run test:render-sandbox-adapter && npm run test:render-sandbox-snapshot-adapter && npm run test:sandbox-execution-plan && npm run test:sandbox-lifecycle-policy && npm run test:sandbox-lifecycle-executor",
     "test:registry": "tsx --test src/core/toolsRegistry.test.ts",
     "test:router": "tsx --test src/core/brainRouter.test.ts",
     "test:memory": "tsx --test src/core/memoryPolicy.test.ts",
@@ -42,7 +42,8 @@
     "test:self-diagnostics": "tsx --test src/core/selfDiagnostics.test.ts",
     "test:runtime-diagnostics": "tsx --test src/core/runtimeDiagnostics.test.ts",
     "test:apply-proposal-diff": "tsx --test src/core/applyCodingProposalDiff.test.ts",
-    "test:self-improvement-sandbox-plan": "tsx --test src/core/selfImprovementSandboxPlan.test.ts"
+    "test:self-improvement-sandbox-plan": "tsx --test src/core/selfImprovementSandboxPlan.test.ts",
+    "test:render-sandbox-snapshot-adapter": "tsx --test src/core/renderSandboxSnapshotAdapter.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
