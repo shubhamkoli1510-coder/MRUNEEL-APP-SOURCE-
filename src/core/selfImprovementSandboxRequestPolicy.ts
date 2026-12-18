@@ -19,10 +19,11 @@ export function validateSelfImprovementSandboxProposal(
     paths.length < 1 ||
     paths.length > MAX_PROPOSAL_FILES ||
     paths.some((item: unknown) => {
-      if (typeof item !== "string" || !item.startsWith("src/") || item.includes("\\\\")) return true;
+      if (typeof item !== "string" || !item.startsWith("src/") || item.includes("\\")) return true;
       const parts = item.split("/");
-      return parts.some(part => !part || part === "." || part === "..") ||
-        /(^|\\/)\\.env(\\.|$)|secret|credential|keystore/i.test(item);
+      return parts.some(part => !part || part === "." || part === ".." ||
+        part.toLowerCase() === ".env" || part.toLowerCase().startsWith(".env.")) ||
+        /secret|credential|keystore/i.test(item);
     }) ||
     new Set(paths).size !== paths.length
   ) return false;
