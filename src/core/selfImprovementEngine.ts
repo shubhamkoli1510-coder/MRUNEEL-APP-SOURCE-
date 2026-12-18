@@ -15,8 +15,13 @@ export interface SelfImprovementDiagnostics {
   collect(): Promise<SelfImprovementFinding[]>;
 }
 
+export interface SelfImprovementSourceSnapshot {
+  ref: string;
+  files: CodingLabSourceFile[];
+}
+
 export interface SelfImprovementSourceReader {
-  read(paths: string[]): Promise<CodingLabSourceFile[]>;
+  read(paths: string[]): Promise<SelfImprovementSourceSnapshot>;
 }
 
 export interface SelfImprovementProposer {
@@ -55,6 +60,7 @@ export interface SelfImprovementProposal {
   status: "awaiting_sandbox_approval" | "awaiting_approval" | "blocked" | "no_safe_proposal";
   proposal?: CodingLabProposalReview;
   sourceFiles?: CodingLabSourceFile[];
+  sourceRef?: string;
   validation?: SelfImprovementValidation;
   errors: string[];
 }
@@ -140,8 +146,11 @@ export class SelfImprovementEngine {
       }
 
       let sourceFiles: CodingLabSourceFile[];
+      let sourceRef: string;
       try {
-        sourceFiles = await this.sources.read(paths);
+        const snapshot = await this.sources.read(paths);
+        sourceFiles = snapshot?.files;
+        sourceRef = snapshot?.ref;
       } catch (error) {
         proposals.push({
           finding,
@@ -152,6 +161,10 @@ export class SelfImprovementEngine {
       }
 
       const validSourceArray = Array.isArray(sourceFiles);
+      if (!/^[a-f0-9]{40}$/i.test(sourceRef || "")) {
+        proposals.push({ finding, status: "blocked", errors: ["Source reader did not provide an immutable 40-character commit SHA."] });
+        continue;
+      }
       const sourceChars = validSourceArray
         ? sourceFiles.reduce((sum, file) =>
             sum + (file && typeof file.content === "string" ? file.content.length : 0), 0)
@@ -204,6 +217,7 @@ export class SelfImprovementEngine {
         status: "awaiting_sandbox_approval",
         proposal,
         sourceFiles,
+        sourceRef,
         errors: [],
       });
     }
