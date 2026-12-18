@@ -9,6 +9,7 @@ import { validateCodingProjectSnapshot, CODING_PROJECT_SNAPSHOT_PATHS } from './
 import { buildSelfImprovementSandboxPlan } from './src/core/selfImprovementSandboxPlan';
 import { validateSelfImprovementSandboxProposal } from './src/core/selfImprovementSandboxRequestPolicy';
 import { resolveImmutableGitRef } from './src/core/resolveImmutableGitRef';
+import { fetchImmutableGitSnapshot } from './src/core/immutableGitSnapshot';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 
 dotenv.config();
@@ -522,33 +523,23 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
   const paths = proposal.filesToChange;
 
   try {
-    // Resolve a mutable branch/tag once, then fetch every file by immutable commit SHA.
-    const snapshotSha = await resolveImmutableGitRef(
+    // Resolve the mutable branch once; every source and project file uses that same SHA.
+    const snapshot = await fetchImmutableGitSnapshot(
       'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
       ref,
+      [
+        ...(paths as string[]).map(pathValue => ({ path: pathValue, maxCharacters: 20000 })),
+        { path: 'package.json', maxCharacters: 200000 },
+        { path: 'package-lock.json', maxCharacters: 200000 },
+      ],
     );
-
-    const fetchRepoFile = async (pathValue: string, maxCharacters: number) => {
-      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(snapshotSha)}`, {
-        headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!response.ok) throw new Error(`Unable to retrieve ${pathValue} from pinned source ref.`);
-      const fileContent = await response.text();
-      if (!fileContent.trim() || fileContent.length > maxCharacters) {
-        throw new Error(`${pathValue} is empty or exceeds its review size limit.`);
-      }
-      return { path: pathValue, content: fileContent };
-    };
-
-    const sourceFiles = await Promise.all((paths as string[]).map(pathValue => fetchRepoFile(pathValue, 20000)));
+    const snapshotSha = snapshot.ref;
+    const sourceFiles = snapshot.files.slice(0, paths.length);
     if (sourceFiles.reduce((sum, file) => sum + file.content.length, 0) > 50000) {
       res.status(413).json({ error: 'Source snapshot exceeds the 50,000-character review limit.', executionEnabled: false });
       return;
     }
-
-    const projectPaths = ['package.json', 'package-lock.json'];
-    const projectFiles = await Promise.all(projectPaths.map(pathValue => fetchRepoFile(pathValue, 200000)));
+    const projectFiles = snapshot.files.slice(paths.length);
     const projectCheck = validateCodingProjectSnapshot(projectPaths, projectFiles);
     if (!projectCheck.valid) {
       res.status(413).json({ error: projectCheck.errors.join(' '), executionEnabled: false });
