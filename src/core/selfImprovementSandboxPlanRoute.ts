@@ -7,17 +7,10 @@ import { validateSelfImprovementSandboxProposal } from "./selfImprovementSandbox
 const REPOSITORY = "shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-";
 
 export interface SelfImprovementSandboxPlanRouteDependencies {
-  getConfiguredRef: () => string;
   fetchSnapshot?: typeof fetchImmutableGitSnapshot;
   validateProposal?: typeof validateSelfImprovementSandboxProposal;
   validateProjectSnapshot?: typeof validateCodingProjectSnapshot;
   buildPlan?: typeof buildSelfImprovementSandboxPlan;
-}
-
-function isValidRef(ref: string): boolean {
-  return !!ref && ref.length <= 120 && /^[A-Za-z0-9._/-]+$/.test(ref) &&
-    !ref.startsWith("/") && !ref.endsWith("/") &&
-    !ref.split("/").some(part => !part || part === "." || part === "..");
 }
 
 /** Express handler factory: external boundaries are injectable for route-level tests. */
@@ -30,9 +23,9 @@ export function createSelfImprovementSandboxPlanHandler(
   const buildPlan = dependencies.buildPlan ?? buildSelfImprovementSandboxPlan;
 
   return async (req: Request, res: Response, _next?: NextFunction): Promise<void> => {
-    const ref = dependencies.getConfiguredRef().trim();
-    if (!isValidRef(ref)) {
-      res.status(503).json({ error: "Coding source ref is not explicitly configured or is malformed.", readOnly: true, executionEnabled: false });
+    const sourceRef = req.body?.sourceRef;
+    if (typeof sourceRef !== "string" || !/^[a-f0-9]{40}$/i.test(sourceRef)) {
+      res.status(400).json({ error: "The exact immutable source commit SHA from proposal generation is required.", readOnly: true, executionEnabled: false });
       return;
     }
     const proposal = req.body?.proposal;
@@ -42,14 +35,14 @@ export function createSelfImprovementSandboxPlanHandler(
     }
     try {
       const paths = proposal.filesToChange;
-      const snapshot = await fetchSnapshot(REPOSITORY, ref, [
+      const snapshot = await fetchSnapshot(REPOSITORY, sourceRef, [
         ...paths.map(path => ({ path, maxCharacters: 20000 })),
         { path: "package.json", maxCharacters: 200000 },
         { path: "package-lock.json", maxCharacters: 200000 },
       ]);
-      if (!/^[a-f0-9]{40}$/i.test(snapshot.ref) || !Array.isArray(snapshot.files) ||
+      if (snapshot.ref.toLowerCase() !== sourceRef.toLowerCase() || !Array.isArray(snapshot.files) ||
           snapshot.files.length !== paths.length + 2) {
-        res.status(502).json({ error: "Source provider returned an incomplete or non-immutable snapshot.", readOnly: true, executionEnabled: false });
+        res.status(502).json({ error: "Source provider returned a different commit than the proposal snapshot.", readOnly: true, executionEnabled: false });
         return;
       }
       const sourceFiles = snapshot.files.slice(0, paths.length);
