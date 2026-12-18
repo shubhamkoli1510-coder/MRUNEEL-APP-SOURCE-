@@ -137,6 +137,41 @@ test("blocks a proposal when sandbox or network isolation is not confirmed", asy
   assert.match(validated.errors[0], /network denial/);
 });
 
+test("blocks malformed validator booleans instead of trusting truthy values", async () => {
+  const malformed = {
+    ...safeValidation,
+    sandboxed: "yes",
+    networkDisabled: "yes",
+    cleanupConfirmed: "yes",
+  } as unknown as SelfImprovementValidation;
+  const harness = makeEngine({ validation: malformed });
+  const prepared = (await harness.engine.run()).proposals[0];
+  const validated = await harness.engine.validateApprovedProposal({
+    finding,
+    proposal: prepared.proposal!,
+    sourceFiles: prepared.sourceFiles!,
+    approvedPlanHash: "a".repeat(64),
+  });
+  assert.equal(validated.status, "blocked");
+  assert.match(validated.errors[0], /malformed validation result/);
+});
+
+test("does not treat a truthy non-boolean pass value as successful tests", async () => {
+  const malformed = {
+    ...safeValidation,
+    passed: "true",
+  } as unknown as SelfImprovementValidation;
+  const harness = makeEngine({ validation: malformed });
+  const prepared = (await harness.engine.run()).proposals[0];
+  const validated = await harness.engine.validateApprovedProposal({
+    finding,
+    proposal: prepared.proposal!,
+    sourceFiles: prepared.sourceFiles!,
+    approvedPlanHash: "a".repeat(64),
+  });
+  assert.equal(validated.status, "blocked");
+});
+
 test("blocks protected paths and incomplete source snapshots", async () => {
   const protectedFinding = { ...finding, affectedFiles: ["android/app/src/main/AndroidManifest.xml"] };
   const { engine } = makeEngine({ findings: [protectedFinding] });
