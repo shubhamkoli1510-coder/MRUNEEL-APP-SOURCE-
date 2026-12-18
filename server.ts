@@ -11,6 +11,7 @@ import { fetchImmutableGitSnapshot } from './src/core/immutableGitSnapshot';
 import { resolveImmutableGitRef } from './src/core/resolveImmutableGitRef';
 import { CODING_PROJECT_SNAPSHOT_PATHS, validateCodingProjectSnapshot } from './src/core/codingProjectSnapshotPolicy';
 import { consumeRateLimitWindow } from './src/core/boundedRateLimit';
+import { createSupabaseAuthMiddleware } from './src/core/supabaseAuthMiddleware';
 
 dotenv.config();
 
@@ -74,6 +75,12 @@ function rateLimit(limit: number, windowMs: number, message: string) {
 }
 
 const chatRateLimit = rateLimit(20, 60_000, 'Chat rate limit reached. Try again in a minute.');
+
+// Coding Lab endpoints fail closed until Supabase Auth is configured on the server.
+const codingAuth = createSupabaseAuthMiddleware({
+  projectUrl: process.env.SUPABASE_URL || '',
+  publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
+});
 
 // Initialize Gemini only when its server-side key exists.
 const ai = process.env.GEMINI_API_KEY
@@ -386,7 +393,7 @@ SELF-IMPROVEMENT FEEDBACK
 
 // Read-only public repository source retrieval for JARVIS Coding Lab.
 const codingRepoReadWindows = new Map<string, number[]>();
-app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
+app.post('/api/coding/repo-files', codingAuth, async (req: Request, res: Response) => {
   const ip = req.ip || 'unknown';
   const now = Date.now();
   if (!consumeRateLimitWindow(codingRepoReadWindows, ip, now, 60 * 1000, 10).allowed) {
@@ -442,7 +449,7 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
 // Read-only, exact project configuration snapshot for content-bound sandbox planning.
 // This route never executes dependency installation, tests, or repository writes.
 const codingProjectSnapshotWindows = new Map<string, number[]>();
-app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => {
+app.post('/api/coding/project-snapshot', codingAuth, async (req: Request, res: Response) => {
   const ip = req.ip || 'unknown';
   const now = Date.now();
   if (!consumeRateLimitWindow(codingProjectSnapshotWindows, ip, now, 60 * 1000, 5).allowed) {
@@ -487,7 +494,7 @@ app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => 
 
 // Build a content-bound sandbox plan for human review only.
 const codingSandboxPlanWindows = new Map<string, number[]>();
-app.post('/api/coding/sandbox-plan', async (req: Request, res: Response, next: NextFunction) => {
+app.post('/api/coding/sandbox-plan', codingAuth, async (req: Request, res: Response, next: NextFunction) => {
   const ip = req.ip || 'unknown';
   const now = Date.now();
   if (!consumeRateLimitWindow(codingSandboxPlanWindows, ip, now, 60 * 1000, 5).allowed) {
@@ -500,7 +507,7 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response, next: N
 // Autonomous Coding Lab: generate a reviewable proposal only.
 // This endpoint NEVER writes repository files, runs shell commands, or deploys code.
 const codingRequestWindows = new Map<string, number[]>();
-app.post('/api/coding/plan', async (req: Request, res: Response) => {
+app.post('/api/coding/plan', codingAuth, async (req: Request, res: Response) => {
   try {
     const now = Date.now();
     const clientKey = req.ip || 'unknown';
