@@ -1,7 +1,7 @@
 import type { CodingLabProposalReview, CodingLabSourceFile } from "./codingLabApproval";
 import { applyCodingProposalDiff } from "./applyCodingProposalDiff";
 import { buildSandboxExecutionPlan, type SandboxExecutionPlan } from "./sandboxExecutionPlan";
-import type { SandboxSnapshotManifest } from "./sandboxSnapshotManifest";
+import { verifySandboxSnapshotManifest, type SandboxSnapshotManifest } from "./sandboxSnapshotManifest";
 
 export interface SelfImprovementSandboxPlanInput {
   proposal: CodingLabProposalReview;
@@ -48,7 +48,7 @@ export function buildSelfImprovementSandboxPlan(
   if (input.snapshotManifest && (
     input.snapshotManifest.repository !== input.repository ||
     input.snapshotManifest.commitSha !== input.sourceRef ||
-    !/^[a-f0-9]{64}$/i.test(input.snapshotManifest.manifestSha256)
+    !verifySandboxSnapshotManifest(input.snapshotManifest)
   )) {
     throw new Error("Full source snapshot must match the repository and pinned commit used by this proposal.");
   }
