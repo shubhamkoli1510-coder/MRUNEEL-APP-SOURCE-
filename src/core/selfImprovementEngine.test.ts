@@ -78,6 +78,26 @@ test("scans every diagnostic finding and prepares proposals without running sand
   assert.equal(harness.validationCalls, 0);
 });
 
+test("caps findings processed in one run", async () => {
+  const findings = Array.from({ length: 30 }, (_, index) => ({
+    ...finding,
+    id: "bounded-" + index,
+  }));
+  const harness = makeEngine({ findings });
+  const report = await harness.engine.run();
+  assert.equal(report.findingsScanned, 25);
+  assert.equal(report.proposals.length, 25);
+  assert.equal(harness.proposalCalls, 25);
+});
+
+test("blocks malformed diagnostic metadata before reading source", async () => {
+  const malformed = { ...finding, id: 42 } as unknown as SelfImprovementFinding;
+  const harness = makeEngine({ findings: [malformed] });
+  const report = await harness.engine.run();
+  assert.equal(report.proposals[0].status, "blocked");
+  assert.equal(harness.proposalCalls, 0);
+});
+
 test("requires explicit approval hash before sandbox validation", async () => {
   const harness = makeEngine();
   const report = await harness.engine.run();
