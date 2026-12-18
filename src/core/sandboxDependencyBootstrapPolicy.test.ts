@@ -70,9 +70,18 @@ test("binds the dependency fingerprint to exact package and lockfile contents", 
     ...input,
     packageLockContent: input.packageLockContent + " ",
   });
+  const changedRoot = {
+    ...input.lock.packages[""],
+    version: "1.0.1",
+  };
+  const changedLockObject = {
+    ...input.lock,
+    version: "1.0.1",
+    packages: { ...input.lock.packages, "": changedRoot },
+  };
   const changedPackage = buildSandboxDependencyBootstrapPlan({
-    ...input,
     packageJsonContent: JSON.stringify({ ...input.packageJson, version: "1.0.1" }),
+    packageLockContent: JSON.stringify(changedLockObject),
   });
   assert.notEqual(first.dependencyFingerprint, changedLock.dependencyFingerprint);
   assert.notEqual(first.dependencyFingerprint, changedPackage.dependencyFingerprint);
