@@ -304,9 +304,9 @@ test("uploads the verified full snapshot before overlaying proposal files", asyn
   assert.deepEqual(calls, [
     "create:deny-all",
     "wait",
-    "upload:/workspace/public/icon.png",
     "upload:/workspace/package.json",
     "upload:/workspace/package-lock.json",
+    "upload:/workspace/public/icon.png",
     "upload:/workspace/src/core/example.ts",
     "exec",
     "terminate",
