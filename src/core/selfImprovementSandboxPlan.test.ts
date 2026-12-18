@@ -57,7 +57,7 @@ test("binds the full repository snapshot to the proposal plan and requires its p
   ].map(file => ({
     ...file,
     byteLength: file.bytes.byteLength,
-    gitBlobSha: createHash("sha1").update("blob " + file.bytes.byteLength + "\\0", "utf8").update(file.bytes).digest("hex"),
+    gitBlobSha: createHash("sha1").update("blob " + file.bytes.byteLength + "\0", "utf8").update(file.bytes).digest("hex"),
     sha256: createHash("sha256").update(file.bytes).digest("hex"),
   }));
   const snapshotManifest = createSandboxSnapshotManifest({
