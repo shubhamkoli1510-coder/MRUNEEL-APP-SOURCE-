@@ -14,11 +14,11 @@ const ALLOWED_ANDROID_FILES = new Set([
 ]);
 
 function isAllowedSnapshotPath(path: string): boolean {
-  if (!path || path.length > 512 || path.startsWith("/") || path.includes("\\\\") ||
-      path.includes("\\0") || path.split("/").some(part => !part || part === "." || part === "..")) return false;
-  if (/(^|\\/)\\.env(?:$|[./])/i.test(path) ||
-      /(^|\\/)(?:\\.git|node_modules|dist|build|secrets?|\\.gradle)(\\/|$)/i.test(path) ||
-      /\\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(path)) return false;
+  if (!path || path.length > 512 || path.startsWith("/") || path.includes("\\") ||
+      path.includes("\0") || path.split("/").some(part => !part || part === "." || part === "..")) return false;
+  if (/(^|\/)\.env(?:$|[./])/i.test(path) ||
+      /(^|\/)(?:\.git|node_modules|dist|build|secrets?|\.gradle)(\/|$)/i.test(path) ||
+      /\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(path)) return false;
   return path.startsWith("src/") || path.startsWith("public/") ||
     path.startsWith("android/app/src/") || path.startsWith("android/gradle/wrapper/") ||
     ALLOWED_ANDROID_FILES.has(path) ||
@@ -67,7 +67,6 @@ export function createSandboxSnapshotManifest(
   const files = snapshot.files.map(file => {
     if (!file || typeof file.path !== "string" || !isAllowedSnapshotPath(file.path)) {
       throw new Error("Snapshot contains an unsupported or unsafe file path.");
-    }
     }
     if (seen.has(file.path)) throw new Error("Snapshot contains duplicate file paths.");
     seen.add(file.path);
