@@ -127,3 +127,24 @@ test("revalidates base64 payloads and rejects manifest tampering", () => {
     manifestSha256: "0".repeat(64),
   }), false);
 });
+
+test("rejects credential-like material and empty package metadata", () => {
+  const files = [
+    file("package.json", new TextEncoder().encode("{}")),
+    file("package-lock.json", new TextEncoder().encode('{"lockfileVersion":3}')),
+    file("src/core/credential.ts", new TextEncoder().encode('const key = "AIza' + "A".repeat(35) + '";')),
+  ];
+  assert.throws(() => createSandboxSnapshotManifest(snapshot(files)), /credential-like material/);
+  const emptyLock = snapshot([
+    file("package.json", new TextEncoder().encode("{}")),
+    file("package-lock.json", new Uint8Array()),
+  ]);
+  assert.equal(verifySandboxSnapshotManifest(createSandboxSnapshotManifest({
+    ...emptyLock,
+    files: emptyLock.files.map(item => item.path === "package-lock.json"
+      ? { ...item, bytes: new TextEncoder().encode("{}"), byteLength: 2,
+          gitBlobSha: createHash("sha1").update("blob 2\\0", "utf8").update("{}").digest("hex"),
+          sha256: createHash("sha256").update("{}").digest("hex") }
+      : item),
+  })), false);
+});
