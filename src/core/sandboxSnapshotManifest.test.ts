@@ -15,13 +15,19 @@ function file(path: string, bytes: Uint8Array): ImmutableRepositorySnapshotFile 
 }
 
 function snapshot(files: ImmutableRepositorySnapshotFile[]): ImmutableRepositorySnapshot {
+  const repository = "owner/repo";
+  const commitSha = "a".repeat(40);
+  const treeSha = "b".repeat(40);
+  const manifestSha256 = createHash("sha256").update(JSON.stringify({
+    repository, commitSha, treeSha,
+    files: files.map(({ path, byteLength, sha256, gitBlobSha }) => ({
+      path, gitBlobSha, byteLength, sha256,
+    })),
+  }), "utf8").digest("hex");
   return {
-    repository: "owner/repo",
-    commitSha: "a".repeat(40),
-    treeSha: "b".repeat(40),
-    files,
+    repository, commitSha, treeSha, files,
     totalBytes: files.reduce((sum, item) => sum + item.byteLength, 0),
-    manifestSha256: "c".repeat(64),
+    manifestSha256,
   };
 }
 
