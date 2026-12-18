@@ -27,6 +27,7 @@ function snapshotManifest() {
     { path: "package.json", bytes: Buffer.from('{"scripts":{}}') },
     { path: "package-lock.json", bytes: Buffer.from('{"lockfileVersion":3}') },
     { path: "public/icon.png", bytes: new Uint8Array([0, 255, 1, 128]) },
+    { path: "src/core/example.ts", bytes: Buffer.from("export const ok = true;") },
   ].map(file => ({
     ...file,
     byteLength: file.bytes.byteLength,
