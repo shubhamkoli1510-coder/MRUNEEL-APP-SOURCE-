@@ -36,9 +36,9 @@ export function createSelfImprovementSandboxPlanHandler(
     try {
       const paths = proposal.filesToChange;
       const snapshot = await fetchSnapshot(REPOSITORY, sourceRef, [
-        ...paths.map(path => ({ path, maxCharacters: 20000 })),
-        { path: "package.json", maxCharacters: 200000 },
-        { path: "package-lock.json", maxCharacters: 200000 },
+        ...paths.map(path => ({ path, maxBytes: 20000 })),
+        { path: "package.json", maxBytes: 200000 },
+        { path: "package-lock.json", maxBytes: 200000 },
       ]);
       if (typeof snapshot.ref !== "string" || !/^[a-f0-9]{40}$/i.test(snapshot.ref) ||
           snapshot.ref.toLowerCase() !== sourceRef.toLowerCase() || !Array.isArray(snapshot.files) ||
