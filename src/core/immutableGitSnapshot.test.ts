@@ -51,3 +51,31 @@ test("rejects missing, oversized, and failed source files", async () => {
     { path: "a.ts", maxCharacters: 20 },
   ], async () => new Response("missing", { status: 404 }), shaResolver), /Unable to retrieve/);
 });
+
+
+test("stops reading a source response as soon as its byte limit is exceeded", async () => {
+  const shaResolver = async () => sha;
+  await assert.rejects(fetchImmutableGitSnapshot("owner/repo", "main", [
+    { path: "a.ts", maxCharacters: 3 },
+  ], async () => new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("1234"));
+      controller.enqueue(new TextEncoder().encode("this chunk must not be needed"));
+    },
+  })), shaResolver), /exceeds its review size limit/);
+});
+
+test("rejects an oversized declared content length before consuming the body", async () => {
+  const shaResolver = async () => sha;
+  let consumed = false;
+  await assert.rejects(fetchImmutableGitSnapshot("owner/repo", "main", [
+    { path: "a.ts", maxCharacters: 3 },
+  ], async () => new Response(new ReadableStream({
+    pull(controller) {
+      consumed = true;
+      controller.enqueue(new TextEncoder().encode("1234"));
+      controller.close();
+    },
+  }), { headers: { "content-length": "4" } }), shaResolver), /exceeds its review size limit/);
+  assert.equal(consumed, false);
+});
