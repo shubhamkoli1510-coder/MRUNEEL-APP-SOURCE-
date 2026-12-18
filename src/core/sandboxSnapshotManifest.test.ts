@@ -86,3 +86,14 @@ test("rejects snapshots exceeding the aggregate byte budget", () => {
   ];
   assert.throws(() => createSandboxSnapshotManifest(snapshot(files)), /aggregate|transfer limits/);
 });
+
+test("rejects a source inventory hash that does not bind the complete file list", () => {
+  const valid = snapshot([
+    file("package.json", new TextEncoder().encode("{}")),
+    file("package-lock.json", new TextEncoder().encode('{"lockfileVersion":3}')),
+  ]);
+  assert.throws(() => createSandboxSnapshotManifest({
+    ...valid,
+    manifestSha256: "f".repeat(64),
+  }), /manifest hash does not match/);
+});
