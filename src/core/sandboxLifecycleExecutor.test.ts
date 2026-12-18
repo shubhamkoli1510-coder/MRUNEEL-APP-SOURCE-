@@ -6,13 +6,18 @@ import { buildSandboxLifecyclePolicy } from "./sandboxLifecyclePolicy";
 import { runApprovedSandboxPlan, type SandboxLifecycleDriver, type SandboxExecEvent } from "./sandboxLifecycleExecutor";
 import { createSandboxSnapshotManifest } from "./sandboxSnapshotManifest";
 
-function approvedPlan(timeoutSeconds = 30, manifest?: ReturnType<typeof snapshotManifest>) {
+function approvedPlan(
+  timeoutSeconds = 30,
+  manifest?: ReturnType<typeof snapshotManifest>,
+  dependencyPlanHash?: string,
+) {
   const input = {
     commands: ["npm run test:sandbox-policy"],
     files: [{ path: "src/core/example.ts", content: "export const ok = true;" }],
     timeoutSeconds,
     networkPolicy: "deny-all" as const,
     ...(manifest ? { snapshotManifestSha256: manifest.manifestSha256 } : {}),
+    ...(dependencyPlanHash ? { dependencyPlanHash } : {}),
   };
   const review = buildSandboxExecutionPlan(input);
   const plan = buildSandboxExecutionPlan({ ...input, approvedPlanHash: review.planHash ?? undefined });
@@ -311,4 +316,14 @@ test("uploads the verified full snapshot before overlaying proposal files", asyn
     "terminate",
   ]);
   assert.deepEqual(uploads.find(file => file.path === "/workspace/public/icon.png")?.bytes, [0, 255, 1, 128]);
+});
+
+test("blocks sandbox creation until the lockfile-bound dependency snapshot exists", async () => {
+  const { plan, policy } = approvedPlan(30, undefined, "e".repeat(64));
+  const { driver, calls } = mockDriver();
+  await assert.rejects(
+    runApprovedSandboxPlan({ plan, policy, driver }),
+    /dependency filesystem snapshot is connected/i,
+  );
+  assert.deepEqual(calls, []);
 });
