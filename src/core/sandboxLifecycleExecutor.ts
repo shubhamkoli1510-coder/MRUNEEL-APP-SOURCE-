@@ -10,9 +10,9 @@ export interface SandboxLifecycleDriver {
     timeoutSeconds: number;
     networkPolicy: { type: "deny-all" };
   }): Promise<{ id: string }>;
-  waitUntilRunning(id: string, options: { timeoutMs: number }): Promise<unknown>;
-  upload(id: string, remotePath: string, data: Uint8Array): Promise<unknown>;
-  exec(id: string, command: string): Promise<AsyncIterable<SandboxExecEvent>>;
+  waitUntilRunning(id: string, options: { timeoutMs: number; signal: AbortSignal }): Promise<unknown>;
+  upload(id: string, remotePath: string, data: Uint8Array, options: { signal: AbortSignal }): Promise<unknown>;
+  exec(id: string, command: string, signal: AbortSignal): Promise<AsyncIterable<SandboxExecEvent>>;
   terminate(id: string): Promise<unknown>;
 }
 
@@ -33,21 +33,34 @@ export interface SandboxLifecycleRunOptions {
   driver: SandboxLifecycleDriver;
 }
 
-/** Shell-quotes one value for the SDK's bash -c execution model. */
 function shellQuote(value: string): string {
   return "'" + value.replace(/'/g, "'\\''") + "'";
 }
 
-function withDeadline<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+/**
+ * Enforces a deadline and signals cancellation to the SDK operation.
+ * The caller must still terminate the Sandbox: aborting an exec stream alone
+ * does not guarantee that the remote process has stopped.
+ */
+async function withAbortDeadline<T>(
+  operation: (signal: AbortSignal) => Promise<T>,
+  timeoutMs: number,
+  label: string,
+): Promise<T> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(label + " timed out.")), timeoutMs);
-    }),
-  ]).finally(() => {
-    if (timer) clearTimeout(timer);
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error(label + " timed out."));
+    }, timeoutMs);
   });
+  try {
+    return await Promise.race([operation(controller.signal), deadline]);
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (!controller.signal.aborted) controller.abort();
+  }
 }
 
 /**
@@ -75,12 +88,13 @@ export async function runApprovedSandboxPlan(
 
   let sandboxId: string | null = null;
   let primaryError: unknown;
-  let exitCodes: number[] = [];
+  const exitCodes: number[] = [];
   let stdout = "";
   let stderr = "";
   let outputBytes = 0;
   let outputTruncated = false;
   let cleanup: SandboxLifecycleRunResult["cleanup"] = "not-needed";
+  const operationTimeoutMs = policy.limits.operationTimeoutSeconds * 1000;
 
   try {
     const sandbox = await driver.create({
@@ -92,52 +106,69 @@ export async function runApprovedSandboxPlan(
     }
     sandboxId = sandbox.id;
 
-    await driver.waitUntilRunning(sandboxId, {
-      timeoutMs: policy.limits.startupTimeoutSeconds * 1000,
-    });
+    await withAbortDeadline(
+      (signal) => driver.waitUntilRunning(sandboxId!, {
+        timeoutMs: policy.limits.startupTimeoutSeconds * 1000,
+        signal,
+      }),
+      policy.limits.startupTimeoutSeconds * 1000,
+      "Sandbox startup",
+    );
 
     for (const file of plan.files) {
       const remotePath = "/workspace/" + file.path;
-      await driver.upload(sandboxId, remotePath, new TextEncoder().encode(file.content));
+      await withAbortDeadline(
+        (signal) => driver.upload(
+          sandboxId!,
+          remotePath,
+          new TextEncoder().encode(file.content),
+          { signal },
+        ),
+        operationTimeoutMs,
+        "Sandbox file upload",
+      );
     }
 
     for (const command of plan.request.commands) {
       const boundedCommand = "timeout -k 2 " + plan.request.timeoutSeconds +
         " bash -lc " + shellQuote(command);
-      const events = await driver.exec(sandboxId, boundedCommand);
-      let sawExit = false;
-      for await (const event of events) {
-        if (event.type === "output") {
-          const bytes = new TextEncoder().encode(event.data).byteLength;
-          const remaining = Math.max(0, policy.limits.maxOutputBytes - outputBytes);
-          const accepted = Math.min(bytes, remaining);
-          if (accepted > 0) {
-            const clipped = new TextDecoder().decode(new TextEncoder().encode(event.data).slice(0, accepted));
-            if (event.stream === "stderr") stderr += clipped;
-            else stdout += clipped;
-            outputBytes += accepted;
-          }
-          if (accepted < bytes) {
-            outputTruncated = true;
-            throw new Error("Sandbox output exceeded the configured byte limit.");
-          }
-        } else if (event.type === "exit") {
-          sawExit = true;
-          exitCodes.push(event.exit_code);
-          if (event.exit_code !== 0) {
-            throw new Error("Sandbox command failed with exit code " + event.exit_code + ".");
+      await withAbortDeadline(async (signal) => {
+        const events = await driver.exec(sandboxId!, boundedCommand, signal);
+        let sawExit = false;
+        for await (const event of events) {
+          if (signal.aborted) throw new Error("Sandbox command stream was cancelled.");
+          if (event.type === "output") {
+            const bytes = new TextEncoder().encode(event.data).byteLength;
+            const remaining = Math.max(0, policy.limits.maxOutputBytes - outputBytes);
+            const accepted = Math.min(bytes, remaining);
+            if (accepted > 0) {
+              const clipped = new TextDecoder().decode(new TextEncoder().encode(event.data).slice(0, accepted));
+              if (event.stream === "stderr") stderr += clipped;
+              else stdout += clipped;
+              outputBytes += accepted;
+            }
+            if (accepted < bytes) {
+              outputTruncated = true;
+              throw new Error("Sandbox output exceeded the configured byte limit.");
+            }
+          } else if (event.type === "exit") {
+            sawExit = true;
+            exitCodes.push(event.exit_code);
+            if (event.exit_code !== 0) {
+              throw new Error("Sandbox command failed with exit code " + event.exit_code + ".");
+            }
           }
         }
-      }
-      if (!sawExit) throw new Error("Sandbox command ended without a verified exit event.");
+        if (!sawExit) throw new Error("Sandbox command ended without a verified exit event.");
+      }, plan.request.timeoutSeconds * 1000, "Sandbox command");
     }
   } catch (error) {
     primaryError = error;
   } finally {
     if (sandboxId) {
       try {
-        await withDeadline(
-          driver.terminate(sandboxId),
+        await withAbortDeadline(
+          () => driver.terminate(sandboxId!),
           policy.limits.cleanupTimeoutSeconds * 1000,
           "Sandbox termination",
         );
