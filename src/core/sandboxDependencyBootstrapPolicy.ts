@@ -38,7 +38,8 @@ function stableStringify(value: unknown): string {
       JSON.stringify(key) + ":" + stableStringify(record[key]),
     ).join(",") + "}";
   }
-  return JSON.stringify(value);
+  const encoded = JSON.stringify(value);
+  return encoded === undefined ? "null" : encoded;
 }
 
 function sha256(value: string): string {
