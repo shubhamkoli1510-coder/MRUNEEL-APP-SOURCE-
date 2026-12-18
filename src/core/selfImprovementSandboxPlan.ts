@@ -2,6 +2,7 @@ import type { CodingLabProposalReview, CodingLabSourceFile } from "./codingLabAp
 import { applyCodingProposalDiff } from "./applyCodingProposalDiff";
 import { buildSandboxExecutionPlan, type SandboxExecutionPlan } from "./sandboxExecutionPlan";
 import { verifySandboxSnapshotManifest, type SandboxSnapshotManifest } from "./sandboxSnapshotManifest";
+import { buildSandboxDependencyBootstrapPlan, type SandboxDependencyBootstrapPlan } from "./sandboxDependencyBootstrapPolicy";
 
 export interface SelfImprovementSandboxPlanInput {
   proposal: CodingLabProposalReview;
@@ -22,6 +23,7 @@ export interface SelfImprovementSandboxPlanResult {
   plan: SandboxExecutionPlan;
   /** Retained byte-preserving payload for a future separately approved sandbox adapter. */
   snapshotManifest: SandboxSnapshotManifest | null;
+  dependencyBootstrapPlan: SandboxDependencyBootstrapPlan;
 }
 
 /**
@@ -61,6 +63,16 @@ export function buildSelfImprovementSandboxPlan(
       }
     }
   }
+  const packageJsonContent = input.projectFiles.find(file => file.path === "package.json")!.content;
+  const packageLockContent = input.projectFiles.find(file => file.path === "package-lock.json")!.content;
+  const dependencyBootstrapPlan = buildSandboxDependencyBootstrapPlan({
+    packageJsonContent,
+    packageLockContent,
+  });
+  if (!dependencyBootstrapPlan.valid || !dependencyBootstrapPlan.planHash) {
+    throw new Error("Dependency bootstrap plan is invalid: " + dependencyBootstrapPlan.errors.join(" "));
+  }
+
   const appliedFiles = applyCodingProposalDiff(input.proposal, input.sourceFiles);
   const allFiles = [...input.projectFiles, ...appliedFiles];
   const plan = buildSandboxExecutionPlan({
@@ -70,6 +82,12 @@ export function buildSelfImprovementSandboxPlan(
     networkPolicy: "deny-all",
     sourceIdentity: { repository: input.repository, ref: input.sourceRef },
     snapshotManifestSha256: input.snapshotManifest?.manifestSha256,
+    dependencyPlanHash: dependencyBootstrapPlan.planHash,
   });
-  return { appliedFiles, plan, snapshotManifest: input.snapshotManifest ?? null };
+  return {
+    appliedFiles,
+    plan,
+    snapshotManifest: input.snapshotManifest ?? null,
+    dependencyBootstrapPlan,
+  };
 }
