@@ -47,12 +47,21 @@ export function buildSelfImprovementSandboxPlan(
   }
 
   const allFiles = [...input.projectFiles, ...appliedFiles];
-  if (input.snapshotManifest && (
-    input.snapshotManifest.repository !== input.repository ||
-    input.snapshotManifest.commitSha !== input.sourceRef ||
-    !verifySandboxSnapshotManifest(input.snapshotManifest)
-  )) {
-    throw new Error("Full source snapshot must match the repository and pinned commit used by this proposal.");
+  if (input.snapshotManifest) {
+    if (input.snapshotManifest.repository !== input.repository ||
+        input.snapshotManifest.commitSha !== input.sourceRef ||
+        !verifySandboxSnapshotManifest(input.snapshotManifest)) {
+      throw new Error("Full source snapshot must match the repository and pinned commit used by this proposal.");
+    }
+    const manifestFiles = new Map(input.snapshotManifest.files.map(file => [
+      file.path,
+      new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(file.content, "base64")),
+    ]));
+    for (const file of [...input.projectFiles, ...input.sourceFiles]) {
+      if (!manifestFiles.has(file.path) || manifestFiles.get(file.path) !== file.content) {
+        throw new Error("Proposal source does not match the immutable repository snapshot: " + file.path);
+      }
+    }
   }
   const plan = buildSandboxExecutionPlan({
     commands: input.commands,
