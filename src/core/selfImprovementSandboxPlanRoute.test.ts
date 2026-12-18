@@ -214,5 +214,7 @@ test("uses the complete immutable repository snapshot and binds its manifest int
   assert.equal(receivedBuildInput.sourceFiles[0].content, "export const old = true;\n");
   assert.equal(response.body.snapshotManifestSha256, receivedBuildInput.snapshotManifest.manifestSha256);
   assert.equal(response.body.snapshotFileCount, 4);
+  assert.equal(response.body.dependencyFingerprint, "e".repeat(64));
+  assert.equal(response.body.dependencyBootstrapNetworkPolicy.rules[0].domain, "registry.npmjs.org");
   assert.equal(response.body.executionEnabled, false);
 });
