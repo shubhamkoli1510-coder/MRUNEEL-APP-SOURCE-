@@ -31,27 +31,26 @@ export interface SandboxExecutionPlan {
   files: SandboxInputFile[];
 }
 
-const issuedPlanSnapshots = new WeakMap<SandboxExecutionPlan, string>();
+const issuedPlanHashes = new WeakMap<SandboxExecutionPlan, string>();
 
-function snapshotPlan(plan: SandboxExecutionPlan): string | undefined {
-  try {
-    return JSON.stringify([plan.valid, plan.approved, plan.executionEnabled, plan.status,
-      plan.planHash, plan.errors, plan.request, plan.files]);
-  } catch {
-    return undefined;
+function deepFreezePlan(plan: SandboxExecutionPlan): SandboxExecutionPlan {
+  if (plan.request) {
+    Object.freeze(plan.request.commands);
+    Object.freeze(plan.request.inputPaths);
+    Object.freeze(plan.request);
   }
+  for (const file of plan.files) Object.freeze(file);
+  Object.freeze(plan.files);
+  Object.freeze(plan.errors);
+  return Object.freeze(plan);
 }
 
-/** Returns a detached copy only for an unchanged plan object issued by this module. */
+/** Returns an unchanged, module-issued plan; plan objects are deeply frozen at creation. */
 export function getVerifiedSandboxExecutionPlan(plan: SandboxExecutionPlan): SandboxExecutionPlan | null {
-  const issued = issuedPlanSnapshots.get(plan);
-  const current = snapshotPlan(plan);
-  if (issued === undefined || current !== issued) return null;
-  try {
-    return JSON.parse(current) as SandboxExecutionPlan;
-  } catch {
-    return null;
-  }
+  const issuedHash = issuedPlanHashes.get(plan);
+  if (!issuedHash || issuedHash !== plan.planHash || !plan.valid || !plan.approved ||
+      plan.status !== "approved-plan-only" || plan.executionEnabled !== false) return null;
+  return plan;
 }
 
 /**
@@ -116,8 +115,7 @@ export function buildSandboxExecutionPlan(
       request: null,
       files: [],
     };
-    const snapshot = snapshotPlan(invalidPlan);
-    if (snapshot !== undefined) issuedPlanSnapshots.set(invalidPlan, snapshot);
+    deepFreezePlan(invalidPlan);
     return invalidPlan;
   }
 
@@ -144,7 +142,6 @@ export function buildSandboxExecutionPlan(
     request: requestResult.request,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
   };
-  const snapshot = snapshotPlan(result);
-  if (snapshot !== undefined) issuedPlanSnapshots.set(result, snapshot);
-  return result;
+  issuedPlanHashes.set(result, planHash);
+  return deepFreezePlan(result);
 }
