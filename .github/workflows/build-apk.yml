@@ -2,7 +2,7 @@ name: Build Android APK (JARVIS)
 
 on:
   push:
-    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/native-wakeword-bridge, feature/autonomous-coding-lab, feature/mruneel-jarvis-parity-foundation-phase1, feature/mruneel-diff-hunk-boundary-guard-phase1, feature/mruneel-local-brain-port-current, feature/jarvis-autonomous-agent-runtime-v1, feature/jarvis-self-improvement-engine-v1, feature/jarvis-voice-math-candidate-selection ]
+    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/native-wakeword-bridge, feature/autonomous-coding-lab, feature/mruneel-jarvis-parity-foundation-phase1, feature/mruneel-diff-hunk-boundary-guard-phase1, feature/mruneel-local-brain-port-current, feature/jarvis-autonomous-agent-runtime-v1, feature/jarvis-self-improvement-engine-v1, feature/jarvis-voice-math-candidate-selection, feature/jarvis-arm64-release-size-optimization ]
   pull_request:
     branches: [ feature/native-wakeword-bridge, feature/mruneel-safe-launchers-phase1 ]
   workflow_dispatch:
