@@ -8,7 +8,7 @@ export const JARVIS_SANDBOX_MANIFEST_LIMITS = Object.freeze({
 });
 
 const ALLOWED_ANDROID_FILES = new Set([
-  "android/build.gradle", "android/settings.gradle", "android/gradle.properties",
+  "android/build.gradle", "android/settings.gradle",
   "android/build.gradle.kts", "android/settings.gradle.kts",
   "android/app/build.gradle", "android/app/build.gradle.kts", "android/app/proguard-rules.pro",
   "android/variables.gradle", "android/gradlew", "android/gradlew.bat",
@@ -30,6 +30,18 @@ function isAllowedSnapshotPath(path: string): boolean {
       "jest.config.ts", "jest.config.js", "babel.config.js", "metro.config.js",
       "playwright.config.ts", "components.json", "build.gradle", "settings.gradle",
       "build.gradle.kts", "settings.gradle.kts"].includes(path);
+}
+
+
+function containsCredentialMaterial(bytes: Uint8Array): boolean {
+  const sample = Buffer.from(bytes).toString("latin1");
+  return /AIza[0-9A-Za-z_-]{30,}/.test(sample) ||
+    /\bsk-[A-Za-z0-9]{20,}\b/.test(sample) ||
+    /\bgh[pousr]_[A-Za-z0-9]{30,}\b/.test(sample) ||
+    /\bgithub_pat_[A-Za-z0-9_]{30,}\b/.test(sample) ||
+    /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/.test(sample) ||
+    /\bAKIA[0-9A-Z]{16}\b/.test(sample) ||
+    /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(sample);
 }
 
 export interface SandboxManifestFile {
@@ -72,6 +84,7 @@ export function verifySandboxSnapshotManifest(manifest: SandboxSnapshotManifest)
           seen.has(file.path)) return false;
       seen.add(file.path);
       const bytes = Buffer.from(file.content, "base64");
+      if (containsCredentialMaterial(bytes)) return false;
       if (bytes.toString("base64") !== file.content || bytes.byteLength !== file.byteLength ||
           createHash("sha256").update(bytes).digest("hex") !== file.sha256 ||
           createHash("sha1").update("blob " + bytes.byteLength + "\0", "utf8").update(bytes).digest("hex") !== file.gitBlobSha) return false;
@@ -129,6 +142,9 @@ export function createSandboxSnapshotManifest(
         !Number.isInteger(file.byteLength) || file.byteLength < 0 ||
         !/^[a-f0-9]{40}$/i.test(file.gitBlobSha) || !/^[a-f0-9]{64}$/i.test(file.sha256)) {
       throw new Error("Snapshot file metadata is malformed: " + file.path);
+    }
+    if (containsCredentialMaterial(file.bytes)) {
+      throw new Error("Snapshot contains credential-like material and cannot be transferred: " + file.path);
     }
     const actualSha256 = createHash("sha256").update(file.bytes).digest("hex");
     const actualGitSha = createHash("sha1")
