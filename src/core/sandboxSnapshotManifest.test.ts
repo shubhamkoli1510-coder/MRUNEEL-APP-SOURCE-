@@ -9,7 +9,7 @@ function file(path: string, bytes: Uint8Array): ImmutableRepositorySnapshotFile 
     path,
     bytes,
     byteLength: bytes.byteLength,
-    gitBlobSha: createHash("sha1").update("blob " + bytes.byteLength + "\\0", "utf8").update(bytes).digest("hex"),
+    gitBlobSha: createHash("sha1").update("blob " + bytes.byteLength + "\0", "utf8").update(bytes).digest("hex"),
     sha256: createHash("sha256").update(bytes).digest("hex"),
   };
 }
