@@ -163,6 +163,7 @@ export async function fetchImmutableGitRepositorySnapshot(
     if (!includedPath(entry.path)) continue;
     if (seen.has(entry.path)) throw new Error("Git tree contains a duplicate path: " + entry.path);
     seen.add(entry.path);
+    if (entry.type === "tree" && entry.mode === "040000") continue;
     if (entry.type !== "blob" || (entry.mode !== "100644" && entry.mode !== "100755")) {
       throw new Error("Unsupported symlink, submodule, or non-regular source entry: " + entry.path);
     }
