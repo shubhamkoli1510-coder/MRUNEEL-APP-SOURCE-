@@ -20,6 +20,8 @@ export interface SandboxExecutionPlanInput {
   sourceIdentity?: { repository: string; ref: string };
   /** Hash of the complete immutable repository manifest, when one is attached. */
   snapshotManifestSha256?: string;
+  /** Hash of the reviewed lockfile-bound dependency bootstrap contract. */
+  dependencyPlanHash?: string;
 }
 
 export interface SandboxExecutionPlan {
@@ -29,6 +31,7 @@ export interface SandboxExecutionPlan {
   status: "invalid" | "review-required" | "approved-plan-only";
   planHash: string | null;
   snapshotManifestSha256: string | null;
+  dependencyPlanHash: string | null;
   errors: string[];
   request: SandboxJobRequest | null;
   files: SandboxInputFile[];
@@ -93,6 +96,10 @@ export function buildSandboxExecutionPlan(
   if (snapshotManifestSha256 !== undefined && !/^[a-f0-9]{64}$/i.test(snapshotManifestSha256)) {
     errors.push("Sandbox snapshot manifest hash must be a SHA-256 digest.");
   }
+  const dependencyPlanHash = input.dependencyPlanHash;
+  if (dependencyPlanHash !== undefined && !/^[a-f0-9]{64}$/i.test(dependencyPlanHash)) {
+    errors.push("Sandbox dependency plan hash must be a SHA-256 digest.");
+  }
 
   if (sourceIdentity !== undefined && (
     !sourceIdentity || typeof sourceIdentity.repository !== "string" || !sourceIdentity.repository.trim() ||
@@ -120,6 +127,7 @@ export function buildSandboxExecutionPlan(
       status: "invalid",
       planHash: null,
       snapshotManifestSha256: null,
+      dependencyPlanHash: null,
       errors: [...new Set(errors)],
       request: null,
       files: [],
@@ -135,6 +143,7 @@ export function buildSandboxExecutionPlan(
     networkPolicy: requestResult.request.networkPolicy,
     sourceIdentity: sourceIdentity ? { repository: sourceIdentity.repository, ref: sourceIdentity.ref } : null,
     snapshotManifestSha256: snapshotManifestSha256 ?? null,
+    dependencyPlanHash: dependencyPlanHash ?? null,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
   });
   const planHash = createHash("sha256").update(canonicalPlan).digest("hex");
@@ -149,6 +158,7 @@ export function buildSandboxExecutionPlan(
     status: approved ? "approved-plan-only" : "review-required",
     planHash,
     snapshotManifestSha256: snapshotManifestSha256 ?? null,
+    dependencyPlanHash: dependencyPlanHash ?? null,
     errors: [],
     request: requestResult.request,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
