@@ -29,15 +29,15 @@ export interface SelfImprovementProposer {
 }
 
 /**
- * The validator must run the proposed tests in an isolated, network-denied
- * sandbox and confirm cleanup. The engine never executes model-supplied shell
- * commands itself.
+ * A validator must independently rebuild the exact content-bound plan and
+ * compare its hash with approvedPlanHash before creating any sandbox.
  */
 export interface SelfImprovementValidation {
   passed: boolean;
   sandboxed: boolean;
   networkDisabled: boolean;
   cleanupConfirmed: boolean;
+  planHash: string;
   summary: string;
   logs?: string;
 }
@@ -46,12 +46,13 @@ export interface SelfImprovementValidator {
   validate(input: {
     proposal: CodingLabProposalReview;
     sourceFiles: CodingLabSourceFile[];
+    approvedPlanHash: string;
   }): Promise<SelfImprovementValidation>;
 }
 
 export interface SelfImprovementProposal {
   finding: SelfImprovementFinding;
-  status: "awaiting_approval" | "blocked" | "no_safe_proposal";
+  status: "awaiting_sandbox_approval" | "awaiting_approval" | "blocked" | "no_safe_proposal";
   proposal?: CodingLabProposalReview;
   sourceFiles?: CodingLabSourceFile[];
   validation?: SelfImprovementValidation;
@@ -67,6 +68,7 @@ export interface SelfImprovementReport {
 const MAX_FILES = 5;
 const MAX_SOURCE_CHARS = 50_000;
 const MAX_REVISIONS = 2;
+const PLAN_HASH_PATTERN = /^[a-f0-9]{64}$/;
 
 function validSourcePath(path: string): boolean {
   return typeof path === "string" &&
@@ -77,8 +79,12 @@ function validSourcePath(path: string): boolean {
 }
 
 /**
- * Runs a read-only diagnostic -> source review -> patch proposal -> sandbox
- * validation cycle. It cannot write files, commit, push, deploy, or approve.
+ * Two-phase self-improvement:
+ * 1) run() only diagnoses, reads source and prepares a structurally valid proposal.
+ * 2) validateApprovedProposal() may run tests only after the caller supplies
+ *    explicit approval for the exact content-bound sandbox plan hash.
+ *
+ * This engine never writes files, commits, pushes, deploys, or approves a patch.
  */
 export class SelfImprovementEngine {
   constructor(
@@ -141,57 +147,122 @@ export class SelfImprovementEngine {
         continue;
       }
 
-      let validationErrors: string[] = [];
-      let accepted = false;
-      let lastProposal: CodingLabProposalReview | undefined;
-      let lastValidation: SelfImprovementValidation | undefined;
-
+      let proposal: CodingLabProposalReview | undefined;
+      let proposalErrors: string[] = [];
       for (let revision = 0; revision <= MAX_REVISIONS; revision++) {
         try {
-          const proposal = await this.proposer.propose({
+          const candidate = await this.proposer.propose({
             finding,
             sourceFiles,
-            previousValidationErrors: validationErrors,
+            previousValidationErrors: proposalErrors,
             revision,
           });
-          lastProposal = proposal;
-          const diffCheck = validateCodingProposalDiff(proposal, sourceFiles);
-          if (!diffCheck.ok) {
-            validationErrors = diffCheck.errors;
-            continue;
-          }
-
-          lastValidation = await this.validator.validate({ proposal, sourceFiles });
-          if (!lastValidation.sandboxed || !lastValidation.networkDisabled ||
-              !lastValidation.cleanupConfirmed) {
-            validationErrors = ["Validation environment did not confirm sandbox isolation, network denial, and cleanup."];
+          const diffCheck = validateCodingProposalDiff(candidate, sourceFiles);
+          if (diffCheck.ok) {
+            proposal = candidate;
             break;
           }
-          if (lastValidation.passed) {
-            accepted = true;
-            break;
-          }
-          validationErrors = [lastValidation.summary || "Proposed tests failed."];
+          proposalErrors = diffCheck.errors;
         } catch (error) {
-          validationErrors = [error instanceof Error ? error.message : "Proposal or validation failed."];
+          proposalErrors = [error instanceof Error ? error.message : "AI proposal generation failed."];
           break;
         }
       }
 
+      if (!proposal) {
+        proposals.push({
+          finding,
+          status: "no_safe_proposal",
+          errors: proposalErrors.length ? proposalErrors : ["No structurally valid proposal was produced."],
+        });
+        continue;
+      }
+
       proposals.push({
         finding,
-        status: accepted ? "awaiting_approval" : lastProposal ? "no_safe_proposal" : "blocked",
-        ...(accepted && lastProposal ? { proposal: lastProposal, sourceFiles, validation: lastValidation } : {}),
-        ...(lastValidation ? { validation: lastValidation } : {}),
-        errors: accepted ? [] : validationErrors,
+        status: "awaiting_sandbox_approval",
+        proposal,
+        sourceFiles,
+        errors: [],
       });
     }
 
-    const ready = proposals.some(item => item.status === "awaiting_approval");
+    const ready = proposals.some(item => item.status === "awaiting_sandbox_approval" ||
+      item.status === "awaiting_approval");
     return {
       status: ready ? "proposals_ready" : "attention_required",
       findingsScanned: findings.length,
       proposals,
     };
+  }
+
+  /**
+   * Runs sandbox validation only after explicit approval of the exact plan hash.
+   * The trusted validator must rebuild the plan and reject any hash mismatch.
+   */
+  async validateApprovedProposal(input: {
+    finding: SelfImprovementFinding;
+    proposal: CodingLabProposalReview;
+    sourceFiles: CodingLabSourceFile[];
+    approvedPlanHash: string;
+  }): Promise<SelfImprovementProposal> {
+    const { finding, proposal, sourceFiles, approvedPlanHash } = input;
+    if (!PLAN_HASH_PATTERN.test(approvedPlanHash)) {
+      return {
+        finding,
+        status: "blocked",
+        errors: ["A valid SHA-256 approval hash for the exact sandbox plan is required."],
+      };
+    }
+    const diffCheck = validateCodingProposalDiff(proposal, sourceFiles);
+    if (!diffCheck.ok) {
+      return { finding, status: "blocked", errors: diffCheck.errors };
+    }
+
+    try {
+      const validation = await this.validator.validate({
+        proposal,
+        sourceFiles,
+        approvedPlanHash,
+      });
+      if (validation.planHash !== approvedPlanHash) {
+        return {
+          finding,
+          status: "blocked",
+          validation,
+          errors: ["Sandbox plan hash did not match the user's approved plan."],
+        };
+      }
+      if (!validation.sandboxed || !validation.networkDisabled || !validation.cleanupConfirmed) {
+        return {
+          finding,
+          status: "blocked",
+          validation,
+          errors: ["Validation environment did not confirm sandbox isolation, network denial, and cleanup."],
+        };
+      }
+      if (!validation.passed) {
+        return {
+          finding,
+          status: "no_safe_proposal",
+          validation,
+          errors: [validation.summary || "Proposed tests failed."],
+        };
+      }
+      return {
+        finding,
+        status: "awaiting_approval",
+        proposal,
+        sourceFiles,
+        validation,
+        errors: [],
+      };
+    } catch (error) {
+      return {
+        finding,
+        status: "blocked",
+        errors: [error instanceof Error ? error.message : "Sandbox validation failed."],
+      };
+    }
   }
 }
