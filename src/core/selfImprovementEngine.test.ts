@@ -41,7 +41,7 @@ function makeEngine(overrides: Partial<{
   let proposalCalls = 0;
   const engine = new SelfImprovementEngine(
     { async collect() { return overrides.findings ?? [finding]; } },
-    { async read(paths) { return overrides.sourceFiles ?? paths.map(path => ({ path, content: "const value = 0.05;\n" })); } },
+    { async read(paths) { return { ref: "c".repeat(40), files: overrides.sourceFiles ?? paths.map(path => ({ path, content: "const value = 0.05;\n" })) }; } },
     { async propose({ revision }) {
       proposalCalls++;
       return { ...proposal, unifiedDiff: overrides.diff ?? proposal.unifiedDiff, summary: "Revision " + revision };
@@ -74,6 +74,7 @@ test("scans every diagnostic finding and prepares proposals without running sand
   assert.equal(report.findingsScanned, 8);
   assert.equal(report.proposals.length, 8);
   assert.equal(report.proposals[0].status, "awaiting_sandbox_approval");
+  assert.equal(report.proposals[0].sourceRef, "c".repeat(40));
   assert.equal(harness.proposalCalls, 8);
   assert.equal(harness.validationCalls, 0);
 });
