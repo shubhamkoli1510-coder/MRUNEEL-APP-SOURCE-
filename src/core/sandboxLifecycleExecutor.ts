@@ -97,8 +97,11 @@ export async function runApprovedSandboxPlan(
   const operationTimeoutMs = policy.limits.operationTimeoutSeconds * 1000;
 
   try {
+    // Render Sandbox runtime timeout has a 60-second minimum. Keep the
+    // per-command guest timeout below at the exact plan limit.
+    const sandboxRuntimeTimeoutSeconds = Math.max(60, plan.request.timeoutSeconds);
     const sandbox = await driver.create({
-      timeoutSeconds: plan.request.timeoutSeconds,
+      timeoutSeconds: sandboxRuntimeTimeoutSeconds,
       networkPolicy: { type: "deny-all" },
     });
     if (!sandbox || typeof sandbox.id !== "string" || !sandbox.id.trim()) {
