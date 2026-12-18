@@ -398,8 +398,16 @@ export default function App() {
     const normalizedQuestion = queryText.toLowerCase().replace(/[?!.,]/g, ' ').trim();
     const asksIdentity = /(?:तुझं नाव|तुझे नाव|तुमचं नाव|तुमचे नाव|तू कोण|तुम्ही कोण|नाव काय|who are you|your name|what is your name|tu kon|tujha nav|tujhe nav|nav kay)/i.test(normalizedQuestion);
     const asksCapabilities = /(?:काय काय करू शकतोस|काय करू शकतोस|काय करू शकतेस|काय कामे करतोस|क्षमता|तुझी कामे|what can you do|your capabilities|how can you help|kay kay karu shakto|kay karu shakto|tu kay karu)/i.test(normalizedQuestion);
+    const asksSelfImprovement = /(?:स्वतःमध्ये सुधारणा|स्वतःला सुधार|स्वतःची सुधारणा|तुझ्यात सुधारणा|तुझ्यात काय बदल|तुझ्यात अजून काय|स्वतःहून सुधार|self[ -]?improv(?:e|ement)|improve yourself|upgrade yourself|can you improve yourself|make yourself better)/i.test(normalizedQuestion);
     let deterministicText = mathResult?.spokenResponse || localFact?.answer || '';
-    if (!deterministicText && asksIdentity) {
+    if (!deterministicText && asksSelfImprovement) {
+      deterministicText = language === 'mr-IN'
+        ? 'हो, मी JARVIS च्या कोडमधील त्रुटी शोधणे आणि सुधारणा सुचवणे यात मदत करू शकतो. पण Self-Improvement Engine चा पाया तयार असला तरी तो अजून ॲपशी पूर्ण जोडलेला नाही. मी स्वतःहून कोड लागू, sandbox चाचणी, commit किंवा फोनवर update install करत नाही. Coding Lab उघडतो; तिथे source तपासून मंजुरीसाठी बदलांचा प्रस्ताव तयार करता येईल.'
+        : language === 'hi-IN'
+          ? 'हाँ, मैं JARVIS के कोड की समस्याएँ जाँचकर सुधार के प्रस्ताव दे सकता हूँ। Self-Improvement Engine का आधार बना है, लेकिन वह अभी ऐप से पूरी तरह जुड़ा नहीं है। मैं अपने-आप कोड लागू, sandbox परीक्षण, commit या फोन पर अपडेट install नहीं करता। Coding Lab खोल रहा हूँ, जहाँ समीक्षा के लिए बदलाव का प्रस्ताव बनाया जा सकता है।'
+          : 'Yes. I can help inspect JARVIS code and prepare improvement proposals. The Self-Improvement Engine foundation exists, but it is not fully connected to the app yet. I do not autonomously apply code, run sandbox tests, commit changes, or install updates. I am opening Coding Lab so a reviewable proposal can be prepared.';
+      setShowCodingLab(true);
+    } else if (!deterministicText && asksIdentity) {
       deterministicText = language === 'mr-IN'
         ? 'मी JARVIS आहे — तुझा AI सहाय्यक. मी प्रश्नांची उत्तरं देऊ शकतो, गणित सोडवू शकतो, उपलब्ध माहिती समजावू शकतो आणि परवानगी असलेल्या फोनच्या सुविधा वापरण्यात मदत करू शकतो.'
         : language === 'hi-IN'
