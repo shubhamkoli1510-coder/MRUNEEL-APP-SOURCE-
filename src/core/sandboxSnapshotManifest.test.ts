@@ -108,6 +108,8 @@ test("rejects unapproved Android paths and protected files", () => {
     file("android/app/release/signing.keystore", new Uint8Array([1, 2])),
     file("public/.env.production", new TextEncoder().encode("SECRET=x")),
     file("android/unexpected.gradle", new TextEncoder().encode("unsafe")),
+    file("src/core/credentials.json", new TextEncoder().encode('{"token":"not-a-real-token"}')),
+    file("src/core/secret.ts", new TextEncoder().encode("const hidden = true;")),
   ]) {
     assert.throws(() => createSandboxSnapshotManifest(snapshot([...base, unsafe])), /unsafe file path/);
   }
