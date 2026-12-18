@@ -99,7 +99,7 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
     });
     try {
       const result = await runSelfImprovement();
-      if (!result.available) throw new Error(result.reason);
+      if (result.available === false) throw new Error(result.reason);
       setReport(result.report);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Self-improvement proposal failed.');
