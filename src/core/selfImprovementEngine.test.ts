@@ -27,6 +27,7 @@ const safeValidation: SelfImprovementValidation = {
   sandboxed: true,
   networkDisabled: true,
   cleanupConfirmed: true,
+  planHash: "a".repeat(64),
   summary: "Tests passed.",
 };
 
@@ -35,7 +36,7 @@ function makeEngine(overrides: Partial<{
   validation: SelfImprovementValidation;
   diff: string;
 }> = {}) {
-  let applyCalls = 0;
+  let validationCalls = 0;
   let proposalCalls = 0;
   const engine = new SelfImprovementEngine(
     { async collect() { return overrides.findings ?? [finding]; } },
@@ -44,9 +45,16 @@ function makeEngine(overrides: Partial<{
       proposalCalls++;
       return { ...proposal, unifiedDiff: overrides.diff ?? proposal.unifiedDiff, summary: "Revision " + revision };
     } },
-    { async validate() { return overrides.validation ?? safeValidation; } },
+    { async validate({ approvedPlanHash }) {
+      validationCalls++;
+      return { ...(overrides.validation ?? safeValidation), planHash: overrides.validation?.planHash ?? approvedPlanHash };
+    } },
   );
-  return { engine, get applyCalls() { return applyCalls; }, get proposalCalls() { return proposalCalls; } };
+  return {
+    engine,
+    get validationCalls() { return validationCalls; },
+    get proposalCalls() { return proposalCalls; },
+  };
 }
 
 test("reports healthy only when diagnostics find no issues", async () => {
@@ -54,7 +62,7 @@ test("reports healthy only when diagnostics find no issues", async () => {
   assert.deepEqual(await engine.run(), { status: "healthy", findingsScanned: 0, proposals: [] });
 });
 
-test("scans every diagnostic finding instead of stopping at an arbitrary count", async () => {
+test("scans every diagnostic finding and prepares proposals without running sandbox tests", async () => {
   const findings = Array.from({ length: 8 }, (_, index) => ({
     ...finding,
     id: "bug-" + index,
@@ -64,35 +72,69 @@ test("scans every diagnostic finding instead of stopping at an arbitrary count",
   const report = await harness.engine.run();
   assert.equal(report.findingsScanned, 8);
   assert.equal(report.proposals.length, 8);
+  assert.equal(report.proposals[0].status, "awaiting_sandbox_approval");
   assert.equal(harness.proposalCalls, 8);
+  assert.equal(harness.validationCalls, 0);
 });
 
-test("creates a validated proposal but never applies or commits it", async () => {
+test("requires explicit approval hash before sandbox validation", async () => {
   const harness = makeEngine();
   const report = await harness.engine.run();
-  assert.equal(report.status, "proposals_ready");
-  assert.equal(report.proposals[0].status, "awaiting_approval");
-  assert.equal(report.proposals[0].proposal?.summary, "Revision 0");
-  assert.equal(harness.proposalCalls, 1);
-  assert.equal(harness.applyCalls, 0);
+  const prepared = report.proposals[0];
+  assert.equal(prepared.status, "awaiting_sandbox_approval");
+  const blocked = await harness.engine.validateApprovedProposal({
+    finding,
+    proposal: prepared.proposal!,
+    sourceFiles: prepared.sourceFiles!,
+    approvedPlanHash: "",
+  });
+  assert.equal(blocked.status, "blocked");
+  assert.equal(harness.validationCalls, 0);
 });
 
-test("revises a failed validation at most twice before stopping", async () => {
-  const harness = makeEngine({
-    validation: { ...safeValidation, passed: false, summary: "Type check failed." },
-  });
+test("validates only the explicitly approved exact plan and then awaits patch approval", async () => {
+  const harness = makeEngine();
   const report = await harness.engine.run();
-  assert.equal(report.proposals[0].status, "no_safe_proposal");
-  assert.equal(harness.proposalCalls, 3);
+  const prepared = report.proposals[0];
+  const validated = await harness.engine.validateApprovedProposal({
+    finding,
+    proposal: prepared.proposal!,
+    sourceFiles: prepared.sourceFiles!,
+    approvedPlanHash: "a".repeat(64),
+  });
+  assert.equal(validated.status, "awaiting_approval");
+  assert.equal(validated.validation?.planHash, "a".repeat(64));
+  assert.equal(harness.validationCalls, 1);
+});
+
+test("blocks a sandbox result whose plan hash differs from the approved hash", async () => {
+  const harness = makeEngine({
+    validation: { ...safeValidation, planHash: "b".repeat(64) },
+  });
+  const prepared = (await harness.engine.run()).proposals[0];
+  const validated = await harness.engine.validateApprovedProposal({
+    finding,
+    proposal: prepared.proposal!,
+    sourceFiles: prepared.sourceFiles!,
+    approvedPlanHash: "a".repeat(64),
+  });
+  assert.equal(validated.status, "blocked");
+  assert.match(validated.errors[0], /did not match/);
 });
 
 test("blocks a proposal when sandbox or network isolation is not confirmed", async () => {
-  const { engine } = makeEngine({
+  const harness = makeEngine({
     validation: { ...safeValidation, networkDisabled: false },
   });
-  const report = await engine.run();
-  assert.equal(report.proposals[0].status, "no_safe_proposal");
-  assert.match(report.proposals[0].errors[0], /network denial/);
+  const prepared = (await harness.engine.run()).proposals[0];
+  const validated = await harness.engine.validateApprovedProposal({
+    finding,
+    proposal: prepared.proposal!,
+    sourceFiles: prepared.sourceFiles!,
+    approvedPlanHash: "a".repeat(64),
+  });
+  assert.equal(validated.status, "blocked");
+  assert.match(validated.errors[0], /network denial/);
 });
 
 test("blocks protected paths and incomplete source snapshots", async () => {
@@ -103,14 +145,8 @@ test("blocks protected paths and incomplete source snapshots", async () => {
 });
 
 test("rejects malformed diffs without running validation", async () => {
-  let validationCalls = 0;
-  const engine = new SelfImprovementEngine(
-    { async collect() { return [finding]; } },
-    { async read(paths) { return paths.map(path => ({ path, content: "const value = 0.05;\n" })); } },
-    { async propose() { return { ...proposal, unifiedDiff: "not a unified diff" }; } },
-    { async validate() { validationCalls++; return safeValidation; } },
-  );
-  const report = await engine.run();
+  const harness = makeEngine({ diff: "not a unified diff" });
+  const report = await harness.engine.run();
   assert.equal(report.proposals[0].status, "no_safe_proposal");
-  assert.equal(validationCalls, 0);
+  assert.equal(harness.validationCalls, 0);
 });
