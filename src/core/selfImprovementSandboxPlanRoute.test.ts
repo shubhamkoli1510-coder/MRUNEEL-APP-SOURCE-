@@ -58,8 +58,8 @@ function harness(overrides: Record<string, any> = {}) {
     validateProjectSnapshot: overrides.validateProjectSnapshot ?? (() => ({ valid: true, errors: [], digests: [] })),
     buildPlan: (input: any) => {
       calls.build++; calls.buildArgs = input;
-      if (overrides.invalidPlan) return { appliedFiles: [], plan: { valid: false, errors: ["invalid"], planHash: "", request: null } as any };
-      return { appliedFiles: [], plan: { valid: true, errors: [], planHash: "d".repeat(64), request: {
+      if (overrides.invalidPlan) return { appliedFiles: [], snapshotManifest: input.snapshotManifest ?? null, plan: { valid: false, errors: ["invalid"], planHash: "", request: null } as any };
+      return { appliedFiles: [], snapshotManifest: input.snapshotManifest ?? null, plan: { valid: true, errors: [], planHash: "d".repeat(64), request: {
         commands: input.commands, timeoutSeconds: input.timeoutSeconds, networkPolicy: "deny-all",
         inputPaths: ["package.json", "package-lock.json", "src/core/example.ts"],
       } } as any };
