@@ -5,12 +5,8 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
-import { validateCodingProjectSnapshot, CODING_PROJECT_SNAPSHOT_PATHS } from './src/core/codingProjectSnapshotPolicy';
-import { buildSelfImprovementSandboxPlan } from './src/core/selfImprovementSandboxPlan';
-import { validateSelfImprovementSandboxProposal } from './src/core/selfImprovementSandboxRequestPolicy';
-import { resolveImmutableGitRef } from './src/core/resolveImmutableGitRef';
-import { fetchImmutableGitSnapshot } from './src/core/immutableGitSnapshot';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
+import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
 
 dotenv.config();
 
@@ -490,10 +486,8 @@ app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => 
 });
 
 // Build a content-bound sandbox plan for human review only.
-// Source and project files are fetched by this server from the same pinned repository ref.
-// This endpoint never creates a sandbox, installs dependencies, or executes commands.
 const codingSandboxPlanWindows = new Map<string, number[]>();
-app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
+app.post('/api/coding/sandbox-plan', async (req: Request, res: Response, next: NextFunction) => {
   const ip = req.ip || 'unknown';
   const now = Date.now();
   const recent = (codingSandboxPlanWindows.get(ip) || []).filter(time => now - time < 60 * 1000);
@@ -503,88 +497,9 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
   }
   recent.push(now);
   codingSandboxPlanWindows.set(ip, recent);
-
-  const ref = (process.env.MRUNEEL_CODING_REPO_REF || '').trim();
-  if (!ref || ref.length > 120 || !/^[A-Za-z0-9._/-]+$/.test(ref) ||
-      ref.startsWith('/') || ref.endsWith('/') || ref.split('/').some(part => !part || part === '.' || part === '..')) {
-    res.status(503).json({
-      error: 'Coding source ref is not explicitly configured. Set MRUNEEL_CODING_REPO_REF to the exact reviewed branch or commit.',
-      readOnly: true,
-      executionEnabled: false,
-    });
-    return;
-  }
-
-  const proposal = req.body?.proposal;
-  if (!validateSelfImprovementSandboxProposal(proposal)) {
-    res.status(400).json({ error: 'A valid proposal with 1–5 unique allowlisted src/ files is required.', executionEnabled: false });
-    return;
-  }
-  const paths = proposal.filesToChange;
-
-  try {
-    // Resolve the mutable branch once; every source and project file uses that same SHA.
-    const snapshot = await fetchImmutableGitSnapshot(
-      'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
-      ref,
-      [
-        ...(paths as string[]).map(pathValue => ({ path: pathValue, maxCharacters: 20000 })),
-        { path: 'package.json', maxCharacters: 200000 },
-        { path: 'package-lock.json', maxCharacters: 200000 },
-      ],
-    );
-    const snapshotSha = snapshot.ref;
-    const sourceFiles = snapshot.files.slice(0, paths.length);
-    if (sourceFiles.reduce((sum, file) => sum + file.content.length, 0) > 50000) {
-      res.status(413).json({ error: 'Source snapshot exceeds the 50,000-character review limit.', executionEnabled: false });
-      return;
-    }
-    const projectFiles = snapshot.files.slice(paths.length);
-    const projectPaths = ['package.json', 'package-lock.json'];
-    const projectCheck = validateCodingProjectSnapshot(projectPaths, projectFiles);
-    if (!projectCheck.valid) {
-      res.status(413).json({ error: projectCheck.errors.join(' '), executionEnabled: false });
-      return;
-    }
-
-    const built = buildSelfImprovementSandboxPlan({
-      proposal,
-      sourceFiles,
-      projectFiles,
-      commands: ['npm run test', 'npm run lint', 'npm run build'],
-      timeoutSeconds: 600,
-      repository: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
-      sourceRef: snapshotSha,
-    });
-    if (!built.plan.valid || !built.plan.planHash || !built.plan.request) {
-      res.status(400).json({ error: built.plan.errors.join(' '), executionEnabled: false, readOnly: true });
-      return;
-    }
-
-    res.json({
-      valid: true,
-      approved: false,
-      status: 'review-required',
-      planHash: built.plan.planHash,
-      commands: built.plan.request.commands,
-      timeoutSeconds: built.plan.request.timeoutSeconds,
-      networkPolicy: built.plan.request.networkPolicy,
-      inputPaths: built.plan.request.inputPaths,
-      sourceRef: snapshotSha,
-      repo: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
-      readOnly: true,
-      executionEnabled: false,
-      sandboxCreated: false,
-      commandsExecuted: false,
-      filesModified: false,
-    });
-  } catch (error) {
-    res.status(400).json({
-      error: error instanceof Error ? error.message : 'Sandbox plan could not be prepared.',
-      readOnly: true,
-      executionEnabled: false,
-    });
-  }
+  return createSelfImprovementSandboxPlanHandler({
+    getConfiguredRef: () => process.env.MRUNEEL_CODING_REPO_REF || '',
+  })(req, res, next);
 });
 
 // Autonomous Coding Lab: generate a reviewable proposal only.
