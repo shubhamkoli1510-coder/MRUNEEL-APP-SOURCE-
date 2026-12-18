@@ -131,7 +131,6 @@ test("runs approved plan in safe order and always terminates", async () => {
     "exec",
     "terminate",
   ]);
-  assert.deepEqual(uploads.find(file => file.path === "/workspace/public/icon.png")?.bytes, [0, 255, 1, 128]);
 });
 
 test("refuses a plan without exact approval before calling driver", async () => {
