@@ -120,3 +120,17 @@ test("rejects malformed full source manifest hashes", () => {
   assert.equal(result.valid, false);
   assert.equal(result.snapshotManifestSha256, null);
 });
+
+test("binds approval to the dependency bootstrap plan hash", () => {
+  const dependencyHash = "a".repeat(64);
+  const first = buildSandboxExecutionPlan({ ...valid, dependencyPlanHash: dependencyHash });
+  const approved = buildSandboxExecutionPlan({
+    ...valid, dependencyPlanHash: dependencyHash, approvedPlanHash: first.planHash ?? undefined,
+  });
+  const changed = buildSandboxExecutionPlan({
+    ...valid, dependencyPlanHash: "b".repeat(64), approvedPlanHash: first.planHash ?? undefined,
+  });
+  assert.equal(approved.approved, true);
+  assert.equal(changed.approved, false);
+  assert.equal(changed.executionEnabled, false);
+});
