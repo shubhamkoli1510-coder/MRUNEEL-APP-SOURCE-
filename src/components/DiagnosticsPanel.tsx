@@ -1,7 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, AlertTriangle, CheckCircle2, RefreshCw, X } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, RefreshCw, X, BrainCircuit, ShieldAlert } from 'lucide-react';
 import { runtimeDiagnostics } from '../core/runtimeDiagnostics';
-import type { SelfImprovementFinding } from '../core/selfImprovementEngine';
+import {
+  type SelfImprovementFinding,
+  type SelfImprovementReport,
+  type SelfImprovementValidator,
+} from '../core/selfImprovementEngine';
+import { configureSelfImprovement, runSelfImprovement } from '../core/selfImprovementRuntime';
+import type { CodingLabProposalReview, CodingLabSourceFile } from '../core/codingLabApproval';
 
 interface DiagnosticsPanelProps {
   isOpen: boolean;
@@ -9,20 +15,25 @@ interface DiagnosticsPanelProps {
   language: string;
 }
 
+const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
+
 /**
- * Read-only diagnostics viewer. It reports registered checks and runtime
- * failures; it does not generate patches or change application files.
+ * Diagnostics and proposal-only self-improvement review.
+ * This panel never executes tests, applies patches, or changes repository files.
  */
 export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanelProps) {
   const [findings, setFindings] = useState<SelfImprovementFinding[]>([]);
   const [loading, setLoading] = useState(false);
+  const [improving, setImproving] = useState(false);
   const [lastChecked, setLastChecked] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [report, setReport] = useState<SelfImprovementReport | null>(null);
 
   const isMarathi = language === 'mr-IN';
   const refresh = useCallback(async () => {
     setLoading(true);
     setError('');
+    setReport(null);
     try {
       const result = await runtimeDiagnostics.collect();
       setFindings(result);
@@ -31,6 +42,70 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
       setError(cause instanceof Error ? cause.message : 'Diagnostic scan failed.');
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const prepareImprovements = useCallback(async () => {
+    setImproving(true);
+    setError('');
+    setReport(null);
+    const validator: SelfImprovementValidator = {
+      validate: async () => {
+        throw new Error('Sandbox validator is not connected. No tests were executed.');
+      },
+    };
+    const dispose = configureSelfImprovement({
+      diagnostics: runtimeDiagnostics,
+      sources: {
+        read: async (paths: string[]): Promise<CodingLabSourceFile[]> => {
+          const response = await fetch(`${API_BASE_URL}/api/coding/repo-files`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(60000),
+            body: JSON.stringify({ paths }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Reviewed repository source could not be read.');
+          if (!Array.isArray(data.files) || data.readOnly !== true || typeof data.ref !== 'string') {
+            throw new Error('Repository source response was incomplete or not marked read-only.');
+          }
+          return data.files as CodingLabSourceFile[];
+        },
+      },
+      proposer: {
+        propose: async ({ finding, sourceFiles, previousValidationErrors, revision }) => {
+          const task = [
+            'Prepare a minimal, review-only code proposal for this MRUNEEL diagnostic finding.',
+            'Do not claim to execute tests or apply changes. Return a valid unified diff only for supplied files.',
+            `Finding: ${finding.title}`,
+            `Severity: ${finding.severity}`,
+            `Evidence: ${finding.evidence}`,
+            `Revision: ${revision}`,
+            previousValidationErrors.length ? `Previous structural errors: ${previousValidationErrors.join('; ')}` : '',
+          ].filter(Boolean).join('\n');
+          const response = await fetch(`${API_BASE_URL}/api/coding/plan`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(60000),
+            body: JSON.stringify({ task, files: sourceFiles }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'AI proposal service failed.');
+          if (!data.proposal || typeof data.proposal !== 'object') throw new Error('AI returned no structured proposal.');
+          return data.proposal as CodingLabProposalReview;
+        },
+      },
+      validator,
+    });
+    try {
+      const result = await runSelfImprovement();
+      if (!result.available) throw new Error(result.reason);
+      setReport(result.report);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Self-improvement proposal failed.');
+    } finally {
+      dispose();
+      setImproving(false);
     }
   }, []);
 
@@ -56,7 +131,7 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
                 {isMarathi ? 'JARVIS सिस्टम तपासणी' : 'JARVIS SYSTEM DIAGNOSTICS'}
               </h2>
               <p className="text-[10px] text-slate-400">
-                {isMarathi ? 'फक्त वाचन • कोणताही बदल लागू होत नाही' : 'READ ONLY • NO CHANGES APPLIED'}
+                {isMarathi ? 'तपासणी • AI प्रस्ताव • मंजुरीशिवाय बदल नाही' : 'DIAGNOSTICS • AI PROPOSALS • NO UNAPPROVED CHANGES'}
               </p>
             </div>
           </div>
@@ -79,11 +154,7 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
                   : (isMarathi ? 'तपासणी बाकी' : 'Scan pending')}
               </p>
             </div>
-            <button
-              onClick={() => void refresh()}
-              disabled={loading}
-              className="flex shrink-0 items-center gap-2 rounded-lg border border-sky-400/40 px-3 py-2 text-xs text-sky-200 disabled:opacity-50"
-            >
+            <button onClick={() => void refresh()} disabled={loading || improving} className="flex shrink-0 items-center gap-2 rounded-lg border border-sky-400/40 px-3 py-2 text-xs text-sky-200 disabled:opacity-50">
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               {isMarathi ? 'पुन्हा तपासा' : 'Rescan'}
             </button>
@@ -119,10 +190,36 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
             </article>
           ))}
 
+          <div className="space-y-2 rounded-xl border border-cyan-500/25 bg-slate-950/70 p-3">
+            <div className="flex items-center gap-2 text-cyan-200"><BrainCircuit className="h-4 w-4"/><p className="text-xs font-semibold">{isMarathi ? 'स्वतःमध्ये सुधारणा' : 'SELF-IMPROVEMENT'}</p></div>
+            <p className="text-[11px] leading-relaxed text-slate-300">
+              {isMarathi
+                ? 'AI उपलब्ध समस्यांसाठी source वाचून सुरक्षित code proposal तयार करेल. या टप्प्यात फक्त प्रस्ताव तयार होतो; Sandbox tests, file बदल, commit किंवा deploy होत नाही.'
+                : 'AI can read affected source files and prepare a structurally checked code proposal. This step does not run Sandbox tests, edit files, commit, or deploy.'}
+            </p>
+            <button onClick={() => void prepareImprovements()} disabled={improving || loading || findings.length === 0} className="flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-400/50 bg-cyan-950/40 px-3 py-2 text-xs font-semibold text-cyan-100 disabled:opacity-40">
+              {improving ? <RefreshCw className="h-4 w-4 animate-spin"/> : <BrainCircuit className="h-4 w-4"/>}
+              {improving ? (isMarathi ? 'AI प्रस्ताव तयार करत आहे…' : 'Preparing AI proposals…') : (isMarathi ? 'AI कडून सुधारणा प्रस्ताव तयार कर' : 'Generate AI improvement proposals')}
+            </button>
+            {report && <div className="space-y-2 border-t border-slate-700 pt-2">
+              <p className="text-xs font-semibold text-cyan-100">{isMarathi ? `${report.findingsScanned} तपासण्या • ${report.proposals.length} प्रस्ताव` : `${report.findingsScanned} findings scanned • ${report.proposals.length} proposals`}</p>
+              {report.proposals.map((item, index) => (
+                <article key={item.finding.id + index} className="rounded-lg border border-slate-700 bg-black/30 p-2">
+                  <p className="text-xs font-semibold text-amber-100">{item.finding.title}</p>
+                  <p className="mt-1 text-[10px] text-cyan-200">{item.status.replaceAll('_', ' ')}</p>
+                  {item.proposal?.summary && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-300">{item.proposal.summary}</p>}
+                  {!!item.proposal?.filesToChange?.length && <p className="mt-1 break-all text-[10px] text-sky-300">{item.proposal.filesToChange.join(' • ')}</p>}
+                  {!!item.errors.length && <p className="mt-2 text-[10px] text-red-300">{item.errors.join(' • ')}</p>}
+                  {item.status === 'awaiting_sandbox_approval' && <p className="mt-2 flex items-start gap-1 text-[10px] text-amber-200"><ShieldAlert className="h-3 w-3 shrink-0"/> {isMarathi ? 'प्रस्ताव तयार आहे; Sandbox plan hash आणि स्वतंत्र मंजुरी अजून जोडायची आहे.' : 'Proposal ready; Sandbox plan hash and separate approval are still pending.'}</p>}
+                </article>
+              ))}
+            </div>}
+          </div>
+
           <p className="border-t border-slate-700/60 pt-3 text-[10px] leading-relaxed text-slate-500">
             {isMarathi
-              ? 'सुरक्षा: ही स्क्रीन फक्त तपासणी दाखवते. AI दुरुस्ती, फाइल बदल, commit किंवा deployment येथे होत नाही.'
-              : 'Safety: this screen only displays diagnostics. AI fixes, file edits, commits, and deployments are not performed here.'}
+              ? 'सुरक्षा: AI प्रस्ताव आपोआप लागू होत नाही. Sandbox isolation, network बंद, cleanup आणि exact plan hash मंजुरी पूर्ण होईपर्यंत कोणतीही test execution किंवा code बदल होत नाही.'
+              : 'Safety: AI proposals are never auto-applied. No test execution or code changes occur until Sandbox isolation, network denial, cleanup, and exact plan-hash approval are implemented.'}
           </p>
         </div>
       </section>
