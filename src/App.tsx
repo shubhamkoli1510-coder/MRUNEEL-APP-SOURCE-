@@ -122,10 +122,18 @@ export default function App() {
       title: 'Speech recognition availability',
       severity: 'medium',
       affectedFiles: ['src/utils/speechService.ts'],
-      run: async () => ({
-        healthy: Capacitor.getPlatform() === 'android' || speechService.isSpeechSupported(),
-        evidence: 'This runtime does not expose the Web Speech recognition API; Android native speech bridge may still be available.',
-      }),
+      run: async () => {
+        const android = Capacitor.getPlatform() === 'android';
+        const supported = android
+          ? Capacitor.isPluginAvailable('NativeWakeWord')
+          : speechService.isSpeechSupported();
+        return {
+          healthy: supported,
+          evidence: android
+            ? 'The Android NativeWakeWord bridge is not registered in this app runtime.'
+            : 'This runtime does not expose the Web Speech recognition API.',
+        };
+      },
     });
     const removeMemoryCheck = runtimeDiagnostics.register({
       id: 'local-memory-storage',
