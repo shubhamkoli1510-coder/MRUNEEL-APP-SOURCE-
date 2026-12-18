@@ -31,7 +31,7 @@ function fixture() {
     packageLockContent: packageLock,
   });
   assert.equal(plan.valid, true, plan.errors.join("; "));
-  return { packageJson, packageLock, plan };
+  return { packageJsonContent: packageJson, packageLockContent: packageLock, plan };
 }
 
 function mockDriver(overrides: Partial<DependencyBootstrapDriver> = {}) {
@@ -78,7 +78,7 @@ test("rejects dependency file drift before creating any sandbox", async () => {
   const { driver, calls } = mockDriver();
   await assert.rejects(() => runApprovedDependencyBootstrap({
     ...input,
-    packageJsonContent: input.packageJson + " ",
+    packageJsonContent: input.packageJsonContent + " ",
     approvedPlanHash: input.plan.planHash!,
     driver,
   }), /do not match/);
