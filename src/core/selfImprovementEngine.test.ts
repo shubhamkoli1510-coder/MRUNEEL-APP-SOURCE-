@@ -155,6 +155,19 @@ test("rejects a copied or caller-forged prepared proposal object", async () => {
   assert.equal(harness.validationCalls, 0);
 });
 
+test("blocks mutation of a prepared proposal before sandbox validation", async () => {
+  const harness = makeEngine();
+  const prepared = (await harness.engine.run()).proposals[0];
+  prepared.finding.title = "caller changed the diagnostic";
+  const validated = await harness.engine.validateApprovedProposal({
+    prepared,
+    approvedPlanHash: "a".repeat(64),
+  });
+  assert.equal(validated.status, "blocked");
+  assert.match(validated.errors[0], /complete, unchanged proposal/);
+  assert.equal(harness.validationCalls, 0);
+});
+
 test("blocks a sandbox result whose plan hash differs from the approved hash", async () => {
   const harness = makeEngine({
     validation: { ...safeValidation, planHash: "b".repeat(64) },
