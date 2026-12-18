@@ -135,7 +135,7 @@ test("rejects credential-like material and empty package metadata", () => {
   const files = [
     file("package.json", new TextEncoder().encode("{}")),
     file("package-lock.json", new TextEncoder().encode('{"lockfileVersion":3}')),
-    file("src/core/credential.ts", new TextEncoder().encode('const key = "AIza' + "A".repeat(35) + '";')),
+    file("src/core/config.ts", new TextEncoder().encode('const key = "AIza' + "A".repeat(35) + '";')),
   ];
   assert.throws(() => createSandboxSnapshotManifest(snapshot(files)), /credential-like material/);
   const emptyLock = snapshot([
