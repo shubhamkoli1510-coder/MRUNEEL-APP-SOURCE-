@@ -408,6 +408,7 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
   }
   const files: Array<{path:string;content:string}> = [];
   try {
+    const snapshotSha = await resolveImmutableGitRef('shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref);
     for (const raw of requested) {
       if (typeof raw !== 'string') throw new Error('Invalid file path.');
       const pathValue = raw.trim().replace(/\\/g, '/');
@@ -416,7 +417,7 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
         !(pathValue.startsWith('src/') || pathValue.startsWith('android/app/src/') || pathValue === 'package.json' || pathValue === 'server.ts')) {
         throw new Error('Path is outside the allowed source-file list.');
       }
-      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, {
+      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(snapshotSha)}`, {
         headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
         signal: AbortSignal.timeout(15000),
       });
@@ -430,7 +431,7 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
     const total = files.reduce((sum,file)=>sum+file.content.length,0);
     if (total > 50000) { res.status(413).json({error:'Total source exceeds 50,000 characters.'}); return; }
     if (new Set(files.map(file=>file.path)).size !== files.length) { res.status(400).json({error:'Duplicate paths are not allowed.'}); return; }
-    res.json({files,repo:'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',ref,readOnly:true});
+    res.json({files,repo:'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',ref:snapshotSha,readOnly:true});
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Repository read failed.' });
   }
@@ -465,9 +466,10 @@ app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => 
   }
 
   try {
+    const snapshotSha = await resolveImmutableGitRef('shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref);
     const files: Array<{ path: string; content: string }> = [];
     for (const pathValue of requested as string[]) {
-      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue}?ref=${encodeURIComponent(ref)}`, {
+      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue}?ref=${encodeURIComponent(snapshotSha)}`, {
         headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
         signal: AbortSignal.timeout(15000),
       });
@@ -480,7 +482,7 @@ app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => 
     }
     const checked = validateCodingProjectSnapshot(requested, files);
     if (!checked.valid) { res.status(413).json({ error: checked.errors.join(' '), readOnly: true }); return; }
-    res.json({ files, repo: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref, readOnly: true, exactSnapshot: true });
+    res.json({ files, repo: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref: snapshotSha, readOnly: true, exactSnapshot: true });
   } catch (error) {
     res.status(502).json({ error: error instanceof Error ? error.message : 'Project snapshot read failed.', readOnly: true });
   }
