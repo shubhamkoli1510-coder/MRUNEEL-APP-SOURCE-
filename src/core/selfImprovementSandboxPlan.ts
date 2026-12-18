@@ -20,6 +20,8 @@ export interface SelfImprovementSandboxPlanInput {
 export interface SelfImprovementSandboxPlanResult {
   appliedFiles: CodingLabSourceFile[];
   plan: SandboxExecutionPlan;
+  /** Retained byte-preserving payload for a future separately approved sandbox adapter. */
+  snapshotManifest: SandboxSnapshotManifest | null;
 }
 
 /**
@@ -60,5 +62,5 @@ export function buildSelfImprovementSandboxPlan(
     sourceIdentity: { repository: input.repository, ref: input.sourceRef },
     snapshotManifestSha256: input.snapshotManifest?.manifestSha256,
   });
-  return { appliedFiles, plan };
+  return { appliedFiles, plan, snapshotManifest: input.snapshotManifest ?? null };
 }
