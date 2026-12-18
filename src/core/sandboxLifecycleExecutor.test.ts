@@ -1,21 +1,50 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { buildSandboxExecutionPlan } from "./sandboxExecutionPlan";
 import { buildSandboxLifecyclePolicy } from "./sandboxLifecyclePolicy";
 import { runApprovedSandboxPlan, type SandboxLifecycleDriver, type SandboxExecEvent } from "./sandboxLifecycleExecutor";
+import { createSandboxSnapshotManifest } from "./sandboxSnapshotManifest";
 
-function approvedPlan(timeoutSeconds = 30) {
+function approvedPlan(timeoutSeconds = 30, manifest?: ReturnType<typeof snapshotManifest>) {
   const input = {
     commands: ["npm run test:sandbox-policy"],
     files: [{ path: "src/core/example.ts", content: "export const ok = true;" }],
     timeoutSeconds,
     networkPolicy: "deny-all" as const,
+    ...(manifest ? { snapshotManifestSha256: manifest.manifestSha256 } : {}),
   };
   const review = buildSandboxExecutionPlan(input);
   const plan = buildSandboxExecutionPlan({ ...input, approvedPlanHash: review.planHash ?? undefined });
   const reviewedPolicy = buildSandboxLifecyclePolicy(plan, { maxOutputBytes: 128 });
   // Tests explicitly simulate a separately enabled execution gate; production readiness remains false.
   return { plan, policy: { ...reviewedPolicy, executionEnabled: true } };
+}
+
+
+function snapshotManifest() {
+  const rawFiles = [
+    { path: "package.json", bytes: Buffer.from('{"scripts":{}}') },
+    { path: "package-lock.json", bytes: Buffer.from('{"lockfileVersion":3}') },
+  ].map(file => ({
+    ...file,
+    byteLength: file.bytes.byteLength,
+    gitBlobSha: createHash("sha1").update("blob " + file.bytes.byteLength + "\0", "utf8").update(file.bytes).digest("hex"),
+    sha256: createHash("sha256").update(file.bytes).digest("hex"),
+  }));
+  const repository = "owner/repo";
+  const commitSha = "a".repeat(40);
+  const treeSha = "b".repeat(40);
+  const manifestSha256 = createHash("sha256").update(JSON.stringify({
+    repository, commitSha, treeSha,
+    files: rawFiles.map(({ path, byteLength, sha256, gitBlobSha }) => ({
+      path, gitBlobSha, byteLength, sha256,
+    })),
+  }), "utf8").digest("hex");
+  return createSandboxSnapshotManifest({
+    repository, commitSha, treeSha, files: rawFiles, manifestSha256,
+    totalBytes: rawFiles.reduce((sum, file) => sum + file.byteLength, 0),
+  });
 }
 
 function mockDriver(overrides: Partial<SandboxLifecycleDriver> = {}) {
@@ -249,4 +278,32 @@ test("rejects mutated commands in an approved plan before calling the driver", a
   const { driver, calls } = mockDriver();
   assert.equal(plan.request!.commands[0], "npm run test:sandbox-policy");
   assert.deepEqual(calls, []);
+});
+
+test("requires the exact verified source manifest before creating a sandbox", async () => {
+  const manifest = snapshotManifest();
+  const { plan, policy } = approvedPlan(30, manifest);
+  const { driver, calls } = mockDriver();
+  await assert.rejects(
+    runApprovedSandboxPlan({ plan, policy, driver }),
+    /exact verified source snapshot bound to the plan/i,
+  );
+  assert.deepEqual(calls, []);
+});
+
+test("uploads the verified full snapshot before overlaying proposal files", async () => {
+  const manifest = snapshotManifest();
+  const { plan, policy } = approvedPlan(30, manifest);
+  const { driver, calls } = mockDriver();
+  const result = await runApprovedSandboxPlan({ plan, policy, driver, snapshotManifest: manifest });
+  assert.equal(result.status, "completed");
+  assert.deepEqual(calls, [
+    "create:deny-all",
+    "wait",
+    "upload:/workspace/package.json",
+    "upload:/workspace/package-lock.json",
+    "upload:/workspace/src/core/example.ts",
+    "exec",
+    "terminate",
+  ]);
 });
