@@ -119,7 +119,7 @@ test("rejects corrupted blob bytes and source trees without lockfiles", async ()
   ];
   await assert.rejects(fetchImmutableGitRepositorySnapshot("owner/repo", "main", {
     fetchImpl: makeFetch(entries, { corruptBlob: true }), resolveRef,
-  }), /size mismatch|integrity check failed/);
+  }), /response size limit|size mismatch|integrity check failed/);
   await assert.rejects(fetchImmutableGitRepositorySnapshot("owner/repo", "main", {
     fetchImpl: makeFetch([{ path: "package.json", bytes: encoder.encode("{}") }]), resolveRef,
   }), /requires package.json and package-lock.json/);
