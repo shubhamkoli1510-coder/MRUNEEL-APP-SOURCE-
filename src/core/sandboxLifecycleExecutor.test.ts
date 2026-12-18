@@ -5,6 +5,8 @@ import { buildSandboxExecutionPlan } from "./sandboxExecutionPlan";
 import { buildSandboxLifecyclePolicy } from "./sandboxLifecyclePolicy";
 import { runApprovedSandboxPlan, type SandboxLifecycleDriver, type SandboxExecEvent } from "./sandboxLifecycleExecutor";
 import { createSandboxSnapshotManifest } from "./sandboxSnapshotManifest";
+import { runApprovedDependencyBootstrap, type DependencyBootstrapDriver } from "./sandboxDependencyBootstrapExecutor";
+import { buildSandboxDependencyBootstrapPlan } from "./sandboxDependencyBootstrapPolicy";
 
 function approvedPlan(
   timeoutSeconds = 30,
@@ -318,12 +320,85 @@ test("uploads the verified full snapshot before overlaying proposal files", asyn
   assert.deepEqual(uploads.find(file => file.path === "/workspace/public/icon.png")?.bytes, [0, 255, 1, 128]);
 });
 
-test("blocks sandbox creation until the lockfile-bound dependency snapshot exists", async () => {
+test("requires an executor-issued dependency snapshot attestation before restore", async () => {
   const { plan, policy } = approvedPlan(30, undefined, "e".repeat(64));
   const { driver, calls } = mockDriver();
   await assert.rejects(
-    runApprovedSandboxPlan({ plan, policy, driver }),
-    /dependency filesystem snapshot is connected/i,
+    runApprovedSandboxPlan({
+      plan, policy, driver,
+      dependencySnapshotAttestation: {
+        snapshotId: "snp-forged",
+        sandboxGroupId: "grp-forged",
+        dependencyPlanHash: "e".repeat(64),
+        dependencyFingerprint: "f".repeat(64),
+        nodeVersion: "22.24.0",
+        npmVersion: "10.9.9",
+        bootstrapExitCode: 0,
+        networkPolicyDuringInstall: "registry.npmjs.org",
+        networkPolicyAfterRestore: "deny-all",
+        filesystemSnapshot: true,
+        status: "verified",
+      },
+    }),
+    /exact verified dependency filesystem snapshot/i,
   );
   assert.deepEqual(calls, []);
+});
+
+test("restores the test sandbox from an executor-issued dependency snapshot with deny-all", async () => {
+  const packageJsonContent = JSON.stringify({
+    name: "jarvis-lifecycle-test", version: "1.0.0",
+    dependencies: { "safe-dep": "1.2.3" },
+  });
+  const packageLockContent = JSON.stringify({
+    name: "jarvis-lifecycle-test", version: "1.0.0", lockfileVersion: 3,
+    packages: {
+      "": { name: "jarvis-lifecycle-test", version: "1.0.0", dependencies: { "safe-dep": "1.2.3" } },
+      "node_modules/safe-dep": {
+        version: "1.2.3",
+        resolved: "https://registry.npmjs.org/safe-dep/-/safe-dep-1.2.3.tgz",
+        integrity: "sha512-QUJDRA==",
+      },
+    },
+  });
+  const dependencyPlan = buildSandboxDependencyBootstrapPlan({ packageJsonContent, packageLockContent });
+  assert.equal(dependencyPlan.valid, true, dependencyPlan.errors.join("; "));
+  const bootstrapDriver: DependencyBootstrapDriver = {
+    async create() { return { id: "sbx-bootstrap", sandboxGroupId: "grp-deps" }; },
+    async waitUntilRunning() {},
+    async upload() {},
+    async exec() {
+      return (async function* () { yield { type: "exit" as const, exit_code: 0 }; })();
+    },
+    async captureFilesystemSnapshot() { return { id: "snp-deps", sandboxGroupId: "grp-deps" }; },
+    async waitForSnapshot(groupId, snapshotId) {
+      return { id: snapshotId, sandboxGroupId: groupId, status: "available" as const };
+    },
+    async terminate() {},
+  };
+  const bootstrap = await runApprovedDependencyBootstrap({
+    plan: dependencyPlan,
+    approvedPlanHash: dependencyPlan.planHash!,
+    packageJsonContent,
+    packageLockContent,
+    driver: bootstrapDriver,
+  });
+  assert.equal(bootstrap.status, "completed");
+  const { plan, policy } = approvedPlan(30, undefined, dependencyPlan.planHash!);
+  let createInput: Parameters<SandboxLifecycleDriver["create"]>[0] | undefined;
+  const { driver, calls } = mockDriver({
+    create: async input => {
+      createInput = input;
+      calls.push("create:" + input.networkPolicy.type);
+      return { id: "sbx-test-restore" };
+    },
+  });
+  const result = await runApprovedSandboxPlan({
+    plan, policy, driver,
+    dependencySnapshotAttestation: bootstrap.attestation!,
+  });
+  assert.equal(result.status, "completed");
+  assert.equal(createInput?.snapshotId, "snp-deps");
+  assert.equal(createInput?.sandboxGroupId, "grp-deps");
+  assert.deepEqual(createInput?.networkPolicy, { type: "deny-all" });
 });
