@@ -269,6 +269,10 @@ export class SelfImprovementEngine {
       return { finding, status: "blocked", errors: diffCheck.errors };
     }
 
+    // Consume this engine-issued proposal before crossing the validator boundary.
+    // A failed attempt requires generating a fresh proposal rather than replaying approval.
+    this.preparedProposals.delete(prepared);
+
     try {
       const validation = await this.validator.validate({
         proposal,
