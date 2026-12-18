@@ -1,5 +1,6 @@
 import { getVerifiedSandboxExecutionPlan, type SandboxExecutionPlan } from "./sandboxExecutionPlan";
 import type { SandboxLifecyclePolicyResult } from "./sandboxLifecyclePolicy";
+import { verifySandboxSnapshotManifest, type SandboxSnapshotManifest } from "./sandboxSnapshotManifest";
 
 export type SandboxExecEvent =
   | { type: "output"; stream: "stdout" | "stderr"; data: string }
@@ -33,6 +34,8 @@ export interface SandboxLifecycleRunOptions {
   plan: SandboxExecutionPlan;
   policy: SandboxLifecyclePolicyResult;
   driver: SandboxLifecycleDriver;
+  /** Complete byte-preserving source payload whose hash is bound into the reviewed plan. */
+  snapshotManifest?: SandboxSnapshotManifest;
 }
 
 function shellQuote(value: string): string {
@@ -78,6 +81,15 @@ export async function runApprovedSandboxPlan(
       !plan.request || !plan.planHash) {
     throw new Error("Sandbox execution requires explicit approval for the exact plan hash.");
   }
+  if (plan.snapshotManifestSha256) {
+    if (!options.snapshotManifest ||
+        options.snapshotManifest.manifestSha256 !== plan.snapshotManifestSha256 ||
+        !verifySandboxSnapshotManifest(options.snapshotManifest)) {
+      throw new Error("Sandbox execution requires the exact verified source snapshot bound to the plan.");
+    }
+  } else if (options.snapshotManifest) {
+    throw new Error("An unbound source snapshot cannot be uploaded to this sandbox plan.");
+  }
   if (!policy.allowedToPrepare) {
     throw new Error("Sandbox lifecycle policy rejected this execution.");
   }
@@ -122,6 +134,24 @@ export async function runApprovedSandboxPlan(
       "Sandbox startup",
     );
 
+    if (options.snapshotManifest) {
+      for (const file of options.snapshotManifest.files) {
+        const remotePath = "/workspace/" + file.path;
+        await withAbortDeadline(
+          (signal) => driver.upload(
+            sandboxId!,
+            remotePath,
+            Buffer.from(file.content, "base64"),
+            { signal },
+          ),
+          operationTimeoutMs,
+          "Sandbox source snapshot upload",
+        );
+      }
+    }
+
+    // Proposal-patched text files are uploaded last so they replace the matching
+    // baseline source files while every other source/resource remains byte-identical.
     for (const file of plan.files) {
       const remotePath = "/workspace/" + file.path;
       await withAbortDeadline(
