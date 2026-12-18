@@ -62,13 +62,13 @@ export function createRenderSandboxDriver(client: Render): SandboxLifecycleDrive
       return { id: sandbox.id };
     },
     async waitUntilRunning(id, options) {
-      return client.sandboxes.waitUntilRunning(id, { timeoutMs: options.timeoutMs });
+      return client.sandboxes.waitUntilRunning(id, { timeoutMs: options.timeoutMs, signal: options.signal });
     },
-    async upload(id, remotePath, data) {
-      await client.sandboxes.upload(id, remotePath, data);
+    async upload(id, remotePath, data, options) {
+      await client.sandboxes.upload(id, remotePath, data, undefined, { signal: options.signal });
     },
-    async exec(id, command) {
-      return client.sandboxes.exec(id, command);
+    async exec(id, command, signal) {
+      return client.sandboxes.exec(id, command, undefined, signal);
     },
     async terminate(id) {
       await client.sandboxes.terminate(id);
