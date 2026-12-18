@@ -81,6 +81,12 @@ test("binds the full repository snapshot to the proposal plan and requires its p
   assert.equal(result.plan.snapshotManifestSha256, snapshotManifest.manifestSha256);
   assert.equal(result.snapshotManifest?.manifestSha256, snapshotManifest.manifestSha256);
   assert.equal(result.plan.executionEnabled, false);
+  assert.throws(() => buildSelfImprovementSandboxPlan({
+    proposal,
+    sourceFiles: [{ path: "src/core/example.ts", content: "tampered source" }],
+    projectFiles, commands: ["npm run test:example"], timeoutSeconds: 120,
+    repository: "owner/repo", sourceRef: "a".repeat(40), snapshotManifest,
+  }), /does not match the immutable repository snapshot/);
 
   assert.throws(() => buildSelfImprovementSandboxPlan({
     proposal, sourceFiles, projectFiles,
