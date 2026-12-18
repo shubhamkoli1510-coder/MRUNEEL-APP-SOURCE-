@@ -23,7 +23,7 @@ test("rejects duplicate, out-of-scope, traversal, and protected paths", () => {
     ["src/a.ts", "src/a.ts"],
     ["android/app/src/MainActivity.kt"],
     ["src/../server.ts"],
-    ["src\\\\secret.ts"],
+    ["src\\secret.ts"],
     ["src/.env.local"],
     ["src/core/credentials.ts"],
     ["src/keystore/release.ts"],
