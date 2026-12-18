@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import type { Request, Response } from "express";
 import { createSelfImprovementSandboxPlanHandler } from "./selfImprovementSandboxPlanRoute";
@@ -10,6 +11,34 @@ const projectFiles = [
   { path: "package.json", content: '{"name":"jarvis","version":"1.0.0"}' },
   { path: "package-lock.json", content: '{"lockfileVersion":3}' },
 ];
+
+
+function fullRepositorySnapshot() {
+  const repository = "shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-";
+  const commitSha = snapshotSha;
+  const treeSha = "b".repeat(40);
+  const rawFiles = [
+    { path: "src/core/example.ts", bytes: Buffer.from("export const old = true;\n") },
+    { path: "package.json", bytes: Buffer.from('{"name":"jarvis","version":"1.0.0"}') },
+    { path: "package-lock.json", bytes: Buffer.from('{"lockfileVersion":3}') },
+    { path: "public/logo.png", bytes: new Uint8Array([0, 255, 8, 128]) },
+  ].map(file => ({
+    ...file,
+    byteLength: file.bytes.byteLength,
+    gitBlobSha: createHash("sha1").update("blob " + file.bytes.byteLength + "\0", "utf8").update(file.bytes).digest("hex"),
+    sha256: createHash("sha256").update(file.bytes).digest("hex"),
+  }));
+  return {
+    repository, commitSha, treeSha, files: rawFiles,
+    totalBytes: rawFiles.reduce((sum, file) => sum + file.byteLength, 0),
+    manifestSha256: createHash("sha256").update(JSON.stringify({
+      repository, commitSha, treeSha,
+      files: rawFiles.map(({ path, byteLength, sha256, gitBlobSha }) => ({
+        path, gitBlobSha, byteLength, sha256,
+      })),
+    }), "utf8").digest("hex"),
+  };
+}
 
 function harness(overrides: Record<string, any> = {}) {
   const response: any = {
@@ -153,4 +182,38 @@ test("rejects unexpected source paths returned by the snapshot provider", async 
   await handler(h.req, h.response as Response);
   assert.equal(h.response.statusCode, 502);
   assert.equal(h.response.body.executionEnabled, false);
+});
+
+test("uses the complete immutable repository snapshot and binds its manifest into the plan", async () => {
+  const source = fullRepositorySnapshot();
+  let receivedBuildInput: any;
+  const response: any = {
+    statusCode: 200, body: undefined,
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: unknown) { this.body = body; return this; },
+  };
+  const handler = createSelfImprovementSandboxPlanHandler({
+    fetchRepositorySnapshot: async () => source as any,
+    validateProposal: alwaysValidProposal,
+    validateProjectSnapshot: () => ({ valid: true, errors: [], digests: [] }),
+    buildPlan: (input: any) => {
+      receivedBuildInput = input;
+      return { appliedFiles: [], snapshotManifest: input.snapshotManifest, plan: {
+        valid: true, approved: false, executionEnabled: false, status: "review-required",
+        planHash: "d".repeat(64), snapshotManifestSha256: input.snapshotManifest?.manifestSha256,
+        errors: [], request: { commands: input.commands, timeoutSeconds: input.timeoutSeconds,
+          networkPolicy: "deny-all", inputPaths: ["package.json", "package-lock.json", "src/core/example.ts"] },
+      } as any };
+    },
+  });
+  const req = { body: { proposal, sourceRef: snapshotSha } } as unknown as Request;
+  await handler(req, response as Response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(receivedBuildInput.snapshotManifest.files.length, 4);
+  assert.equal(receivedBuildInput.snapshotManifest.commitSha, snapshotSha);
+  assert.equal(receivedBuildInput.sourceFiles[0].content, "export const old = true;\n");
+  assert.equal(receivedBuildInput.snapshotManifestSha256, undefined);
+  assert.equal(response.body.snapshotManifestSha256, receivedBuildInput.snapshotManifest.manifestSha256);
+  assert.equal(response.body.snapshotFileCount, 4);
+  assert.equal(response.body.executionEnabled, false);
 });
