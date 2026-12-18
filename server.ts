@@ -9,6 +9,7 @@ import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
 import { resolveImmutableGitRef } from './src/core/resolveImmutableGitRef';
 import { CODING_PROJECT_SNAPSHOT_PATHS, validateCodingProjectSnapshot } from './src/core/codingProjectSnapshotPolicy';
+import { consumeRateLimitWindow } from './src/core/boundedRateLimit';
 
 dotenv.config();
 
@@ -387,9 +388,9 @@ const codingRepoReadWindows = new Map<string, number[]>();
 app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
   const ip = req.ip || 'unknown';
   const now = Date.now();
-  const recent = (codingRepoReadWindows.get(ip) || []).filter(time => now - time < 60 * 1000);
-  if (recent.length >= 10) { res.status(429).json({ error: 'Repository read limit reached. Wait one minute.' }); return; }
-  recent.push(now); codingRepoReadWindows.set(ip, recent);
+  if (!consumeRateLimitWindow(codingRepoReadWindows, ip, now, 60 * 1000, 10).allowed) {
+    res.status(429).json({ error: 'Repository read limit reached. Wait one minute.' }); return;
+  }
   const requested = req.body?.paths;
   if (!Array.isArray(requested) || requested.length < 1 || requested.length > 5) {
     res.status(400).json({ error: 'Request 1–5 file paths.' }); return;
@@ -443,9 +444,9 @@ const codingProjectSnapshotWindows = new Map<string, number[]>();
 app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => {
   const ip = req.ip || 'unknown';
   const now = Date.now();
-  const recent = (codingProjectSnapshotWindows.get(ip) || []).filter(time => now - time < 60 * 1000);
-  if (recent.length >= 5) { res.status(429).json({ error: 'Project snapshot read limit reached. Wait one minute.' }); return; }
-  recent.push(now); codingProjectSnapshotWindows.set(ip, recent);
+  if (!consumeRateLimitWindow(codingProjectSnapshotWindows, ip, now, 60 * 1000, 5).allowed) {
+    res.status(429).json({ error: 'Project snapshot read limit reached. Wait one minute.' }); return;
+  }
 
   const requested: unknown = req.body?.paths ?? ['package.json', 'package-lock.json'];
   if (!Array.isArray(requested) || requested.length < 2 || requested.length > 4 ||
@@ -492,13 +493,10 @@ const codingSandboxPlanWindows = new Map<string, number[]>();
 app.post('/api/coding/sandbox-plan', async (req: Request, res: Response, next: NextFunction) => {
   const ip = req.ip || 'unknown';
   const now = Date.now();
-  const recent = (codingSandboxPlanWindows.get(ip) || []).filter(time => now - time < 60 * 1000);
-  if (recent.length >= 5) {
+  if (!consumeRateLimitWindow(codingSandboxPlanWindows, ip, now, 60 * 1000, 5).allowed) {
     res.status(429).json({ error: 'Sandbox plan review limit reached. Wait one minute.', executionEnabled: false });
     return;
   }
-  recent.push(now);
-  codingSandboxPlanWindows.set(ip, recent);
   return createSelfImprovementSandboxPlanHandler({})(req, res, next);
 });
 
@@ -509,14 +507,10 @@ app.post('/api/coding/plan', async (req: Request, res: Response) => {
   try {
     const now = Date.now();
     const clientKey = req.ip || 'unknown';
-    const recentRequests = (codingRequestWindows.get(clientKey) || []).filter(time => now - time < 10 * 60 * 1000);
-    if (recentRequests.length >= 5) {
+    if (!consumeRateLimitWindow(codingRequestWindows, clientKey, now, 10 * 60 * 1000, 5).allowed) {
       res.status(429).json({ error: 'Coding Lab rate limit reached. Try again in a few minutes.' });
       return;
     }
-    recentRequests.push(now);
-    codingRequestWindows.set(clientKey, recentRequests);
-
     const { task, files = [] } = req.body ?? {};
 
     if (typeof task !== 'string' || !task.trim() || task.length > 4000) {
@@ -612,13 +606,10 @@ app.post('/api/coding-agent/draft-pr', async (req: Request, res: Response) => {
   }
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   const now = Date.now();
-  const recent = (codingAgentWriteWindows.get(ip) || []).filter(time => now - time < 60 * 60 * 1000);
-  if (recent.length >= 2) {
+  if (!consumeRateLimitWindow(codingAgentWriteWindows, ip, now, 60 * 60 * 1000, 2).allowed) {
     res.status(429).json({ error: 'Coding Agent write rate limit reached. Maximum 2 draft PRs per hour.' });
     return;
   }
-  recent.push(now);
-  codingAgentWriteWindows.set(ip, recent);
   try {
     const payload = req.body;
     if (!payload || payload.approved !== true) {
