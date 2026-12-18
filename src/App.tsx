@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
+  Activity,
   Camera,
   Bell,
   Settings,
@@ -52,6 +53,7 @@ import { AndroidApkExportModal } from './components/AndroidApkExportModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CodingLab } from './components/CodingLab';
 import { LocalBrainPanel } from './components/LocalBrainPanel';
+import { DiagnosticsPanel } from './components/DiagnosticsPanel';
 
 interface NativeWakeWordPlugin {
   start(): Promise<void>;
@@ -110,6 +112,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showCodingLab, setShowCodingLab] = useState<boolean>(false);
   const [showLocalBrain, setShowLocalBrain] = useState<boolean>(false);
+  const [showDiagnostics, setShowDiagnostics] = useState<boolean>(false);
   const [localBrainStatus, setLocalBrainStatus] = useState<LocalBrainStatus | null>(null);
 
   // Register read-only health checks against the live app state.
@@ -1009,7 +1012,7 @@ export default function App() {
         {/* Bottom Feature Navigation Deck */}
         <nav
           aria-label="Assistant Modules"
-          className="w-full grid grid-cols-7 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
+          className="w-full grid grid-cols-8 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
         >
           {/* 1. Camera Vision Scanner */}
           <button
@@ -1071,7 +1074,17 @@ export default function App() {
             <span className="text-[9px] text-sky-300/90 font-mono mt-1">LOCAL AI</span>
           </button>
 
-          {/* Settings & Personal Memory */}
+          {/* Read-only Self Diagnostics */}
+          <button
+            onClick={() => { soundFx.playKeyClick(); setShowDiagnostics(true); }}
+            aria-label="Open JARVIS System Diagnostics"
+            className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-zinc-950/80 border border-sky-500/30 hover:border-sky-400 active:scale-95 transition-all cursor-pointer group"
+          >
+            <Activity className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
+            <span className="text-[9px] text-sky-300/90 font-mono mt-1">DIAG</span>
+          </button>
+
+      {/* Settings & Personal Memory */}
           <button
             onClick={() => { soundFx.playKeyClick(); setShowSettings(true); }}
             aria-label="Open Assistant Settings and Memory"
@@ -1117,6 +1130,7 @@ export default function App() {
 
       <CodingLab isOpen={showCodingLab} onClose={() => setShowCodingLab(false)} />
       <LocalBrainPanel isOpen={showLocalBrain} onClose={() => setShowLocalBrain(false)} />
+      <DiagnosticsPanel isOpen={showDiagnostics} onClose={() => setShowDiagnostics(false)} language={language} />
     </div>
   );
 }
