@@ -4,7 +4,9 @@ export async function resolveImmutableGitRef(
   ref: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+  const [owner, repoName, ...extraParts] = repository.split("/");
+  if (extraParts.length > 0 || !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner ?? "") ||
+      !/^[A-Za-z0-9_.-]+$/.test(repoName ?? "") || repoName === "." || repoName === "..") {
     throw new Error("Repository must be an explicit owner/name pair.");
   }
   if (!ref.trim() || ref.length > 120 || !/^[A-Za-z0-9._/-]+$/.test(ref) ||
