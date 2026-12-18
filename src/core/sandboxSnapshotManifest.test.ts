@@ -51,7 +51,7 @@ test("preserves binary bytes through base64 and creates a deterministic manifest
 
 test("rejects altered file bytes even when supplied metadata is unchanged", () => {
   const good = file("package.json", new TextEncoder().encode("{}"));
-  const changed = { ...good, bytes: new TextEncoder().encode('{"bad":true}') };
+  const changed = { ...good, bytes: new TextEncoder().encode("[]") };
   const input = snapshot([
     changed,
     file("package-lock.json", new TextEncoder().encode('{"lockfileVersion":3}')),
@@ -81,8 +81,9 @@ test("rejects missing lockfiles, traversal paths, duplicate paths and oversized 
 
 test("rejects snapshots exceeding the aggregate byte budget", () => {
   const files = [
-    file("package.json", new Uint8Array(5_000_000)),
-    file("package-lock.json", new Uint8Array(5_000_001)),
+    file("package.json", new Uint8Array(1_000_000)),
+    file("package-lock.json", new Uint8Array(1_000_000)),
+    ...Array.from({ length: 9 }, (_, index) => file("src/file" + index + ".ts", new Uint8Array(1_000_000))),
   ];
   assert.throws(() => createSandboxSnapshotManifest(snapshot(files)), /aggregate|transfer limits/);
 });
@@ -120,7 +121,7 @@ test("revalidates base64 payloads and rejects manifest tampering", () => {
   assert.equal(verifySandboxSnapshotManifest(valid), true);
   assert.equal(verifySandboxSnapshotManifest({
     ...valid,
-    files: valid.files.map((item, index) => index === 0 ? { ...item, content: "e30=" } : item),
+    files: valid.files.map((item, index) => index === 0 ? { ...item, content: "W10=" } : item),
   }), false);
   assert.equal(verifySandboxSnapshotManifest({
     ...valid,
