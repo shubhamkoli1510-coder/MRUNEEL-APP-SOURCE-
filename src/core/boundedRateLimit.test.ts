@@ -14,7 +14,7 @@ test("expires old timestamps before counting a request", () => {
   const store = new Map<string, number[]>([["client", [1_000, 2_000]]]);
   const result = consumeRateLimitWindow(store, "client", 62_001, 60_000, 2);
   assert.equal(result.allowed, true);
-  assert.deepEqual(store.get("client"), [2_000, 62_001]);
+  assert.deepEqual(store.get("client"), [62_001]);
 });
 
 test("prunes expired keys when capacity is reached", () => {
