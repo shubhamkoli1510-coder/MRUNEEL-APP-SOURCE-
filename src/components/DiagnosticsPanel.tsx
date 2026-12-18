@@ -237,10 +237,10 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
                     <p className="flex items-start gap-1 text-[10px] text-amber-200"><ShieldAlert className="h-3 w-3 shrink-0"/> {isMarathi ? 'प्रस्ताव तयार आहे; अचूक Sandbox plan review तयार होत आहे. Execution बंद आहे.' : 'Proposal ready; preparing exact Sandbox plan review. Execution remains disabled.'}</p>
                     {sandboxPlans[item.finding.id]?.planHash && <div className="rounded bg-slate-900 p-2">
                       <p className="text-[9px] uppercase tracking-wider text-emerald-300">{isMarathi ? 'Review hash तयार' : 'Review hash generated'}</p>
-                      <p className="mt-1 break-all font-mono text-[9px] text-slate-300">{sandboxPlans[item.finding.id].planHash}</p>
-                      <p className="mt-1 text-[9px] text-slate-500">Ref: {sandboxPlans[item.finding.id].sourceRef}</p>
+                      <p className="mt-1 break-all font-mono text-[9px] text-slate-300">{sandboxPlans[item.finding.id]?.planHash}</p>
+                      <p className="mt-1 text-[9px] text-slate-500">Ref: {sandboxPlans[item.finding.id]?.sourceRef}</p>
                     </div>}
-                    {sandboxPlans[item.finding.id]?.error && <p className="text-[10px] text-amber-300">{isMarathi ? 'Sandbox plan review उपलब्ध नाही: ' : 'Sandbox plan review unavailable: '}{sandboxPlans[item.finding.id].error}</p>}
+                    {sandboxPlans[item.finding.id]?.error && <p className="text-[10px] text-amber-300">{isMarathi ? 'Sandbox plan review उपलब्ध नाही: ' : 'Sandbox plan review unavailable: '}{sandboxPlans[item.finding.id]?.error}</p>}
                   </div>}
                 </article>
               ))}
