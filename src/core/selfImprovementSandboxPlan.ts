@@ -45,8 +45,6 @@ export function buildSelfImprovementSandboxPlan(
     throw new Error("Exact package.json and package-lock.json snapshots are required.");
   }
 
-  const appliedFiles = applyCodingProposalDiff(input.proposal, input.sourceFiles);
-  const allFiles = [...input.projectFiles, ...appliedFiles];
   if (input.snapshotManifest) {
     if (input.snapshotManifest.repository !== input.repository ||
         input.snapshotManifest.commitSha !== input.sourceRef ||
@@ -63,6 +61,8 @@ export function buildSelfImprovementSandboxPlan(
       }
     }
   }
+  const appliedFiles = applyCodingProposalDiff(input.proposal, input.sourceFiles);
+  const allFiles = [...input.projectFiles, ...appliedFiles];
   const plan = buildSandboxExecutionPlan({
     commands: input.commands,
     files: allFiles,
