@@ -25,14 +25,14 @@ function harness(overrides: Record<string, any> = {}) {
       return { ref: snapshotSha, files: [{ path: "src/core/example.ts", content: "export const old = true;\n" }, ...projectFiles] };
     },
     validateProposal: overrides.validateProposal ?? (() => true),
-    validateProjectSnapshot: overrides.validateProjectSnapshot ?? (() => ({ valid: true, errors: [] })),
+    validateProjectSnapshot: overrides.validateProjectSnapshot ?? (() => ({ valid: true, errors: [], digests: [] })),
     buildPlan: (input: any) => {
       calls.build++; calls.buildArgs = input;
-      if (overrides.invalidPlan) return { plan: { valid: false, errors: ["invalid"], planHash: "", request: null } };
-      return { plan: { valid: true, errors: [], planHash: "d".repeat(64), request: {
+      if (overrides.invalidPlan) return { appliedFiles: [], plan: { valid: false, errors: ["invalid"], planHash: "", request: null } as any };
+      return { appliedFiles: [], plan: { valid: true, errors: [], planHash: "d".repeat(64), request: {
         commands: input.commands, timeoutSeconds: input.timeoutSeconds, networkPolicy: "deny-all",
         inputPaths: ["package.json", "package-lock.json", "src/core/example.ts"],
-      } } };
+      } } as any };
     },
   });
   const req = { body: { proposal } } as unknown as Request;
@@ -69,7 +69,7 @@ test("rejects an unset or malformed source ref before fetching", async () => {
 });
 
 test("rejects malformed proposals before fetching source", async () => {
-  const h = harness({ validateProposal: () => false });
+  const h = harness({ validateProposal: ((_value: unknown): _value is { filesToChange: string[]; unifiedDiff: string } => false) });
   await h.handler(h.req, h.response as Response);
   assert.equal(h.response.statusCode, 400);
   assert.equal(h.calls.snapshot, 0);
@@ -78,11 +78,11 @@ test("rejects malformed proposals before fetching source", async () => {
 test("rejects oversized source snapshots before building a plan", async () => {
   const h = harness();
   const handler = createSelfImprovementSandboxPlanHandler({
-    getConfiguredRef: () => "main", validateProposal: () => true,
+    getConfiguredRef: () => "main", validateProposal: ((_value: unknown): _value is { filesToChange: string[]; unifiedDiff: string } => true),
     fetchSnapshot: async () => ({ ref: snapshotSha, files: [
       { path: "src/core/example.ts", content: "x".repeat(50001) }, ...projectFiles,
     ] }),
-    validateProjectSnapshot: () => ({ valid: true, errors: [] }),
+    validateProjectSnapshot: () => ({ valid: true, errors: [], digests: [] }),
     buildPlan: () => { throw new Error("must not build"); },
   });
   await handler(h.req, h.response as Response);
@@ -91,7 +91,7 @@ test("rejects oversized source snapshots before building a plan", async () => {
 });
 
 test("rejects invalid project snapshots before building a plan", async () => {
-  const h = harness({ validateProjectSnapshot: () => ({ valid: false, errors: ["bad lockfile"] }) });
+  const h = harness({ validateProjectSnapshot: () => ({ valid: false, errors: ["bad lockfile"], digests: [] }) });
   await h.handler(h.req, h.response as Response);
   assert.equal(h.response.statusCode, 413);
   assert.match(h.response.body.error, /bad lockfile/);
