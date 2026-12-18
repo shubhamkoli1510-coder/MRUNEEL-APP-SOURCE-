@@ -28,6 +28,7 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
   const [lastChecked, setLastChecked] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [report, setReport] = useState<SelfImprovementReport | null>(null);
+  const [sandboxPlans, setSandboxPlans] = useState<Record<string, { planHash?: string; sourceRef?: string; error?: string }>>({});
 
   const isMarathi = language === 'mr-IN';
   const refresh = useCallback(async () => {
@@ -49,6 +50,7 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
     setImproving(true);
     setError('');
     setReport(null);
+    setSandboxPlans({});
     const validator: SelfImprovementValidator = {
       validate: async () => {
         throw new Error('Sandbox validator is not connected. No tests were executed.');
@@ -101,6 +103,27 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
       const result = await runSelfImprovement();
       if (result.available === false) throw new Error(result.reason);
       setReport(result.report);
+      const planCandidates = result.report.proposals
+        .filter(item => item.status === 'awaiting_sandbox_approval' && item.proposal)
+        .slice(0, 5);
+      const planResults = await Promise.all(planCandidates.map(async item => {
+        try {
+          const response = await fetch(API_BASE_URL + '/api/coding/sandbox-plan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(60000),
+            body: JSON.stringify({ proposal: item.proposal }),
+          });
+          const data = await response.json();
+          if (!response.ok || data.valid !== true || typeof data.planHash !== 'string' || data.executionEnabled !== false || data.readOnly !== true) {
+            throw new Error(data.error || 'Exact sandbox review plan is not available.');
+          }
+          return [item.finding.id, { planHash: data.planHash, sourceRef: data.sourceRef }] as const;
+        } catch (cause) {
+          return [item.finding.id, { error: cause instanceof Error ? cause.message : 'Sandbox plan review failed.' }] as const;
+        }
+      }));
+      setSandboxPlans(Object.fromEntries(planResults));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Self-improvement proposal failed.');
     } finally {
@@ -210,7 +233,15 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
                   {item.proposal?.summary && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-300">{item.proposal.summary}</p>}
                   {!!item.proposal?.filesToChange?.length && <p className="mt-1 break-all text-[10px] text-sky-300">{item.proposal.filesToChange.join(' • ')}</p>}
                   {!!item.errors.length && <p className="mt-2 text-[10px] text-red-300">{item.errors.join(' • ')}</p>}
-                  {item.status === 'awaiting_sandbox_approval' && <p className="mt-2 flex items-start gap-1 text-[10px] text-amber-200"><ShieldAlert className="h-3 w-3 shrink-0"/> {isMarathi ? 'प्रस्ताव तयार आहे; Sandbox plan hash आणि स्वतंत्र मंजुरी अजून जोडायची आहे.' : 'Proposal ready; Sandbox plan hash and separate approval are still pending.'}</p>}
+                  {item.status === 'awaiting_sandbox_approval' && <div className="mt-2 space-y-1">
+                    <p className="flex items-start gap-1 text-[10px] text-amber-200"><ShieldAlert className="h-3 w-3 shrink-0"/> {isMarathi ? 'प्रस्ताव तयार आहे; अचूक Sandbox plan review तयार होत आहे. Execution बंद आहे.' : 'Proposal ready; preparing exact Sandbox plan review. Execution remains disabled.'}</p>
+                    {sandboxPlans[item.finding.id]?.planHash && <div className="rounded bg-slate-900 p-2">
+                      <p className="text-[9px] uppercase tracking-wider text-emerald-300">{isMarathi ? 'Review hash तयार' : 'Review hash generated'}</p>
+                      <p className="mt-1 break-all font-mono text-[9px] text-slate-300">{sandboxPlans[item.finding.id].planHash}</p>
+                      <p className="mt-1 text-[9px] text-slate-500">Ref: {sandboxPlans[item.finding.id].sourceRef}</p>
+                    </div>}
+                    {sandboxPlans[item.finding.id]?.error && <p className="text-[10px] text-amber-300">{isMarathi ? 'Sandbox plan review उपलब्ध नाही: ' : 'Sandbox plan review unavailable: '}{sandboxPlans[item.finding.id].error}</p>}
+                  </div>}
                 </article>
               ))}
             </div>}
