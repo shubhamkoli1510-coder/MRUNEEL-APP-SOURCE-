@@ -1,4 +1,4 @@
-import type { SandboxExecutionPlan } from "./sandboxExecutionPlan";
+import { getVerifiedSandboxExecutionPlan, type SandboxExecutionPlan } from "./sandboxExecutionPlan";
 import type { SandboxLifecyclePolicyResult } from "./sandboxLifecyclePolicy";
 
 export type SandboxExecEvent =
@@ -57,8 +57,9 @@ function withDeadline<T>(promise: Promise<T>, timeoutMs: number, label: string):
 export async function runApprovedSandboxPlan(
   options: SandboxLifecycleRunOptions,
 ): Promise<SandboxLifecycleRunResult> {
-  const { plan, policy, driver } = options;
-  if (!plan.valid || !plan.approved || plan.status !== "approved-plan-only" ||
+  const { policy, driver } = options;
+  const plan = getVerifiedSandboxExecutionPlan(options.plan);
+  if (!plan || !plan.valid || !plan.approved || plan.status !== "approved-plan-only" ||
       !plan.request || !plan.planHash) {
     throw new Error("Sandbox execution requires explicit approval for the exact plan hash.");
   }
