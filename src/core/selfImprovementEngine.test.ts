@@ -105,9 +105,7 @@ test("requires explicit approval hash before sandbox validation", async () => {
   const prepared = report.proposals[0];
   assert.equal(prepared.status, "awaiting_sandbox_approval");
   const blocked = await harness.engine.validateApprovedProposal({
-    finding,
-    proposal: prepared.proposal!,
-    sourceFiles: prepared.sourceFiles!,
+    prepared,
     approvedPlanHash: "",
   });
   assert.equal(blocked.status, "blocked");
@@ -119,9 +117,7 @@ test("validates only the explicitly approved exact plan and then awaits patch ap
   const report = await harness.engine.run();
   const prepared = report.proposals[0];
   const validated = await harness.engine.validateApprovedProposal({
-    finding,
-    proposal: prepared.proposal!,
-    sourceFiles: prepared.sourceFiles!,
+    prepared,
     approvedPlanHash: "a".repeat(64),
   });
   assert.equal(validated.status, "awaiting_approval");
@@ -135,9 +131,7 @@ test("blocks a sandbox result whose plan hash differs from the approved hash", a
   });
   const prepared = (await harness.engine.run()).proposals[0];
   const validated = await harness.engine.validateApprovedProposal({
-    finding,
-    proposal: prepared.proposal!,
-    sourceFiles: prepared.sourceFiles!,
+    prepared,
     approvedPlanHash: "a".repeat(64),
   });
   assert.equal(validated.status, "blocked");
@@ -150,9 +144,7 @@ test("blocks a proposal when sandbox or network isolation is not confirmed", asy
   });
   const prepared = (await harness.engine.run()).proposals[0];
   const validated = await harness.engine.validateApprovedProposal({
-    finding,
-    proposal: prepared.proposal!,
-    sourceFiles: prepared.sourceFiles!,
+    prepared,
     approvedPlanHash: "a".repeat(64),
   });
   assert.equal(validated.status, "blocked");
@@ -169,9 +161,7 @@ test("blocks malformed validator booleans instead of trusting truthy values", as
   const harness = makeEngine({ validation: malformed });
   const prepared = (await harness.engine.run()).proposals[0];
   const validated = await harness.engine.validateApprovedProposal({
-    finding,
-    proposal: prepared.proposal!,
-    sourceFiles: prepared.sourceFiles!,
+    prepared,
     approvedPlanHash: "a".repeat(64),
   });
   assert.equal(validated.status, "blocked");
@@ -186,9 +176,7 @@ test("does not treat a truthy non-boolean pass value as successful tests", async
   const harness = makeEngine({ validation: malformed });
   const prepared = (await harness.engine.run()).proposals[0];
   const validated = await harness.engine.validateApprovedProposal({
-    finding,
-    proposal: prepared.proposal!,
-    sourceFiles: prepared.sourceFiles!,
+    prepared,
     approvedPlanHash: "a".repeat(64),
   });
   assert.equal(validated.status, "blocked");
