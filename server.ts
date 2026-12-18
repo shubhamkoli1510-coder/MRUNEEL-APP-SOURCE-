@@ -444,9 +444,15 @@ app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => 
   if (recent.length >= 5) { res.status(429).json({ error: 'Project snapshot read limit reached. Wait one minute.' }); return; }
   recent.push(now); codingProjectSnapshotWindows.set(ip, recent);
 
-  const requested = req.body?.paths ?? ['package.json', 'package-lock.json'];
-  const validation = validateCodingProjectSnapshot(requested, []);
-  if (!validation.valid) { res.status(400).json({ error: validation.errors.join(' ') }); return; }
+  const requested: unknown = req.body?.paths ?? ['package.json', 'package-lock.json'];
+  if (!Array.isArray(requested) || requested.length < 2 || requested.length > 4 ||
+      requested.some(pathValue => typeof pathValue !== 'string' ||
+        !CODING_PROJECT_SNAPSHOT_PATHS.includes(pathValue as typeof CODING_PROJECT_SNAPSHOT_PATHS[number])) ||
+      new Set(requested).size !== requested.length ||
+      !requested.includes('package.json') || !requested.includes('package-lock.json')) {
+    res.status(400).json({ error: 'Request 2–4 unique allowlisted paths, including package.json and package-lock.json.' });
+    return;
+  }
 
   const ref = (process.env.MRUNEEL_CODING_REPO_REF || '').trim();
   if (!ref || ref.length > 120 || !/^[A-Za-z0-9._/-]+$/.test(ref) ||
