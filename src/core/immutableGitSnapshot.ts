@@ -7,7 +7,7 @@ export interface ImmutableGitSnapshotFile {
 
 export interface ImmutableGitSnapshotRequest {
   path: string;
-  maxCharacters: number;
+  maxBytes: number;
 }
 
 /** Resolve a mutable ref exactly once and fetch every requested file from that commit. */
@@ -20,7 +20,7 @@ export async function fetchImmutableGitSnapshot(
 ): Promise<{ ref: string; files: ImmutableGitSnapshotFile[] }> {
   if (!Array.isArray(requested) || requested.length === 0 ||
       requested.some(item => !item || typeof item.path !== "string" ||
-        !item.path.trim() || !Number.isInteger(item.maxCharacters) || item.maxCharacters < 1)) {
+        !item.path.trim() || !Number.isInteger(item.maxBytes) || item.maxBytes < 1)) {
     throw new Error("A non-empty list of bounded snapshot paths is required.");
   }
   if (new Set(requested.map(item => item.path)).size !== requested.length) {
@@ -28,7 +28,7 @@ export async function fetchImmutableGitSnapshot(
   }
 
   const snapshotSha = await resolveRef(repository, ref, fetchImpl);
-  const files = await Promise.all(requested.map(async ({ path, maxCharacters }) => {
+  const files = await Promise.all(requested.map(async ({ path, maxBytes }) => {
     const encodedPath = path.split("/").map(encodeURIComponent).join("/");
     const url = `https://api.github.com/repos/${repository.split("/").map(encodeURIComponent).join("/")}/contents/${encodedPath}?ref=${encodeURIComponent(snapshotSha)}`;
     const response = await fetchImpl(url, {
@@ -37,7 +37,7 @@ export async function fetchImmutableGitSnapshot(
     });
     if (!response.ok) throw new Error(`Unable to retrieve ${path} from pinned source ref.`);
     const contentLength = Number(response.headers.get("content-length"));
-    if (Number.isFinite(contentLength) && contentLength > maxCharacters) {
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
       throw new Error(`${path} exceeds its review size limit.`);
     }
     if (!response.body) throw new Error(`${path} returned an empty response body.`);
@@ -50,7 +50,7 @@ export async function fetchImmutableGitSnapshot(
         const { done, value } = await reader.read();
         if (done) break;
         receivedBytes += value.byteLength;
-        if (receivedBytes > maxCharacters) {
+        if (receivedBytes > maxBytes) {
           await reader.cancel();
           throw new Error(`${path} exceeds its review size limit.`);
         }
