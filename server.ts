@@ -8,6 +8,7 @@ import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
 import { validateCodingProjectSnapshot, CODING_PROJECT_SNAPSHOT_PATHS } from './src/core/codingProjectSnapshotPolicy';
 import { buildSelfImprovementSandboxPlan } from './src/core/selfImprovementSandboxPlan';
 import { validateSelfImprovementSandboxProposal } from './src/core/selfImprovementSandboxRequestPolicy';
+import { resolveImmutableGitRef } from './src/core/resolveImmutableGitRef';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 
 dotenv.config();
@@ -520,20 +521,10 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
 
   try {
     // Resolve a mutable branch/tag once, then fetch every file by immutable commit SHA.
-    const commitResponse = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/commits/${encodeURIComponent(ref)}`, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!commitResponse.ok) {
-      res.status(502).json({ error: 'Unable to resolve the configured coding source ref to an immutable commit.', readOnly: true, executionEnabled: false });
-      return;
-    }
-    const commitData: unknown = await commitResponse.json();
-    const snapshotSha = (commitData as { sha?: unknown })?.sha;
-    if (typeof snapshotSha !== 'string' || !/^[a-f0-9]{40}$/i.test(snapshotSha)) {
-      res.status(502).json({ error: 'GitHub returned an invalid immutable source commit SHA.', readOnly: true, executionEnabled: false });
-      return;
-    }
+    const snapshotSha = await resolveImmutableGitRef(
+      'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
+      ref,
+    );
 
     const fetchRepoFile = async (pathValue: string, maxCharacters: number) => {
       const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(snapshotSha)}`, {
