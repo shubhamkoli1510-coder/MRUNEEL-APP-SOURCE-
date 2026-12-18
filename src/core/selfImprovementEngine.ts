@@ -51,6 +51,7 @@ export interface SelfImprovementValidator {
   validate(input: {
     proposal: CodingLabProposalReview;
     sourceFiles: CodingLabSourceFile[];
+    sourceRef: string;
     approvedPlanHash: string;
   }): Promise<SelfImprovementValidation>;
 }
@@ -236,12 +237,20 @@ export class SelfImprovementEngine {
    * The trusted validator must rebuild the plan and reject any hash mismatch.
    */
   async validateApprovedProposal(input: {
-    finding: SelfImprovementFinding;
-    proposal: CodingLabProposalReview;
-    sourceFiles: CodingLabSourceFile[];
+    prepared: SelfImprovementProposal;
     approvedPlanHash: string;
   }): Promise<SelfImprovementProposal> {
-    const { finding, proposal, sourceFiles, approvedPlanHash } = input;
+    const { prepared, approvedPlanHash } = input;
+    if (!prepared || prepared.status !== "awaiting_sandbox_approval" ||
+        !prepared.finding || !prepared.proposal || !Array.isArray(prepared.sourceFiles) ||
+        !/^[a-f0-9]{40}$/i.test(prepared.sourceRef || "")) {
+      return {
+        finding: prepared?.finding,
+        status: "blocked",
+        errors: ["A complete, unchanged proposal from the preparation phase is required."],
+      };
+    }
+    const { finding, proposal, sourceFiles, sourceRef } = prepared;
     if (!PLAN_HASH_PATTERN.test(approvedPlanHash)) {
       return {
         finding,
@@ -258,6 +267,7 @@ export class SelfImprovementEngine {
       const validation = await this.validator.validate({
         proposal,
         sourceFiles,
+        sourceRef,
         approvedPlanHash,
       });
       // Treat the validator response as untrusted runtime data even though its
@@ -306,6 +316,7 @@ export class SelfImprovementEngine {
         status: "awaiting_approval",
         proposal,
         sourceFiles,
+        sourceRef,
         validation,
         errors: [],
       };
