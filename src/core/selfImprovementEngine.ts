@@ -225,6 +225,22 @@ export class SelfImprovementEngine {
         sourceFiles,
         approvedPlanHash,
       });
+      // Treat the validator response as untrusted runtime data even though its
+      // TypeScript interface is strict: JavaScript adapters and remote bridges
+      // can still return malformed values.
+      if (!validation || typeof validation !== "object" ||
+          typeof validation.planHash !== "string" ||
+          typeof validation.summary !== "string" ||
+          typeof validation.passed !== "boolean" ||
+          typeof validation.sandboxed !== "boolean" ||
+          typeof validation.networkDisabled !== "boolean" ||
+          typeof validation.cleanupConfirmed !== "boolean") {
+        return {
+          finding,
+          status: "blocked",
+          errors: ["Sandbox validator returned a malformed validation result."],
+        };
+      }
       if (validation.planHash !== approvedPlanHash) {
         return {
           finding,
@@ -233,7 +249,8 @@ export class SelfImprovementEngine {
           errors: ["Sandbox plan hash did not match the user's approved plan."],
         };
       }
-      if (!validation.sandboxed || !validation.networkDisabled || !validation.cleanupConfirmed) {
+      if (validation.sandboxed !== true || validation.networkDisabled !== true ||
+          validation.cleanupConfirmed !== true) {
         return {
           finding,
           status: "blocked",
@@ -241,7 +258,7 @@ export class SelfImprovementEngine {
           errors: ["Validation environment did not confirm sandbox isolation, network denial, and cleanup."],
         };
       }
-      if (!validation.passed) {
+      if (validation.passed !== true) {
         return {
           finding,
           status: "no_safe_proposal",
