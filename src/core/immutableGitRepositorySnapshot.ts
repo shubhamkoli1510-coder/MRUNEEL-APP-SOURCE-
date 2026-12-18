@@ -98,7 +98,7 @@ async function readBounded(response: Response, maxBytes: number, label: string):
   return output;
 }
 
-function apiHeaders(token?: string): HeadersInit {
+function apiHeaders(token?: string): Record<string, string> {
   return {
     Accept: "application/vnd.github+json",
     "User-Agent": "JARVIS-Full-Project-Snapshot",
