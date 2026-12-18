@@ -59,7 +59,7 @@ export function createSupabaseAuthMiddleware(
       }
 
       const user = await response.json() as Partial<SupabaseAuthUser>;
-      if (typeof user.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(user.id)) {
+      if (typeof user.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(user.id)) {
         res.status(401).json({ error: 'Supabase returned an invalid user identity.', executionEnabled: false });
         return;
       }
