@@ -111,3 +111,20 @@ test("rejects unapproved Android paths and protected files", () => {
     assert.throws(() => createSandboxSnapshotManifest(snapshot([...base, unsafe])), /unsafe file path/);
   }
 });
+
+test("revalidates base64 payloads and rejects manifest tampering", () => {
+  const valid = createSandboxSnapshotManifest(snapshot([
+    file("package.json", new TextEncoder().encode("{}")),
+    file("package-lock.json", new TextEncoder().encode('{"lockfileVersion":3}')),
+  ]));
+  const { verifySandboxSnapshotManifest } = require("./sandboxSnapshotManifest") as typeof import("./sandboxSnapshotManifest");
+  assert.equal(verifySandboxSnapshotManifest(valid), true);
+  assert.equal(verifySandboxSnapshotManifest({
+    ...valid,
+    files: valid.files.map((item, index) => index === 0 ? { ...item, content: "e30=" } : item),
+  }), false);
+  assert.equal(verifySandboxSnapshotManifest({
+    ...valid,
+    manifestSha256: "0".repeat(64),
+  }), false);
+});
