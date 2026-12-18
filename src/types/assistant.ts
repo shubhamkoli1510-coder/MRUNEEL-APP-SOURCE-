@@ -1,4 +1,5 @@
 export type SupportedLanguage = 'mr-IN' | 'hi-IN' | 'en-US';
+export type AiEnginePreference = 'auto' | 'gemini' | 'openai';
 
 export interface ChatMessage {
   id: string;
@@ -58,6 +59,7 @@ export interface AssistantSettings {
   pinCode: string; // 4 digits
   offlineFirstMode: boolean;
   cloudMemoryConsent: boolean;
+  preferredAiEngine: AiEnginePreference;
   selectedVoiceName?: string;
 }
 
