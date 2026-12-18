@@ -103,7 +103,7 @@ test("rejects symlinks, submodules, and invalid Git object modes in included pat
 });
 
 test("rejects traversal, secret, and generated paths", async () => {
-  for (const path of ["src/../secret.ts", "src/.env.production", "src/node_modules/pkg.js"]) {
+  for (const path of ["src/../secret.ts", "src/.env.production", "src/node_modules/pkg.js", "src/core/credentials.json", "src/core/secret.ts"]) {
     const fetchImpl = makeFetch([
       { path: "package.json", bytes: encoder.encode("{}") },
       { path: "package-lock.json", bytes: encoder.encode('{"lockfileVersion":3}') },
