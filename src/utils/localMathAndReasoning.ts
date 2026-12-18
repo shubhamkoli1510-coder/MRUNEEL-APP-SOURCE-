@@ -503,3 +503,21 @@ export function solveMathOrLogic(
 
   return null;
 }
+
+/**
+ * Chooses the best Android speech-recognition alternative for deterministic math.
+ * Providers return ranked alternatives; a lower-ranked candidate that parses as a
+ * complete local calculation is more useful than a malformed top candidate.
+ */
+export function selectBestMathTranscript(candidates: string[]): string {
+  const cleaned = candidates.map(candidate => candidate.trim()).filter(Boolean);
+  if (cleaned.length === 0) return '';
+
+  const mathCandidate = cleaned.find(candidate => {
+    const result = solveMathOrLogic(candidate);
+    return result !== null &&
+      (result.type === 'PERCENTAGE' || result.type === 'ARITHMETIC' || result.type === 'POWER');
+  });
+
+  return mathCandidate || cleaned[0];
+}
