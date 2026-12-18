@@ -14,7 +14,7 @@ test("resolves a mutable ref once and fetches every requested file at the same i
       resolutionCalls += 1;
       return new Response(JSON.stringify({ sha }), { status: 200 });
     }
-    if (url.includes("/contents/src%2Fcore%2Fengine.ts")) return new Response("export const engine = true;", { status: 200 });
+    if (url.includes("/contents/src/core/engine.ts")) return new Response("export const engine = true;", { status: 200 });
     if (url.includes("/contents/package.json")) return new Response('{"name":"mruneel"}', { status: 200 });
     if (url.includes("/contents/package-lock.json")) return new Response('{"lockfileVersion":3}', { status: 200 });
     return new Response("not found", { status: 404 });
