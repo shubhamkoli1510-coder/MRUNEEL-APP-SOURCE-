@@ -50,7 +50,7 @@ const ROOT_FILES = new Set([
   "settings.gradle", "build.gradle.kts", "settings.gradle.kts",
 ]);
 const ANDROID_FILES = new Set([
-  "android/build.gradle", "android/settings.gradle", "android/gradle.properties",
+  "android/build.gradle", "android/settings.gradle",
   "android/build.gradle.kts", "android/settings.gradle.kts",
   "android/app/build.gradle", "android/app/build.gradle.kts", "android/app/proguard-rules.pro",
   "android/variables.gradle", "android/gradlew", "android/gradlew.bat",
