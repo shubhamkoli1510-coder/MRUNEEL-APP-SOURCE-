@@ -40,8 +40,8 @@ function makeFetch(entries: Array<{ path: string; bytes: Uint8Array; mode?: stri
     const sha = url.split("/").pop() ?? "";
     const bytes = blobs.get(sha);
     if (!bytes) return new Response("missing", { status: 404 });
-    if (options.corruptBlob) return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
-    return new Response(bytes, { status: 200 });
+    if (options.corruptBlob) return new Response(Buffer.from([1, 2, 3]), { status: 200 });
+    return new Response(Buffer.from(bytes), { status: 200 });
   };
 }
 
