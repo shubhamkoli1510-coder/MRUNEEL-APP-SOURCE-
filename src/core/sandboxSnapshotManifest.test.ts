@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createSandboxSnapshotManifest } from "./sandboxSnapshotManifest";
+import { createSandboxSnapshotManifest, verifySandboxSnapshotManifest } from "./sandboxSnapshotManifest";
 import type { ImmutableRepositorySnapshot, ImmutableRepositorySnapshotFile } from "./immutableGitRepositorySnapshot";
 
 function file(path: string, bytes: Uint8Array): ImmutableRepositorySnapshotFile {
@@ -117,7 +117,6 @@ test("revalidates base64 payloads and rejects manifest tampering", () => {
     file("package.json", new TextEncoder().encode("{}")),
     file("package-lock.json", new TextEncoder().encode('{"lockfileVersion":3}')),
   ]));
-  const { verifySandboxSnapshotManifest } = require("./sandboxSnapshotManifest") as typeof import("./sandboxSnapshotManifest");
   assert.equal(verifySandboxSnapshotManifest(valid), true);
   assert.equal(verifySandboxSnapshotManifest({
     ...valid,
