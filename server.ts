@@ -540,6 +540,7 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
       return;
     }
     const projectFiles = snapshot.files.slice(paths.length);
+    const projectPaths = ['package.json', 'package-lock.json'];
     const projectCheck = validateCodingProjectSnapshot(projectPaths, projectFiles);
     if (!projectCheck.valid) {
       res.status(413).json({ error: projectCheck.errors.join(' '), executionEnabled: false });
