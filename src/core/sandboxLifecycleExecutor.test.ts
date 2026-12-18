@@ -161,3 +161,25 @@ test("does not upload or run if sandbox creation fails", async () => {
   assert.equal(result.sandboxId, null);
   assert.deepEqual(calls, ["create-failed"]);
 });
+
+test("rejects a mutated approved plan before calling the sandbox driver", async () => {
+  const { plan, policy } = approvedPlan();
+  plan.files[0].content = "export const compromised = true;";
+  const { driver, calls } = mockDriver();
+  await assert.rejects(
+    runApprovedSandboxPlan({ plan, policy, driver }),
+    /explicit approval/i,
+  );
+  assert.deepEqual(calls, []);
+});
+
+test("rejects mutated commands in an approved plan before calling the driver", async () => {
+  const { plan, policy } = approvedPlan();
+  plan.request!.commands[0] = "npm run build";
+  const { driver, calls } = mockDriver();
+  await assert.rejects(
+    runApprovedSandboxPlan({ plan, policy, driver }),
+    /explicit approval/i,
+  );
+  assert.deepEqual(calls, []);
+});
