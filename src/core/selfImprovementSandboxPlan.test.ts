@@ -23,6 +23,8 @@ test("builds a review-required plan from patched source and exact project snapsh
     proposal, sourceFiles, projectFiles,
     commands: ["npm run test:example", "npm run lint"],
     timeoutSeconds: 120,
+    repository: "owner/repo",
+    sourceRef: "abc123",
   });
   assert.equal(result.plan.valid, true, result.plan.errors.join("; "));
   assert.equal(result.plan.approved, false);
@@ -36,10 +38,12 @@ test("rejects missing lockfile and unsafe commands", () => {
   assert.throws(() => buildSelfImprovementSandboxPlan({
     proposal, sourceFiles, projectFiles: [projectFiles[0]],
     commands: ["npm run build"], timeoutSeconds: 60,
+    repository: "owner/repo", sourceRef: "abc123",
   }), /package.json and package-lock.json/);
   const unsafe = buildSelfImprovementSandboxPlan({
     proposal, sourceFiles, projectFiles,
     commands: ["npm run test:example && echo unsafe"], timeoutSeconds: 60,
+    repository: "owner/repo", sourceRef: "abc123",
   });
   assert.equal(unsafe.plan.valid, false);
 });
