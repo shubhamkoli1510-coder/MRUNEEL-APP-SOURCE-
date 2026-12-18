@@ -90,6 +90,9 @@ export async function runApprovedSandboxPlan(
   } else if (options.snapshotManifest) {
     throw new Error("An unbound source snapshot cannot be uploaded to this sandbox plan.");
   }
+  if (plan.dependencyPlanHash) {
+    throw new Error("Sandbox execution is blocked until a verified dependency filesystem snapshot is connected.");
+  }
   if (!policy.allowedToPrepare) {
     throw new Error("Sandbox lifecycle policy rejected this execution.");
   }
