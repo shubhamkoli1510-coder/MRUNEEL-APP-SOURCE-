@@ -135,7 +135,10 @@ export async function runApprovedSandboxPlan(
     );
 
     if (options.snapshotManifest) {
+      const overlayPaths = new Set(plan.files.map(file => file.path));
       for (const file of options.snapshotManifest.files) {
+        // Changed/project files are uploaded from the reviewed plan below.
+        if (overlayPaths.has(file.path)) continue;
         const remotePath = "/workspace/" + file.path;
         await withAbortDeadline(
           (signal) => driver.upload(
