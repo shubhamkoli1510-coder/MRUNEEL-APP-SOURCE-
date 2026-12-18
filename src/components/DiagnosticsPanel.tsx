@@ -59,7 +59,7 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
     const dispose = configureSelfImprovement({
       diagnostics: runtimeDiagnostics,
       sources: {
-        read: async (paths: string[]): Promise<CodingLabSourceFile[]> => {
+        read: async (paths: string[]): Promise<{ ref: string; files: CodingLabSourceFile[] }> => {
           const response = await fetch(`${API_BASE_URL}/api/coding/repo-files`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -71,7 +71,7 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
           if (!Array.isArray(data.files) || data.readOnly !== true || typeof data.ref !== 'string') {
             throw new Error('Repository source response was incomplete or not marked read-only.');
           }
-          return data.files as CodingLabSourceFile[];
+          return { ref: data.ref, files: data.files as CodingLabSourceFile[] };
         },
       },
       proposer: {
@@ -112,7 +112,7 @@ export function DiagnosticsPanel({ isOpen, onClose, language }: DiagnosticsPanel
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: AbortSignal.timeout(60000),
-            body: JSON.stringify({ proposal: item.proposal }),
+            body: JSON.stringify({ proposal: item.proposal, sourceRef: item.sourceRef }),
           });
           const data = await response.json();
           if (!response.ok || data.valid !== true || typeof data.planHash !== 'string' || data.executionEnabled !== false || data.readOnly !== true) {
