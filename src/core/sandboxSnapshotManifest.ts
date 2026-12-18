@@ -46,6 +46,54 @@ export interface SandboxSnapshotManifest {
   manifestSha256: string;
 }
 
+/** Revalidates every encoded file and both inventory hashes before a plan can bind this manifest. */
+export function verifySandboxSnapshotManifest(manifest: SandboxSnapshotManifest): boolean {
+  try {
+    if (!manifest || typeof manifest.repository !== "string" || !manifest.repository.trim() ||
+        !/^[a-f0-9]{40}$/i.test(manifest.commitSha) || !/^[a-f0-9]{40}$/i.test(manifest.treeSha) ||
+        !/^[a-f0-9]{64}$/i.test(manifest.sourceManifestSha256) ||
+        !/^[a-f0-9]{64}$/i.test(manifest.manifestSha256) ||
+        !Array.isArray(manifest.files) || manifest.files.length < 2 ||
+        manifest.files.length > JARVIS_SANDBOX_MANIFEST_LIMITS.maxFiles) return false;
+    const seen = new Set<string>();
+    let totalBytes = 0;
+    let encodedBytes = 0;
+    const inventory: Array<{ path: string; gitBlobSha: string; byteLength: number; sha256: string }> = [];
+    for (const file of manifest.files) {
+      if (!file || !isAllowedSnapshotPath(file.path) || file.encoding !== "base64" ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(file.content) ||
+          !Number.isInteger(file.byteLength) || file.byteLength < 0 ||
+          !/^[a-f0-9]{40}$/i.test(file.gitBlobSha) || !/^[a-f0-9]{64}$/i.test(file.sha256) ||
+          seen.has(file.path)) return false;
+      seen.add(file.path);
+      const bytes = Buffer.from(file.content, "base64");
+      if (bytes.toString("base64") !== file.content || bytes.byteLength !== file.byteLength ||
+          createHash("sha256").update(bytes).digest("hex") !== file.sha256 ||
+          createHash("sha1").update("blob " + bytes.byteLength + "\0", "utf8").update(bytes).digest("hex") !== file.gitBlobSha) return false;
+      totalBytes += bytes.byteLength;
+      encodedBytes += Buffer.byteLength(file.content, "utf8");
+      inventory.push({ path: file.path, gitBlobSha: file.gitBlobSha, byteLength: file.byteLength, sha256: file.sha256 });
+    }
+    if (!seen.has("package.json") || !seen.has("package-lock.json") ||
+        totalBytes !== manifest.totalBytes || totalBytes > JARVIS_SANDBOX_MANIFEST_LIMITS.maxTotalBytes ||
+        encodedBytes > JARVIS_SANDBOX_MANIFEST_LIMITS.maxEncodedBytes) return false;
+    const sourceCanonical = JSON.stringify({
+      repository: manifest.repository, commitSha: manifest.commitSha, treeSha: manifest.treeSha,
+      files: inventory,
+    });
+    const sourceHash = createHash("sha256").update(sourceCanonical, "utf8").digest("hex");
+    if (sourceHash !== manifest.sourceManifestSha256) return false;
+    const canonical = JSON.stringify({
+      repository: manifest.repository, commitSha: manifest.commitSha, treeSha: manifest.treeSha,
+      sourceManifestSha256: manifest.sourceManifestSha256, totalBytes: totalBytes,
+      files: inventory.map(({ path, byteLength, sha256, gitBlobSha }) => ({ path, byteLength, sha256, gitBlobSha })),
+    });
+    return createHash("sha256").update(canonical, "utf8").digest("hex") === manifest.manifestSha256;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Converts a verified immutable repository snapshot into a transport-safe manifest.
  * Binary data is base64 encoded (never UTF-8 coerced) and every payload is rehashed.
