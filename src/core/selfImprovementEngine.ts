@@ -99,8 +99,21 @@ function validSourcePath(path: string): boolean {
  * This engine never writes files, commits, pushes, deploys, or approves a patch.
  */
 export class SelfImprovementEngine {
-  /** Only proposal objects emitted by this engine instance may enter validation. */
-  private readonly preparedProposals = new WeakSet<SelfImprovementProposal>();
+  /** Only unchanged proposal objects emitted by this engine instance may enter validation. */
+  private readonly preparedProposals = new WeakMap<SelfImprovementProposal, string>();
+
+  private snapshotPreparedProposal(proposal: SelfImprovementProposal): string | undefined {
+    try {
+      return JSON.stringify([
+        proposal.finding,
+        proposal.proposal,
+        proposal.sourceFiles,
+        proposal.sourceRef,
+      ]);
+    } catch {
+      return undefined;
+    }
+  }
 
   constructor(
     private readonly diagnostics: SelfImprovementDiagnostics,
@@ -224,7 +237,16 @@ export class SelfImprovementEngine {
         sourceRef,
         errors: [],
       };
-      this.preparedProposals.add(preparedProposal);
+      const preparedSnapshot = this.snapshotPreparedProposal(preparedProposal);
+      if (preparedSnapshot === undefined) {
+        proposals.push({
+          finding,
+          status: "blocked",
+          errors: ["Prepared proposal could not be safely fingerprinted."],
+        });
+        continue;
+      }
+      this.preparedProposals.set(preparedProposal, preparedSnapshot);
       proposals.push(preparedProposal);
     }
 
@@ -246,7 +268,9 @@ export class SelfImprovementEngine {
     approvedPlanHash: string;
   }): Promise<SelfImprovementProposal> {
     const { prepared, approvedPlanHash } = input;
-    if (!prepared || !this.preparedProposals.has(prepared) ||
+    const storedSnapshot = prepared ? this.preparedProposals.get(prepared) : undefined;
+    const currentSnapshot = prepared ? this.snapshotPreparedProposal(prepared) : undefined;
+    if (!prepared || storedSnapshot === undefined || currentSnapshot !== storedSnapshot ||
         prepared.status !== "awaiting_sandbox_approval" ||
         !prepared.finding || !prepared.proposal || !Array.isArray(prepared.sourceFiles) ||
         !/^[a-f0-9]{40}$/i.test(prepared.sourceRef || "")) {
