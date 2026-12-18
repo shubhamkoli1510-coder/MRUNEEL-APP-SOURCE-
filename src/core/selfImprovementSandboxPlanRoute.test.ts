@@ -113,3 +113,33 @@ test("does not expose an invalid plan as reviewable", async () => {
   assert.equal(h.response.statusCode, 400);
   assert.equal(h.response.body.executionEnabled, false);
 });
+
+test("rejects a snapshot that is not pinned to a full immutable commit SHA", async () => {
+  const h = harness();
+  const handler = createSelfImprovementSandboxPlanHandler({
+    getConfiguredRef: () => "main",
+    fetchSnapshot: async () => ({ ref: "main", files: [
+      { path: "src/core/example.ts", content: "export const old = true;\\n" }, ...projectFiles,
+    ] }),
+    validateProposal: alwaysValidProposal,
+    buildPlan: () => { throw new Error("must not build"); },
+  });
+  await handler(h.req, h.response as Response);
+  assert.equal(h.response.statusCode, 502);
+  assert.equal(h.response.body.executionEnabled, false);
+});
+
+test("rejects unexpected source paths returned by the snapshot provider", async () => {
+  const h = harness();
+  const handler = createSelfImprovementSandboxPlanHandler({
+    getConfiguredRef: () => "main",
+    fetchSnapshot: async () => ({ ref: snapshotSha, files: [
+      { path: "src/core/other.ts", content: "export const old = true;\\n" }, ...projectFiles,
+    ] }),
+    validateProposal: alwaysValidProposal,
+    buildPlan: () => { throw new Error("must not build"); },
+  });
+  await handler(h.req, h.response as Response);
+  assert.equal(h.response.statusCode, 502);
+  assert.equal(h.response.body.executionEnabled, false);
+});
