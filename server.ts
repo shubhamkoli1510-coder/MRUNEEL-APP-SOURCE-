@@ -7,6 +7,7 @@ import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
 import { validateCodingProjectSnapshot, CODING_PROJECT_SNAPSHOT_PATHS } from './src/core/codingProjectSnapshotPolicy';
 import { buildSelfImprovementSandboxPlan } from './src/core/selfImprovementSandboxPlan';
+import { validateSelfImprovementSandboxProposal } from './src/core/selfImprovementSandboxRequestPolicy';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 
 dotenv.config();
@@ -511,18 +512,11 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
   }
 
   const proposal = req.body?.proposal;
-  const paths = proposal?.filesToChange;
-  if (!proposal || typeof proposal !== 'object' ||
-      typeof proposal.unifiedDiff !== 'string' || !proposal.unifiedDiff.trim() ||
-      !Array.isArray(paths) || paths.length < 1 || paths.length > 5 ||
-      paths.some((value: unknown) => typeof value !== 'string' ||
-        !value.startsWith('src/') || value.includes('\\') ||
-        value.split('/').some((part: string) => !part || part === '.' || part === '..') ||
-        /(^|\/)\.env(\.|$)|secret|credential|keystore/i.test(value)) ||
-      new Set(paths).size !== paths.length) {
+  if (!validateSelfImprovementSandboxProposal(proposal)) {
     res.status(400).json({ error: 'A valid proposal with 1–5 unique allowlisted src/ files is required.', executionEnabled: false });
     return;
   }
+  const paths = proposal.filesToChange;
 
   try {
     const fetchRepoFile = async (pathValue: string, maxCharacters: number) => {
