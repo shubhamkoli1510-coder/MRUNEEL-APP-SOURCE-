@@ -17,10 +17,10 @@ function harness(overrides: Record<string, any> = {}) {
     status(code: number) { this.statusCode = code; return this; },
     json(body: unknown) { this.body = body; return this; },
   };
-  const calls: any = { snapshot: 0, build: 0, buildArgs: undefined };
+  const calls: any = { snapshot: 0, build: 0, buildArgs: undefined, requestedRef: undefined };
   const handler = createSelfImprovementSandboxPlanHandler({
-    getConfiguredRef: () => "feature/reviewed",
-    fetchSnapshot: async () => {
+    fetchSnapshot: async (_repository: string, ref: string) => {
+      calls.requestedRef = ref;
       calls.snapshot++;
       if (overrides.fetchError) throw new Error("snapshot unavailable");
       return { ref: snapshotSha, files: [{ path: "src/core/example.ts", content: "export const old = true;\n" }, ...projectFiles] };
@@ -36,7 +36,7 @@ function harness(overrides: Record<string, any> = {}) {
       } } as any };
     },
   });
-  const req = { body: { proposal } } as unknown as Request;
+  const req = { body: { proposal, sourceRef: snapshotSha } } as unknown as Request;
   return { handler, req, response, calls };
 }
 
@@ -52,6 +52,7 @@ test("returns a review-only plan bound to the immutable snapshot SHA", async () 
   assert.equal(h.response.body.commandsExecuted, false);
   assert.equal(h.response.body.filesModified, false);
   assert.equal(h.calls.snapshot, 1);
+  assert.equal(h.calls.requestedRef, snapshotSha);
   assert.equal(h.calls.build, 1);
   assert.equal(h.calls.buildArgs.sourceRef, snapshotSha);
 });
@@ -79,7 +80,7 @@ test("rejects malformed proposals before fetching source", async () => {
 test("rejects oversized source snapshots before building a plan", async () => {
   const h = harness();
   const handler = createSelfImprovementSandboxPlanHandler({
-    getConfiguredRef: () => "main", validateProposal: ((_value: unknown): _value is { filesToChange: string[]; unifiedDiff: string } => true),
+validateProposal: ((_value: unknown): _value is { filesToChange: string[]; unifiedDiff: string } => true),
     fetchSnapshot: async () => ({ ref: snapshotSha, files: [
       { path: "src/core/example.ts", content: "x".repeat(50001) }, ...projectFiles,
     ] }),
