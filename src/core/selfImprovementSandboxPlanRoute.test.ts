@@ -144,7 +144,6 @@ test("rejects a snapshot that is not pinned to a full immutable commit SHA", asy
 test("rejects unexpected source paths returned by the snapshot provider", async () => {
   const h = harness();
   const handler = createSelfImprovementSandboxPlanHandler({
-    getConfiguredRef: () => "main",
     fetchSnapshot: async () => ({ ref: snapshotSha, files: [
       { path: "src/core/other.ts", content: "export const old = true;\\n" }, ...projectFiles,
     ] }),
