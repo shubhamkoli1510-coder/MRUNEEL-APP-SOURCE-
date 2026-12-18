@@ -182,10 +182,18 @@ app.post('/api/gemini/chat', chatRateLimit, async (req: Request, res: Response) 
       userProfile = {},
       personalMemories = '',
       telemetry = {},
+      preferredAiEngine: requestedAiEngine = 'auto',
     } = req.body;
 
     if (typeof message !== 'string' || !message.trim() || message.length > 4000) {
       res.status(400).json({ error: 'Message must contain 1–4000 characters.' });
+      return;
+    }
+    const preferredAiEngine = ['auto', 'gemini', 'openai'].includes(requestedAiEngine)
+      ? requestedAiEngine as 'auto' | 'gemini' | 'openai'
+      : null;
+    if (!preferredAiEngine) {
+      res.status(400).json({ error: 'preferredAiEngine must be auto, gemini, or openai.' });
       return;
     }
     const safePersonalMemories =
@@ -278,7 +286,7 @@ SELF-IMPROVEMENT FEEDBACK
     }
 
     let geminiError = 'Gemini API key not configured';
-    if (ai) {
+    if (preferredAiEngine !== 'openai' && ai) {
       const primaryModel = 'gemini-3.1-flash-lite';
       const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash';
       const modelsToTry = [primaryModel, fallbackModel].filter((model, index, all) => all.indexOf(model) === index);
@@ -313,10 +321,18 @@ SELF-IMPROVEMENT FEEDBACK
           console.warn(`Gemini model ${model} failed:`, geminiError);
         }
       }
-      console.warn('All configured Gemini models failed; trying OpenAI:', geminiError);
+      console.warn('All configured Gemini models failed:', geminiError);
     }
 
-    if (process.env.OPENAI_API_KEY) {
+    if (preferredAiEngine === 'gemini') {
+      res.status(503).json({
+        error: 'Selected Gemini engine is unavailable.',
+        details: ai ? geminiError : 'Gemini API key is not configured on the server.',
+      });
+      return;
+    }
+
+    if (preferredAiEngine !== 'gemini' && process.env.OPENAI_API_KEY) {
       try {
         const response = await fetch('https://api.openai.com/v1/responses', {
           method: 'POST',
@@ -379,8 +395,12 @@ SELF-IMPROVEMENT FEEDBACK
     }
 
     res.status(503).json({
-      error: 'All online AI providers are unavailable',
-      details: `Gemini: ${geminiError}; OpenAI API key is not configured.`,
+      error: preferredAiEngine === 'openai'
+        ? 'Selected OpenAI engine is not configured.'
+        : 'All online AI providers are unavailable',
+      details: preferredAiEngine === 'openai'
+        ? 'OpenAI API key is not configured on the server.'
+        : `Gemini: ${geminiError}; OpenAI API key is not configured.`,
     });
   } catch (error) {
     console.error('AI chat route error:', error);
