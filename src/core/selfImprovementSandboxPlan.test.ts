@@ -16,8 +16,8 @@ const proposal = {
 };
 const sourceFiles = [{ path: "src/core/example.ts", content: "export const value = 1;" }];
 const projectFiles = [
-  { path: "package.json", content: '{"scripts":{"test:example":"tsx --test src/core/example.test.ts"}}' },
-  { path: "package-lock.json", content: '{"lockfileVersion":3}' },
+  { path: "package.json", content: '{"name":"jarvis-fixture","version":"1.0.0","scripts":{"test:example":"tsx --test src/core/example.test.ts"}}' },
+  { path: "package-lock.json", content: '{"name":"jarvis-fixture","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"jarvis-fixture","version":"1.0.0"}}}' },
 ];
 
 test("builds a review-required plan from patched source and exact project snapshots", () => {
@@ -52,8 +52,8 @@ test("rejects missing lockfile and unsafe commands", () => {
 
 test("binds the full repository snapshot to the proposal plan and requires its pinned commit", () => {
   const rawFiles = [
-    { path: "package.json", bytes: new TextEncoder().encode('{"scripts":{"test:example":"tsx --test src/core/example.test.ts"}}') },
-    { path: "package-lock.json", bytes: new TextEncoder().encode('{"lockfileVersion":3}') },
+    { path: "package.json", bytes: new TextEncoder().encode('{"name":"jarvis-fixture","version":"1.0.0","scripts":{"test:example":"tsx --test src/core/example.test.ts"}}') },
+    { path: "package-lock.json", bytes: new TextEncoder().encode('{"name":"jarvis-fixture","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"jarvis-fixture","version":"1.0.0"}}}') },
     { path: "src/core/example.ts", bytes: new TextEncoder().encode("export const value = 1;") },
   ].map(file => ({
     ...file,
