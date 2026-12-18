@@ -10,6 +10,7 @@ const valid = {
   ],
   timeoutSeconds: 300,
   networkPolicy: "deny-all" as const,
+  sourceIdentity: { repository: "owner/repo", ref: "abc123" },
 };
 
 test("creates a review-required plan without enabling execution", () => {
@@ -46,6 +47,21 @@ test("invalidates approval when command, timeout, path, or file content changes"
   });
   assert.equal(changedContent.approved, false);
   assert.equal(changedCommand.approved, false);
+});
+
+test("binds approval to the exact repository and pinned source ref", () => {
+  const first = buildSandboxExecutionPlan(valid);
+  const hash = first.planHash ?? undefined;
+  const changedRepository = buildSandboxExecutionPlan({ ...valid, approvedPlanHash: hash, sourceIdentity: { repository: "other/repo", ref: "abc123" } });
+  const changedRef = buildSandboxExecutionPlan({ ...valid, approvedPlanHash: hash, sourceIdentity: { repository: "owner/repo", ref: "def456" } });
+  assert.equal(changedRepository.approved, false);
+  assert.equal(changedRef.approved, false);
+});
+
+test("rejects malformed source identity", () => {
+  const result = buildSandboxExecutionPlan({ ...valid, sourceIdentity: { repository: "", ref: "abc123" } });
+  assert.equal(result.valid, false);
+  assert.equal(result.planHash, null);
 });
 
 test("rejects secret paths, traversal, and unsupported commands", () => {
