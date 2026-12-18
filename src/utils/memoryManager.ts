@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: AssistantSettings = {
   pinCode: '1234',
   offlineFirstMode: false,
   cloudMemoryConsent: false,
+  preferredAiEngine: 'auto',
 };
 
 const INITIAL_MEMORIES = [];

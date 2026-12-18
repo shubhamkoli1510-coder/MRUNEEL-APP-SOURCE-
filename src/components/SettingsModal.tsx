@@ -192,6 +192,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
+              {/* JARVIS AI engine preference */}
+              <div className="p-3.5 rounded-xl hud-panel space-y-2">
+                <div className="font-bold text-amber-300 font-mono">JARVIS AI Engine</div>
+                <p className="text-[11px] text-amber-500/70">मुख्य सहाय्यक JARVIS हाच राहील. इथे फक्त उत्तर देणारे AI engine निवडा.</p>
+                <select
+                  value={settings.preferredAiEngine || 'auto'}
+                  onChange={e => handleSettingChange('preferredAiEngine', e.target.value as 'auto' | 'gemini' | 'openai')}
+                  className="w-full bg-black/80 border border-amber-500/30 rounded-lg px-3 py-2 text-amber-200"
+                  aria-label="JARVIS AI engine preference"
+                >
+                  <option value="auto">Auto — Gemini, नंतर OpenAI fallback</option>
+                  <option value="gemini">Gemini only</option>
+                  <option value="openai">OpenAI only</option>
+                </select>
+                <p className="text-[11px] text-amber-500/60">निवडलेला engine उपलब्ध नसेल तर JARVIS स्पष्ट error देईल; दुसऱ्या engine कडे गुपचूप वळणार नाही.</p>
+              </div>
+
               {/* Language Preference */}
               <div className="p-3.5 rounded-xl hud-panel space-y-2">
                 <div className="font-bold text-amber-300 font-mono">डीफॉल्ट भाषा (Default Language)</div>
