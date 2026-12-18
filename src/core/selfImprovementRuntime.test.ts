@@ -25,7 +25,7 @@ test("runs the engine only after all adapters are configured", async () => {
   resetSelfImprovementForTests();
   const dispose = configureSelfImprovement({
     diagnostics: { async collect() { return []; } },
-    sources: { async read() { return []; } },
+    sources: { async read() { return { ref: "c".repeat(40), files: [] }; } },
     proposer: { async propose() { throw new Error("unused"); } },
     validator: { async validate() { throw new Error("unused"); } },
   });
