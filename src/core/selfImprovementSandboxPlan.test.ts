@@ -1,4 +1,6 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
+import { createSandboxSnapshotManifest } from "./sandboxSnapshotManifest";
 import assert from "node:assert/strict";
 import { buildSelfImprovementSandboxPlan } from "./selfImprovementSandboxPlan";
 
@@ -49,15 +51,26 @@ test("rejects missing lockfile and unsafe commands", () => {
 });
 
 test("binds the full repository snapshot to the proposal plan and requires its pinned commit", () => {
-  const snapshotManifest = {
+  const rawFiles = [
+    { path: "package.json", bytes: new TextEncoder().encode('{"scripts":{"test:example":"tsx --test src/core/example.test.ts"}}') },
+    { path: "package-lock.json", bytes: new TextEncoder().encode('{"lockfileVersion":3}') },
+  ].map(file => ({
+    ...file,
+    byteLength: file.bytes.byteLength,
+    gitBlobSha: createHash("sha1").update("blob " + file.bytes.byteLength + "\\0", "utf8").update(file.bytes).digest("hex"),
+    sha256: createHash("sha256").update(file.bytes).digest("hex"),
+  }));
+  const snapshotManifest = createSandboxSnapshotManifest({
     repository: "owner/repo",
     commitSha: "a".repeat(40),
     treeSha: "b".repeat(40),
-    files: [],
-    totalBytes: 0,
-    sourceManifestSha256: "c".repeat(64),
-    manifestSha256: "d".repeat(64),
-  };
+    files: rawFiles,
+    totalBytes: rawFiles.reduce((sum, file) => sum + file.byteLength, 0),
+    manifestSha256: createHash("sha256").update(JSON.stringify({
+      repository: "owner/repo", commitSha: "a".repeat(40), treeSha: "b".repeat(40),
+      files: rawFiles.map(({ path, byteLength, sha256, gitBlobSha }) => ({ path, gitBlobSha, byteLength, sha256 })),
+    }), "utf8").digest("hex"),
+  });
   const result = buildSelfImprovementSandboxPlan({
     proposal, sourceFiles, projectFiles,
     commands: ["npm run test:example"], timeoutSeconds: 120,
