@@ -82,6 +82,20 @@ const MAX_SOURCE_CHARS = 50_000;
 const MAX_REVISIONS = 2;
 const PLAN_HASH_PATTERN = /^[a-f0-9]{64}$/;
 
+function freezeFinding(finding: SelfImprovementFinding): SelfImprovementFinding {
+  const copy: SelfImprovementFinding = {
+    ...finding,
+    affectedFiles: [...finding.affectedFiles],
+  };
+  Object.freeze(copy.affectedFiles);
+  return Object.freeze(copy);
+}
+
+function freezeSourceFiles(files: CodingLabSourceFile[]): CodingLabSourceFile[] {
+  const copy = files.map(file => Object.freeze({ path: file.path, content: file.content }));
+  return Object.freeze(copy) as unknown as CodingLabSourceFile[];
+}
+
 function validSourcePath(path: string): boolean {
   return typeof path === "string" &&
     path.startsWith("src/") &&
@@ -198,17 +212,19 @@ export class SelfImprovementEngine {
         continue;
       }
 
+      const protectedFinding = freezeFinding(finding);
+      const protectedSourceFiles = freezeSourceFiles(sourceFiles);
       let proposal: CodingLabProposalReview | undefined;
       let proposalErrors: string[] = [];
       for (let revision = 0; revision <= MAX_REVISIONS; revision++) {
         try {
           const candidate = await this.proposer.propose({
-            finding,
-            sourceFiles,
-            previousValidationErrors: proposalErrors,
+            finding: protectedFinding,
+            sourceFiles: protectedSourceFiles,
+            previousValidationErrors: Object.freeze([...proposalErrors]) as unknown as string[],
             revision,
           });
-          const diffCheck = validateCodingProposalDiff(candidate, sourceFiles);
+          const diffCheck = validateCodingProposalDiff(candidate, protectedSourceFiles);
           if (diffCheck.ok) {
             proposal = candidate;
             break;
@@ -230,10 +246,10 @@ export class SelfImprovementEngine {
       }
 
       const preparedProposal: SelfImprovementProposal = {
-        finding,
+        finding: protectedFinding,
         status: "awaiting_sandbox_approval",
         proposal,
-        sourceFiles,
+        sourceFiles: protectedSourceFiles,
         sourceRef,
         errors: [],
       };
