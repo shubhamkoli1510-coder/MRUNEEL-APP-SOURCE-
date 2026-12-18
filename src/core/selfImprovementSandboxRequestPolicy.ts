@@ -4,6 +4,7 @@ export interface SelfImprovementSandboxProposal {
 }
 
 const MAX_PROPOSAL_FILES = 5;
+const MAX_UNIFIED_DIFF_CHARACTERS = 100_000;
 
 /** Validate untrusted proposal metadata before any repository source is fetched. */
 export function validateSelfImprovementSandboxProposal(
@@ -15,6 +16,7 @@ export function validateSelfImprovementSandboxProposal(
   if (
     typeof proposal.unifiedDiff !== "string" ||
     !proposal.unifiedDiff.trim() ||
+    proposal.unifiedDiff.length > MAX_UNIFIED_DIFF_CHARACTERS ||
     !Array.isArray(paths) ||
     paths.length < 1 ||
     paths.length > MAX_PROPOSAL_FILES ||
