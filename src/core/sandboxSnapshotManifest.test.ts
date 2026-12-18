@@ -139,12 +139,5 @@ test("rejects credential-like material and empty package metadata", () => {
     file("package.json", new TextEncoder().encode("{}")),
     file("package-lock.json", new Uint8Array()),
   ]);
-  assert.equal(verifySandboxSnapshotManifest(createSandboxSnapshotManifest({
-    ...emptyLock,
-    files: emptyLock.files.map(item => item.path === "package-lock.json"
-      ? { ...item, bytes: new TextEncoder().encode("{}"), byteLength: 2,
-          gitBlobSha: createHash("sha1").update("blob 2\\0", "utf8").update("{}").digest("hex"),
-          sha256: createHash("sha256").update("{}").digest("hex") }
-      : item),
-  })), false);
+  assert.equal(verifySandboxSnapshotManifest(createSandboxSnapshotManifest(emptyLock)), false);
 });
