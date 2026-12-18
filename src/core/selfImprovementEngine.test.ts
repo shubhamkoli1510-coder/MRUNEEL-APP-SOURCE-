@@ -125,6 +125,23 @@ test("validates only the explicitly approved exact plan and then awaits patch ap
   assert.equal(harness.validationCalls, 1);
 });
 
+test("does not allow replaying the same prepared proposal after validation", async () => {
+  const harness = makeEngine();
+  const prepared = (await harness.engine.run()).proposals[0];
+  const first = await harness.engine.validateApprovedProposal({
+    prepared,
+    approvedPlanHash: "a".repeat(64),
+  });
+  assert.equal(first.status, "awaiting_approval");
+  prepared.status = "awaiting_sandbox_approval";
+  const replay = await harness.engine.validateApprovedProposal({
+    prepared,
+    approvedPlanHash: "a".repeat(64),
+  });
+  assert.equal(replay.status, "blocked");
+  assert.equal(harness.validationCalls, 1);
+});
+
 test("rejects a copied or caller-forged prepared proposal object", async () => {
   const harness = makeEngine();
   const prepared = (await harness.engine.run()).proposals[0];
