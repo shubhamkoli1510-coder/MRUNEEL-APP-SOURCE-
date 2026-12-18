@@ -78,6 +78,7 @@ test("binds the full repository snapshot to the proposal plan and requires its p
   });
   assert.equal(result.plan.valid, true, result.plan.errors.join("; "));
   assert.equal(result.plan.snapshotManifestSha256, snapshotManifest.manifestSha256);
+  assert.equal(result.snapshotManifest?.manifestSha256, snapshotManifest.manifestSha256);
   assert.equal(result.plan.executionEnabled, false);
 
   assert.throws(() => buildSelfImprovementSandboxPlan({
