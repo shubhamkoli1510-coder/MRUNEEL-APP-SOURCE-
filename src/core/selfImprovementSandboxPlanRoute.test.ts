@@ -5,6 +5,7 @@ import { createSelfImprovementSandboxPlanHandler } from "./selfImprovementSandbo
 
 const proposal = { filesToChange: ["src/core/example.ts"], unifiedDiff: "--- a/src/core/example.ts\n+++ b/src/core/example.ts\n@@ -1 +1 @@\n-old\n+new\n" };
 const snapshotSha = "c".repeat(40);
+const alwaysValidProposal = (_value: unknown): _value is { filesToChange: string[]; unifiedDiff: string } => true;
 const projectFiles = [
   { path: "package.json", content: '{"name":"jarvis","version":"1.0.0"}' },
   { path: "package-lock.json", content: '{"lockfileVersion":3}' },
@@ -24,7 +25,7 @@ function harness(overrides: Record<string, any> = {}) {
       if (overrides.fetchError) throw new Error("snapshot unavailable");
       return { ref: snapshotSha, files: [{ path: "src/core/example.ts", content: "export const old = true;\n" }, ...projectFiles] };
     },
-    validateProposal: overrides.validateProposal ?? (() => true),
+    validateProposal: overrides.validateProposal ?? alwaysValidProposal,
     validateProjectSnapshot: overrides.validateProjectSnapshot ?? (() => ({ valid: true, errors: [], digests: [] })),
     buildPlan: (input: any) => {
       calls.build++; calls.buildArgs = input;
