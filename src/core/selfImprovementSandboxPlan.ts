@@ -9,6 +9,9 @@ export interface SelfImprovementSandboxPlanInput {
   projectFiles: CodingLabSourceFile[];
   commands: string[];
   timeoutSeconds: number;
+  /** Exact repository and immutable branch/commit used for every fetched snapshot. */
+  repository: string;
+  sourceRef: string;
 }
 
 export interface SelfImprovementSandboxPlanResult {
@@ -44,6 +47,7 @@ export function buildSelfImprovementSandboxPlan(
     files: allFiles,
     timeoutSeconds: input.timeoutSeconds,
     networkPolicy: "deny-all",
+    sourceIdentity: { repository: input.repository, ref: input.sourceRef },
   });
   return { appliedFiles, plan };
 }
