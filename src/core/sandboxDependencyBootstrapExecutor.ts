@@ -134,10 +134,10 @@ export async function runApprovedDependencyBootstrap(input: {
       plan: "1c-2g",
       networkPolicy: { type: "allow-list", rules: [{ domain: "registry.npmjs.org" }] },
     });
-    if (!sandbox?.id?.trim() || !sandbox?.sandboxGroupId?.trim()) {
+    if (typeof sandbox?.id === "string" && sandbox.id.trim()) sandboxId = sandbox.id;
+    if (!sandboxId || !sandbox?.sandboxGroupId?.trim()) {
       throw new Error("Sandbox creation did not return both a sandbox ID and group ID.");
     }
-    sandboxId = sandbox.id;
 
     await withDeadline(
       signal => driver.waitUntilRunning(sandboxId!, { timeoutMs: startupMs, signal }),
@@ -166,11 +166,14 @@ export async function runApprovedDependencyBootstrap(input: {
       for await (const event of events) {
         if (signal.aborted) throw new Error("Dependency install stream was cancelled.");
         if (event.type === "output") {
-          if (event.stream === "stderr") stderr += event.data;
-          else stdout += event.data;
-          if (new TextEncoder().encode(stdout + stderr).byteLength > 100_000) {
+          const currentBytes = new TextEncoder().encode(stdout).byteLength +
+            new TextEncoder().encode(stderr).byteLength;
+          const incomingBytes = new TextEncoder().encode(event.data).byteLength;
+          if (currentBytes + incomingBytes > 100_000) {
             throw new Error("Dependency bootstrap output exceeded 100 KB.");
           }
+          if (event.stream === "stderr") stderr += event.data;
+          else stdout += event.data;
         } else if (event.type === "exit") {
           exitSeen = true;
           if (event.exit_code !== 0) throw new Error("npm ci failed with exit code " + event.exit_code + ".");
