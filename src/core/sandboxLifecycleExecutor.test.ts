@@ -4,11 +4,11 @@ import { buildSandboxExecutionPlan } from "./sandboxExecutionPlan";
 import { buildSandboxLifecyclePolicy } from "./sandboxLifecyclePolicy";
 import { runApprovedSandboxPlan, type SandboxLifecycleDriver, type SandboxExecEvent } from "./sandboxLifecycleExecutor";
 
-function approvedPlan() {
+function approvedPlan(timeoutSeconds = 30) {
   const input = {
     commands: ["npm run test:sandbox-policy"],
     files: [{ path: "src/core/example.ts", content: "export const ok = true;" }],
-    timeoutSeconds: 30,
+    timeoutSeconds,
     networkPolicy: "deny-all" as const,
   };
   const review = buildSandboxExecutionPlan(input);
@@ -163,16 +163,17 @@ test("aborts a stalled upload and terminates the sandbox", async () => {
 });
 
 test("aborts a stalled command stream and terminates the sandbox", async () => {
-  const { plan, policy: basePolicy } = approvedPlan();
-  const policy = { ...basePolicy, limits: { ...basePolicy.limits, operationTimeoutSeconds: 1 } };
+  const { plan, policy } = approvedPlan(1);
   let observedSignal: AbortSignal | undefined;
   const { driver, calls } = mockDriver({
     exec: async (_id, _command, signal) => {
       calls.push("exec-stalled");
       observedSignal = signal;
-      return new Promise((_, reject) => {
-        signal.addEventListener("abort", () => reject(new Error("stream aborted")), { once: true });
-      });
+      return (async function* () {
+        await new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(new Error("stream aborted")), { once: true });
+        });
+      })();
     },
   });
   const result = await runApprovedSandboxPlan({ plan, policy, driver });
