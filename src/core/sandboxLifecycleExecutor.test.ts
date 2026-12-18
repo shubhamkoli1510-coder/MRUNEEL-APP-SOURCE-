@@ -26,6 +26,7 @@ function snapshotManifest() {
   const rawFiles = [
     { path: "package.json", bytes: Buffer.from('{"scripts":{}}') },
     { path: "package-lock.json", bytes: Buffer.from('{"lockfileVersion":3}') },
+    { path: "public/icon.png", bytes: new Uint8Array([0, 255, 1, 128]) },
   ].map(file => ({
     ...file,
     byteLength: file.bytes.byteLength,
@@ -49,10 +50,11 @@ function snapshotManifest() {
 
 function mockDriver(overrides: Partial<SandboxLifecycleDriver> = {}) {
   const calls: string[] = [];
+  const uploads: Array<{ path: string; bytes: number[] }> = [];
   const driver: SandboxLifecycleDriver = {
     create: async (input) => { calls.push("create:" + input.networkPolicy.type); return { id: "sbx-test-123" }; },
     waitUntilRunning: async () => { calls.push("wait"); },
-    upload: async (_id, path) => { calls.push("upload:" + path); },
+    upload: async (_id, path, data) => { calls.push("upload:" + path); uploads.push({ path, bytes: [...data] }); },
     exec: async () => {
       calls.push("exec");
       const events: SandboxExecEvent[] = [
@@ -64,7 +66,7 @@ function mockDriver(overrides: Partial<SandboxLifecycleDriver> = {}) {
     terminate: async () => { calls.push("terminate"); },
     ...overrides,
   };
-  return { driver, calls };
+  return { driver, calls, uploads };
 }
 
 
@@ -128,6 +130,7 @@ test("runs approved plan in safe order and always terminates", async () => {
     "exec",
     "terminate",
   ]);
+  assert.deepEqual(uploads.find(file => file.path === "/workspace/public/icon.png")?.bytes, [0, 255, 1, 128]);
 });
 
 test("refuses a plan without exact approval before calling driver", async () => {
@@ -294,12 +297,13 @@ test("requires the exact verified source manifest before creating a sandbox", as
 test("uploads the verified full snapshot before overlaying proposal files", async () => {
   const manifest = snapshotManifest();
   const { plan, policy } = approvedPlan(30, manifest);
-  const { driver, calls } = mockDriver();
+  const { driver, calls, uploads } = mockDriver();
   const result = await runApprovedSandboxPlan({ plan, policy, driver, snapshotManifest: manifest });
   assert.equal(result.status, "completed");
   assert.deepEqual(calls, [
     "create:deny-all",
     "wait",
+    "upload:/workspace/public/icon.png",
     "upload:/workspace/package.json",
     "upload:/workspace/package-lock.json",
     "upload:/workspace/src/core/example.ts",
