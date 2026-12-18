@@ -1,6 +1,7 @@
 import type { CodingLabProposalReview, CodingLabSourceFile } from "./codingLabApproval";
 import { applyCodingProposalDiff } from "./applyCodingProposalDiff";
 import { buildSandboxExecutionPlan, type SandboxExecutionPlan } from "./sandboxExecutionPlan";
+import type { SandboxSnapshotManifest } from "./sandboxSnapshotManifest";
 
 export interface SelfImprovementSandboxPlanInput {
   proposal: CodingLabProposalReview;
@@ -12,6 +13,8 @@ export interface SelfImprovementSandboxPlanInput {
   /** Exact repository and immutable branch/commit used for every fetched snapshot. */
   repository: string;
   sourceRef: string;
+  /** Optional full-project snapshot; when present its inventory hash is approval-bound. */
+  snapshotManifest?: SandboxSnapshotManifest;
 }
 
 export interface SelfImprovementSandboxPlanResult {
@@ -42,12 +45,20 @@ export function buildSelfImprovementSandboxPlan(
   }
 
   const allFiles = [...input.projectFiles, ...appliedFiles];
+  if (input.snapshotManifest && (
+    input.snapshotManifest.repository !== input.repository ||
+    input.snapshotManifest.commitSha !== input.sourceRef ||
+    !/^[a-f0-9]{64}$/i.test(input.snapshotManifest.manifestSha256)
+  )) {
+    throw new Error("Full source snapshot must match the repository and pinned commit used by this proposal.");
+  }
   const plan = buildSandboxExecutionPlan({
     commands: input.commands,
     files: allFiles,
     timeoutSeconds: input.timeoutSeconds,
     networkPolicy: "deny-all",
     sourceIdentity: { repository: input.repository, ref: input.sourceRef },
+    snapshotManifestSha256: input.snapshotManifest?.manifestSha256,
   });
   return { appliedFiles, plan };
 }
