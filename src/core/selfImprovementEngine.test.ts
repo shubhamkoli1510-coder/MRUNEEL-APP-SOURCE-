@@ -252,3 +252,25 @@ test("rejects malformed diffs without running validation", async () => {
   assert.equal(report.proposals[0].status, "no_safe_proposal");
   assert.equal(harness.validationCalls, 0);
 });
+
+
+test("prevents proposer adapters from mutating diagnostic and source snapshots", async () => {
+  const originalFinding = { ...finding, affectedFiles: [...finding.affectedFiles] };
+  const originalSource = "const value = 0.05;\\n";
+  const engine = new SelfImprovementEngine(
+    { async collect() { return [originalFinding]; } },
+    { async read(paths) { return { ref: "c".repeat(40), files: paths.map(path => ({ path, content: originalSource })) }; } },
+    { async propose({ finding: inputFinding, sourceFiles }) {
+      (inputFinding as any).title = "tampered";
+      (sourceFiles[0] as any).content = "tampered";
+      return proposal;
+    } },
+    { async validate({ approvedPlanHash }) {
+      return { ...safeValidation, planHash: approvedPlanHash };
+    } },
+  );
+  const report = await engine.run();
+  assert.equal(report.proposals[0].status, "no_safe_proposal");
+  assert.equal(originalFinding.title, finding.title);
+  assert.deepEqual(originalFinding.affectedFiles, finding.affectedFiles);
+});
