@@ -58,8 +58,8 @@ function harness(overrides: Record<string, any> = {}) {
     validateProjectSnapshot: overrides.validateProjectSnapshot ?? (() => ({ valid: true, errors: [], digests: [] })),
     buildPlan: (input: any) => {
       calls.build++; calls.buildArgs = input;
-      if (overrides.invalidPlan) return { appliedFiles: [], snapshotManifest: input.snapshotManifest ?? null, plan: { valid: false, errors: ["invalid"], planHash: "", request: null } as any };
-      return { appliedFiles: [], snapshotManifest: input.snapshotManifest ?? null, plan: { valid: true, errors: [], planHash: "d".repeat(64), request: {
+      if (overrides.invalidPlan) return { appliedFiles: [], snapshotManifest: input.snapshotManifest ?? null, dependencyBootstrapPlan: {} as any, plan: { valid: false, errors: ["invalid"], planHash: "", request: null } as any };
+      return { appliedFiles: [], snapshotManifest: input.snapshotManifest ?? null, dependencyBootstrapPlan: {} as any, plan: { valid: true, errors: [], planHash: "d".repeat(64), request: {
         commands: input.commands, timeoutSeconds: input.timeoutSeconds, networkPolicy: "deny-all",
         inputPaths: ["package.json", "package-lock.json", "src/core/example.ts"],
       } } as any };
@@ -198,7 +198,7 @@ test("uses the complete immutable repository snapshot and binds its manifest int
     validateProjectSnapshot: () => ({ valid: true, errors: [], digests: [] }),
     buildPlan: (input: any) => {
       receivedBuildInput = input;
-      return { appliedFiles: [], snapshotManifest: input.snapshotManifest, plan: {
+      return { appliedFiles: [], snapshotManifest: input.snapshotManifest, dependencyBootstrapPlan: { dependencyFingerprint: "e".repeat(64), command: "npm ci", networkPolicy: { type: "allow-list", rules: [{ domain: "registry.npmjs.org" }] } } as any, plan: {
         valid: true, approved: false, executionEnabled: false, status: "review-required",
         planHash: "d".repeat(64), snapshotManifestSha256: input.snapshotManifest?.manifestSha256,
         errors: [], request: { commands: input.commands, timeoutSeconds: input.timeoutSeconds,
