@@ -74,7 +74,9 @@ export function verifySandboxSnapshotManifest(manifest: SandboxSnapshotManifest)
       encodedBytes += Buffer.byteLength(file.content, "utf8");
       inventory.push({ path: file.path, gitBlobSha: file.gitBlobSha, byteLength: file.byteLength, sha256: file.sha256 });
     }
-    if (!seen.has("package.json") || !seen.has("package-lock.json") ||
+    const packageJson = manifest.files.find(file => file.path === "package.json");
+    const packageLock = manifest.files.find(file => file.path === "package-lock.json");
+    if (!packageJson?.byteLength || !packageLock?.byteLength ||
         totalBytes !== manifest.totalBytes || totalBytes > JARVIS_SANDBOX_MANIFEST_LIMITS.maxTotalBytes ||
         encodedBytes > JARVIS_SANDBOX_MANIFEST_LIMITS.maxEncodedBytes) return false;
     const sourceCanonical = JSON.stringify({
