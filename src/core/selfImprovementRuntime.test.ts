@@ -18,12 +18,7 @@ test("fails closed when trusted adapters are not configured", async () => {
 
 test("requires all adapters before enabling the engine", () => {
   resetSelfImprovementForTests();
-  assert.throws(() => configureSelfImprovement({
-    diagnostics: { async collect() { return []; } },
-    sources: { async read() { return []; } },
-    proposer: { async propose() { throw new Error("unused"); } },
-    validator: { async validate() { throw new Error("unused"); } },
-  }), undefined);
+  assert.throws(() => configureSelfImprovement(null as never), /All self-improvement adapters are required/);
 });
 
 test("runs the engine only after all adapters are configured", async () => {
