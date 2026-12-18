@@ -31,6 +31,29 @@ export interface SandboxExecutionPlan {
   files: SandboxInputFile[];
 }
 
+const issuedPlanSnapshots = new WeakMap<SandboxExecutionPlan, string>();
+
+function snapshotPlan(plan: SandboxExecutionPlan): string | undefined {
+  try {
+    return JSON.stringify([plan.valid, plan.approved, plan.executionEnabled, plan.status,
+      plan.planHash, plan.errors, plan.request, plan.files]);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Returns a detached copy only for an unchanged plan object issued by this module. */
+export function getVerifiedSandboxExecutionPlan(plan: SandboxExecutionPlan): SandboxExecutionPlan | null {
+  const issued = issuedPlanSnapshots.get(plan);
+  const current = snapshotPlan(plan);
+  if (issued === undefined || current !== issued) return null;
+  try {
+    return JSON.parse(current) as SandboxExecutionPlan;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Builds a deterministic, content-bound plan for human review.
  * This module never creates a Render Sandbox, uploads files, or runs commands.
@@ -83,7 +106,7 @@ export function buildSandboxExecutionPlan(
   }
 
   if (errors.length) {
-    return {
+    const invalidPlan: SandboxExecutionPlan = {
       valid: false,
       approved: false,
       executionEnabled: false,
@@ -93,6 +116,9 @@ export function buildSandboxExecutionPlan(
       request: null,
       files: [],
     };
+    const snapshot = snapshotPlan(invalidPlan);
+    if (snapshot !== undefined) issuedPlanSnapshots.set(invalidPlan, snapshot);
+    return invalidPlan;
   }
 
   // The hash binds approval to exact commands, limits, paths, and source contents.
@@ -108,7 +134,7 @@ export function buildSandboxExecutionPlan(
     input.approvedPlanHash.length === 64 &&
     input.approvedPlanHash === planHash;
 
-  return {
+  const result: SandboxExecutionPlan = {
     valid: true,
     approved,
     executionEnabled: false,
@@ -118,4 +144,7 @@ export function buildSandboxExecutionPlan(
     request: requestResult.request,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
   };
+  const snapshot = snapshotPlan(result);
+  if (snapshot !== undefined) issuedPlanSnapshots.set(result, snapshot);
+  return result;
 }
