@@ -81,6 +81,9 @@ test("binds the full repository snapshot to the proposal plan and requires its p
   assert.equal(result.plan.snapshotManifestSha256, snapshotManifest.manifestSha256);
   assert.equal(result.snapshotManifest?.manifestSha256, snapshotManifest.manifestSha256);
   assert.equal(result.plan.executionEnabled, false);
+  assert.equal(result.dependencyBootstrapPlan.valid, true);
+  assert.equal(result.plan.dependencyPlanHash, result.dependencyBootstrapPlan.planHash);
+  assert.equal(result.dependencyBootstrapPlan.networkPolicy.rules[0].domain, "registry.npmjs.org");
   assert.throws(() => buildSelfImprovementSandboxPlan({
     proposal,
     sourceFiles: [{ path: "src/core/example.ts", content: "tampered source" }],
