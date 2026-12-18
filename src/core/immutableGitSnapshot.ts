@@ -36,10 +36,31 @@ export async function fetchImmutableGitSnapshot(
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) throw new Error(`Unable to retrieve ${path} from pinned source ref.`);
-    const content = await response.text();
-    if (!content.trim() || content.length > maxCharacters) {
-      throw new Error(`${path} is empty or exceeds its review size limit.`);
+    const contentLength = Number(response.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > maxCharacters) {
+      throw new Error(`${path} exceeds its review size limit.`);
     }
+    if (!response.body) throw new Error(`${path} returned an empty response body.`);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let content = "";
+    let receivedBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        receivedBytes += value.byteLength;
+        if (receivedBytes > maxCharacters) {
+          await reader.cancel();
+          throw new Error(`${path} exceeds its review size limit.`);
+        }
+        content += decoder.decode(value, { stream: true });
+      }
+      content += decoder.decode();
+    } finally {
+      reader.releaseLock();
+    }
+    if (!content.trim()) throw new Error(`${path} is empty or exceeds its review size limit.`);
     return { path, content };
   }));
   return { ref: snapshotSha, files };
