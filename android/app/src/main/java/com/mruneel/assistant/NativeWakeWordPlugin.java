@@ -10,6 +10,7 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
+import org.json.JSONArray;
 
 import androidx.core.content.ContextCompat;
 
@@ -224,6 +225,7 @@ public class NativeWakeWordPlugin extends Plugin {
                 if (matches != null && !matches.isEmpty()) {
                     JSObject payload = new JSObject();
                     payload.put("transcript", matches.get(0));
+                    payload.put("transcripts", new JSONArray(matches));
                     payload.put("isFinal", true);
                     payload.put("language", language);
                     notifyListeners("commandResult", payload);
@@ -238,6 +240,7 @@ public class NativeWakeWordPlugin extends Plugin {
                 if (matches != null && !matches.isEmpty()) {
                     JSObject payload = new JSObject();
                     payload.put("transcript", matches.get(0));
+                    payload.put("transcripts", new JSONArray(matches));
                     payload.put("isFinal", false);
                     payload.put("language", language);
                     notifyListeners("commandResult", payload);
