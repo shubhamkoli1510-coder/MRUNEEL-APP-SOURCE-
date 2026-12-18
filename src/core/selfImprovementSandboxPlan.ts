@@ -32,7 +32,6 @@ export interface SelfImprovementSandboxPlanResult {
 export function buildSelfImprovementSandboxPlan(
   input: SelfImprovementSandboxPlanInput,
 ): SelfImprovementSandboxPlanResult {
-  const appliedFiles = applyCodingProposalDiff(input.proposal, input.sourceFiles);
   const projectPaths = new Set<string>();
   for (const file of input.projectFiles) {
     if (!["package.json", "package-lock.json", "tsconfig.json", "vite.config.ts"].includes(file.path)) {
@@ -46,6 +45,7 @@ export function buildSelfImprovementSandboxPlan(
     throw new Error("Exact package.json and package-lock.json snapshots are required.");
   }
 
+  const appliedFiles = applyCodingProposalDiff(input.proposal, input.sourceFiles);
   const allFiles = [...input.projectFiles, ...appliedFiles];
   if (input.snapshotManifest) {
     if (input.snapshotManifest.repository !== input.repository ||
