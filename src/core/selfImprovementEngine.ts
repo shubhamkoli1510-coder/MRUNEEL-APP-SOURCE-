@@ -99,6 +99,9 @@ function validSourcePath(path: string): boolean {
  * This engine never writes files, commits, pushes, deploys, or approves a patch.
  */
 export class SelfImprovementEngine {
+  /** Only proposal objects emitted by this engine instance may enter validation. */
+  private readonly preparedProposals = new WeakSet<SelfImprovementProposal>();
+
   constructor(
     private readonly diagnostics: SelfImprovementDiagnostics,
     private readonly sources: SelfImprovementSourceReader,
@@ -213,14 +216,16 @@ export class SelfImprovementEngine {
         continue;
       }
 
-      proposals.push({
+      const preparedProposal: SelfImprovementProposal = {
         finding,
         status: "awaiting_sandbox_approval",
         proposal,
         sourceFiles,
         sourceRef,
         errors: [],
-      });
+      };
+      this.preparedProposals.add(preparedProposal);
+      proposals.push(preparedProposal);
     }
 
     const ready = proposals.some(item => item.status === "awaiting_sandbox_approval" ||
@@ -241,7 +246,8 @@ export class SelfImprovementEngine {
     approvedPlanHash: string;
   }): Promise<SelfImprovementProposal> {
     const { prepared, approvedPlanHash } = input;
-    if (!prepared || prepared.status !== "awaiting_sandbox_approval" ||
+    if (!prepared || !this.preparedProposals.has(prepared) ||
+        prepared.status !== "awaiting_sandbox_approval" ||
         !prepared.finding || !prepared.proposal || !Array.isArray(prepared.sourceFiles) ||
         !/^[a-f0-9]{40}$/i.test(prepared.sourceRef || "")) {
       return {
