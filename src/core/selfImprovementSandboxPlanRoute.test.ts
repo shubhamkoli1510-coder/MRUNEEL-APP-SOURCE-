@@ -1,0 +1,114 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { Request, Response } from "express";
+import { createSelfImprovementSandboxPlanHandler } from "./selfImprovementSandboxPlanRoute";
+
+const proposal = { filesToChange: ["src/core/example.ts"], unifiedDiff: "--- a/src/core/example.ts\n+++ b/src/core/example.ts\n@@ -1 +1 @@\n-old\n+new\n" };
+const snapshotSha = "c".repeat(40);
+const projectFiles = [
+  { path: "package.json", content: '{"name":"jarvis","version":"1.0.0"}' },
+  { path: "package-lock.json", content: '{"lockfileVersion":3}' },
+];
+
+function harness(overrides: Record<string, any> = {}) {
+  const response: any = {
+    statusCode: 200, body: undefined,
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: unknown) { this.body = body; return this; },
+  };
+  const calls: any = { snapshot: 0, build: 0, buildArgs: undefined };
+  const handler = createSelfImprovementSandboxPlanHandler({
+    getConfiguredRef: () => "feature/reviewed",
+    fetchSnapshot: async () => {
+      calls.snapshot++;
+      if (overrides.fetchError) throw new Error("snapshot unavailable");
+      return { ref: snapshotSha, files: [{ path: "src/core/example.ts", content: "export const old = true;\n" }, ...projectFiles] };
+    },
+    validateProposal: overrides.validateProposal ?? (() => true),
+    validateProjectSnapshot: overrides.validateProjectSnapshot ?? (() => ({ valid: true, errors: [] })),
+    buildPlan: (input: any) => {
+      calls.build++; calls.buildArgs = input;
+      if (overrides.invalidPlan) return { plan: { valid: false, errors: ["invalid"], planHash: "", request: null } };
+      return { plan: { valid: true, errors: [], planHash: "d".repeat(64), request: {
+        commands: input.commands, timeoutSeconds: input.timeoutSeconds, networkPolicy: "deny-all",
+        inputPaths: ["package.json", "package-lock.json", "src/core/example.ts"],
+      } } };
+    },
+  });
+  const req = { body: { proposal } } as unknown as Request;
+  return { handler, req, response, calls };
+}
+
+test("returns a review-only plan bound to the immutable snapshot SHA", async () => {
+  const h = harness();
+  await h.handler(h.req, h.response as Response);
+  assert.equal(h.response.statusCode, 200);
+  assert.equal(h.response.body.sourceRef, snapshotSha);
+  assert.equal(h.response.body.planHash, "d".repeat(64));
+  assert.equal(h.response.body.approved, false);
+  assert.equal(h.response.body.executionEnabled, false);
+  assert.equal(h.response.body.sandboxCreated, false);
+  assert.equal(h.response.body.commandsExecuted, false);
+  assert.equal(h.response.body.filesModified, false);
+  assert.equal(h.calls.snapshot, 1);
+  assert.equal(h.calls.build, 1);
+  assert.equal(h.calls.buildArgs.sourceRef, snapshotSha);
+});
+
+test("rejects an unset or malformed source ref before fetching", async () => {
+  for (const ref of ["", "../main", "/main", "main/"]) {
+    const h = harness();
+    const handler = createSelfImprovementSandboxPlanHandler({
+      getConfiguredRef: () => ref,
+      fetchSnapshot: async () => { throw new Error("must not fetch"); },
+    });
+    await handler(h.req, h.response as Response);
+    assert.equal(h.response.statusCode, 503);
+    assert.equal(h.response.body.executionEnabled, false);
+  }
+});
+
+test("rejects malformed proposals before fetching source", async () => {
+  const h = harness({ validateProposal: () => false });
+  await h.handler(h.req, h.response as Response);
+  assert.equal(h.response.statusCode, 400);
+  assert.equal(h.calls.snapshot, 0);
+});
+
+test("rejects oversized source snapshots before building a plan", async () => {
+  const h = harness();
+  const handler = createSelfImprovementSandboxPlanHandler({
+    getConfiguredRef: () => "main", validateProposal: () => true,
+    fetchSnapshot: async () => ({ ref: snapshotSha, files: [
+      { path: "src/core/example.ts", content: "x".repeat(50001) }, ...projectFiles,
+    ] }),
+    validateProjectSnapshot: () => ({ valid: true, errors: [] }),
+    buildPlan: () => { throw new Error("must not build"); },
+  });
+  await handler(h.req, h.response as Response);
+  assert.equal(h.response.statusCode, 413);
+  assert.equal(h.response.body.executionEnabled, false);
+});
+
+test("rejects invalid project snapshots before building a plan", async () => {
+  const h = harness({ validateProjectSnapshot: () => ({ valid: false, errors: ["bad lockfile"] }) });
+  await h.handler(h.req, h.response as Response);
+  assert.equal(h.response.statusCode, 413);
+  assert.match(h.response.body.error, /bad lockfile/);
+  assert.equal(h.calls.build, 0);
+});
+
+test("fails closed when the pinned snapshot fetch fails", async () => {
+  const h = harness({ fetchError: true });
+  await h.handler(h.req, h.response as Response);
+  assert.equal(h.response.statusCode, 400);
+  assert.equal(h.response.body.executionEnabled, false);
+  assert.equal(h.calls.build, 0);
+});
+
+test("does not expose an invalid plan as reviewable", async () => {
+  const h = harness({ invalidPlan: true });
+  await h.handler(h.req, h.response as Response);
+  assert.equal(h.response.statusCode, 400);
+  assert.equal(h.response.body.executionEnabled, false);
+});
