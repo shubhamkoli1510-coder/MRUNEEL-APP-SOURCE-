@@ -38,6 +38,29 @@ function mockDriver(overrides: Partial<SandboxLifecycleDriver> = {}) {
   return { driver, calls };
 }
 
+
+test("uses Render's 60-second minimum runtime while preserving the shorter command deadline", async () => {
+  const { plan, policy } = approvedPlan(1);
+  let sandboxRuntimeTimeout = 0;
+  let command = "";
+  const { driver } = mockDriver({
+    create: async (input) => {
+      sandboxRuntimeTimeout = input.timeoutSeconds;
+      return { id: "sbx-runtime-minimum" };
+    },
+    exec: async (_id, receivedCommand) => {
+      command = receivedCommand;
+      return (async function* () {
+        yield { type: "exit", exit_code: 0 } as const;
+      })();
+    },
+  });
+  const result = await runApprovedSandboxPlan({ plan, policy, driver });
+  assert.equal(result.status, "completed");
+  assert.equal(sandboxRuntimeTimeout, 60);
+  assert.match(command, /^timeout -k 2 1 bash -lc /);
+});
+
 test("refuses execution while the lifecycle policy keeps execution disabled", async () => {
   const input = {
     commands: ["npm run test:sandbox-policy"],
