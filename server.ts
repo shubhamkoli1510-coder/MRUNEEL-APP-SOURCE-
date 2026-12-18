@@ -415,7 +415,7 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
         !(pathValue.startsWith('src/') || pathValue.startsWith('android/app/src/') || pathValue === 'package.json' || pathValue === 'server.ts')) {
         throw new Error('Path is outside the allowed source-file list.');
       }
-      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, {
+      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(snapshotSha)}`, {
         headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
         signal: AbortSignal.timeout(15000),
       });
@@ -519,6 +519,22 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
   const paths = proposal.filesToChange;
 
   try {
+    // Resolve a mutable branch/tag once, then fetch every file by immutable commit SHA.
+    const commitResponse = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/commits/${encodeURIComponent(ref)}`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!commitResponse.ok) {
+      res.status(502).json({ error: 'Unable to resolve the configured coding source ref to an immutable commit.', readOnly: true, executionEnabled: false });
+      return;
+    }
+    const commitData: unknown = await commitResponse.json();
+    const snapshotSha = (commitData as { sha?: unknown })?.sha;
+    if (typeof snapshotSha !== 'string' || !/^[a-f0-9]{40}$/i.test(snapshotSha)) {
+      res.status(502).json({ error: 'GitHub returned an invalid immutable source commit SHA.', readOnly: true, executionEnabled: false });
+      return;
+    }
+
     const fetchRepoFile = async (pathValue: string, maxCharacters: number) => {
       const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, {
         headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
@@ -553,7 +569,7 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
       commands: ['npm run test', 'npm run lint', 'npm run build'],
       timeoutSeconds: 600,
       repository: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
-      sourceRef: ref,
+      sourceRef: snapshotSha,
     });
     if (!built.plan.valid || !built.plan.planHash || !built.plan.request) {
       res.status(400).json({ error: built.plan.errors.join(' '), executionEnabled: false, readOnly: true });
@@ -569,7 +585,7 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
       timeoutSeconds: built.plan.request.timeoutSeconds,
       networkPolicy: built.plan.request.networkPolicy,
       inputPaths: built.plan.request.inputPaths,
-      sourceRef: ref,
+      sourceRef: snapshotSha,
       repo: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
       readOnly: true,
       executionEnabled: false,
