@@ -18,6 +18,8 @@ export interface SandboxExecutionPlanInput {
   approvedPlanHash?: string;
   /** Repository and immutable branch/commit identity used to fetch these snapshots. */
   sourceIdentity?: { repository: string; ref: string };
+  /** Hash of the complete immutable repository manifest, when one is attached. */
+  snapshotManifestSha256?: string;
 }
 
 export interface SandboxExecutionPlan {
@@ -26,6 +28,7 @@ export interface SandboxExecutionPlan {
   executionEnabled: false;
   status: "invalid" | "review-required" | "approved-plan-only";
   planHash: string | null;
+  snapshotManifestSha256: string | null;
   errors: string[];
   request: SandboxJobRequest | null;
   files: SandboxInputFile[];
@@ -86,6 +89,11 @@ export function buildSandboxExecutionPlan(
   }
 
   const sourceIdentity = input.sourceIdentity;
+  const snapshotManifestSha256 = input.snapshotManifestSha256;
+  if (snapshotManifestSha256 !== undefined && !/^[a-f0-9]{64}$/i.test(snapshotManifestSha256)) {
+    errors.push("Sandbox snapshot manifest hash must be a SHA-256 digest.");
+  }
+
   if (sourceIdentity !== undefined && (
     !sourceIdentity || typeof sourceIdentity.repository !== "string" || !sourceIdentity.repository.trim() ||
     typeof sourceIdentity.ref !== "string" || !sourceIdentity.ref.trim() ||
@@ -111,6 +119,7 @@ export function buildSandboxExecutionPlan(
       executionEnabled: false,
       status: "invalid",
       planHash: null,
+      snapshotManifestSha256: null,
       errors: [...new Set(errors)],
       request: null,
       files: [],
@@ -125,6 +134,7 @@ export function buildSandboxExecutionPlan(
     timeoutSeconds: requestResult.request.timeoutSeconds,
     networkPolicy: requestResult.request.networkPolicy,
     sourceIdentity: sourceIdentity ? { repository: sourceIdentity.repository, ref: sourceIdentity.ref } : null,
+    snapshotManifestSha256: snapshotManifestSha256 ?? null,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
   });
   const planHash = createHash("sha256").update(canonicalPlan).digest("hex");
@@ -138,6 +148,7 @@ export function buildSandboxExecutionPlan(
     executionEnabled: false,
     status: approved ? "approved-plan-only" : "review-required",
     planHash,
+    snapshotManifestSha256: snapshotManifestSha256 ?? null,
     errors: [],
     request: requestResult.request,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
