@@ -200,12 +200,13 @@ export async function fetchImmutableGitRepositorySnapshot(
       const index = cursor++;
       if (index >= selected.length) return;
       const entry = selected[index];
+      const rawPath = entry.path.split("/").map(encodeURIComponent).join("/");
       const response = await fetchImpl(
-        "https://api.github.com/repos/" + repoPath + "/git/blobs/" + encodeURIComponent(entry.sha),
+        "https://raw.githubusercontent.com/" + repoPath + "/" + encodeURIComponent(commitSha) + "/" + rawPath,
         {
           headers: {
-            ...apiHeaders(options.token),
-            Accept: "application/vnd.github.raw",
+            "User-Agent": "JARVIS-Full-Project-Snapshot",
+            ...(options.token?.trim() ? { Authorization: "Bearer " + options.token.trim() } : {}),
           },
           signal: AbortSignal.timeout(20_000),
         },
