@@ -66,6 +66,11 @@ export interface SelfImprovementReport {
 }
 
 const MAX_FILES = 5;
+const MAX_FINDINGS = 25;
+const MAX_FINDING_ID_CHARS = 100;
+const MAX_FINDING_TITLE_CHARS = 300;
+const MAX_FINDING_EVIDENCE_CHARS = 4_000;
+const MAX_SOURCE_PATH_CHARS = 240;
 const MAX_SOURCE_CHARS = 50_000;
 const MAX_REVISIONS = 2;
 const PLAN_HASH_PATTERN = /^[a-f0-9]{64}$/;
@@ -103,12 +108,23 @@ export class SelfImprovementEngine {
       return { status: "healthy", findingsScanned: 0, proposals: [] };
     }
 
+    // Bound work per run so a faulty diagnostics adapter cannot trigger an
+    // unbounded sequence of AI proposal requests.
+    const boundedFindings = findings.slice(0, MAX_FINDINGS);
     const proposals: SelfImprovementProposal[] = [];
-    for (const finding of findings) {
-      if (!finding || !finding.id?.trim() || !finding.title?.trim() ||
-          !finding.evidence?.trim() || !Array.isArray(finding.affectedFiles) ||
+    for (const finding of boundedFindings) {
+      if (!finding || typeof finding !== "object" ||
+          typeof finding.id !== "string" || !finding.id.trim() ||
+          finding.id.length > MAX_FINDING_ID_CHARS ||
+          typeof finding.title !== "string" || !finding.title.trim() ||
+          finding.title.length > MAX_FINDING_TITLE_CHARS ||
+          !["low", "medium", "high", "critical"].includes(finding.severity) ||
+          typeof finding.evidence !== "string" || !finding.evidence.trim() ||
+          finding.evidence.length > MAX_FINDING_EVIDENCE_CHARS ||
+          !Array.isArray(finding.affectedFiles) ||
           finding.affectedFiles.length === 0 || finding.affectedFiles.length > MAX_FILES ||
-          finding.affectedFiles.some(path => !validSourcePath(path))) {
+          finding.affectedFiles.some(path => typeof path !== "string" ||
+            path.length > MAX_SOURCE_PATH_CHARS || !validSourcePath(path))) {
         proposals.push({
           finding,
           status: "blocked",
@@ -196,7 +212,7 @@ export class SelfImprovementEngine {
       item.status === "awaiting_approval");
     return {
       status: ready ? "proposals_ready" : "attention_required",
-      findingsScanned: findings.length,
+      findingsScanned: boundedFindings.length,
       proposals,
     };
   }
