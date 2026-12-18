@@ -64,7 +64,7 @@ export function createSandboxSnapshotManifest(
     }
     const actualSha256 = createHash("sha256").update(file.bytes).digest("hex");
     const actualGitSha = createHash("sha1")
-      .update("blob " + file.byteLength + "\\0", "utf8")
+      .update("blob " + file.byteLength + "\0", "utf8")
       .update(file.bytes)
       .digest("hex");
     if (actualSha256 !== file.sha256 || actualGitSha !== file.gitBlobSha) {
