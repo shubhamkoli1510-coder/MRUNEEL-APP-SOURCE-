@@ -201,6 +201,7 @@ test("uses the complete immutable repository snapshot and binds its manifest int
       return { appliedFiles: [], snapshotManifest: input.snapshotManifest, dependencyBootstrapPlan: { dependencyFingerprint: "e".repeat(64), command: "npm ci", networkPolicy: { type: "allow-list", rules: [{ domain: "registry.npmjs.org" }] } } as any, plan: {
         valid: true, approved: false, executionEnabled: false, status: "review-required",
         planHash: "d".repeat(64), snapshotManifestSha256: input.snapshotManifest?.manifestSha256,
+        dependencyPlanHash: "f".repeat(64),
         errors: [], request: { commands: input.commands, timeoutSeconds: input.timeoutSeconds,
           networkPolicy: "deny-all", inputPaths: ["package.json", "package-lock.json", "src/core/example.ts"] },
       } as any };
@@ -214,6 +215,7 @@ test("uses the complete immutable repository snapshot and binds its manifest int
   assert.equal(receivedBuildInput.sourceFiles[0].content, "export const old = true;\n");
   assert.equal(response.body.snapshotManifestSha256, receivedBuildInput.snapshotManifest.manifestSha256);
   assert.equal(response.body.snapshotFileCount, 4);
+  assert.equal(response.body.dependencyPlanHash, "f".repeat(64));
   assert.equal(response.body.dependencyFingerprint, "e".repeat(64));
   assert.equal(response.body.dependencyBootstrapNetworkPolicy.rules[0].domain, "registry.npmjs.org");
   assert.equal(response.body.executionEnabled, false);
