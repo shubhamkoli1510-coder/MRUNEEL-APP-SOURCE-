@@ -140,6 +140,49 @@ test("terminates and fails closed when output exceeds cap", async () => {
   assert.ok(calls.includes("terminate"));
 });
 
+
+test("aborts a stalled upload and terminates the sandbox", async () => {
+  const { plan, policy: basePolicy } = approvedPlan();
+  const policy = { ...basePolicy, limits: { ...basePolicy.limits, operationTimeoutSeconds: 1 } };
+  let observedSignal: AbortSignal | undefined;
+  const { driver, calls } = mockDriver({
+    upload: async (_id, _path, _data, options) => {
+      calls.push("upload-stalled");
+      observedSignal = options.signal;
+      return new Promise((_, reject) => {
+        options.signal.addEventListener("abort", () => reject(new Error("upload aborted")), { once: true });
+      });
+    },
+  });
+  const result = await runApprovedSandboxPlan({ plan, policy, driver });
+  assert.equal(result.status, "failed");
+  assert.match(result.error ?? "", /timed out/i);
+  assert.equal(observedSignal?.aborted, true);
+  assert.equal(result.cleanup, "terminated");
+  assert.ok(calls.includes("terminate"));
+});
+
+test("aborts a stalled command stream and terminates the sandbox", async () => {
+  const { plan, policy: basePolicy } = approvedPlan();
+  const policy = { ...basePolicy, limits: { ...basePolicy.limits, operationTimeoutSeconds: 1 } };
+  let observedSignal: AbortSignal | undefined;
+  const { driver, calls } = mockDriver({
+    exec: async (_id, _command, signal) => {
+      calls.push("exec-stalled");
+      observedSignal = signal;
+      return new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("stream aborted")), { once: true });
+      });
+    },
+  });
+  const result = await runApprovedSandboxPlan({ plan, policy, driver });
+  assert.equal(result.status, "failed");
+  assert.match(result.error ?? "", /timed out/i);
+  assert.equal(observedSignal?.aborted, true);
+  assert.equal(result.cleanup, "terminated");
+  assert.ok(calls.includes("terminate"));
+});
+
 test("reports cleanup uncertainty without claiming success", async () => {
   const { plan, policy } = approvedPlan();
   const { driver } = mockDriver({
