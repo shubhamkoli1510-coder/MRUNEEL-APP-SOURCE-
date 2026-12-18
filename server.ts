@@ -471,7 +471,7 @@ app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => 
     const snapshot = await fetchImmutableGitSnapshot(
       'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
       ref,
-      (requested as string[]).map(pathValue => ({ path: pathValue, maxCharacters: 200_000 })),
+      (requested as string[]).map(pathValue => ({ path: pathValue, maxBytes: 200_000 })),
     );
     const files = snapshot.files;
     const checked = validateCodingProjectSnapshot(requested, files);
