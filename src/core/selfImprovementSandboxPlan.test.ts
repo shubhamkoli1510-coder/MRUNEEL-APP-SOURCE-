@@ -54,6 +54,7 @@ test("binds the full repository snapshot to the proposal plan and requires its p
   const rawFiles = [
     { path: "package.json", bytes: new TextEncoder().encode('{"scripts":{"test:example":"tsx --test src/core/example.test.ts"}}') },
     { path: "package-lock.json", bytes: new TextEncoder().encode('{"lockfileVersion":3}') },
+    { path: "src/core/example.ts", bytes: new TextEncoder().encode("export const value = 1;") },
   ].map(file => ({
     ...file,
     byteLength: file.bytes.byteLength,
