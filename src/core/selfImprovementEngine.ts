@@ -135,9 +135,11 @@ export class SelfImprovementEngine {
         continue;
       }
 
-      const sourceChars = sourceFiles.reduce((sum, file) => sum + file.content.length, 0);
-      if (sourceFiles.length !== paths.length ||
-          sourceFiles.some(file => !paths.includes(file.path) || !file.content.trim()) ||
+      const sourceChars = sourceFiles.reduce((sum, file) =>
+        sum + (file && typeof file.content === "string" ? file.content.length : 0), 0);
+      if (!Array.isArray(sourceFiles) || sourceFiles.length !== paths.length ||
+          sourceFiles.some((file, index) => !file || file.path !== paths[index] ||
+            typeof file.content !== "string" || !file.content.trim()) ||
           sourceChars > MAX_SOURCE_CHARS) {
         proposals.push({
           finding,
