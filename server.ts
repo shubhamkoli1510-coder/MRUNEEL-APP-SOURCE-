@@ -7,7 +7,7 @@ import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
-import { resolveImmutableGitRef } from './src/core/resolveImmutableGitRef';
+import { fetchImmutableGitSnapshot } from './src/core/immutableGitSnapshot';
 import { CODING_PROJECT_SNAPSHOT_PATHS, validateCodingProjectSnapshot } from './src/core/codingProjectSnapshotPolicy';
 import { consumeRateLimitWindow } from './src/core/boundedRateLimit';
 
@@ -466,25 +466,21 @@ app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => 
   }
 
   try {
-    const snapshotSha = await resolveImmutableGitRef('shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref);
-    const files: Array<{ path: string; content: string }> = [];
-    for (const pathValue of requested as string[]) {
-      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue}?ref=${encodeURIComponent(snapshotSha)}`, {
-        headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!response.ok) {
-        res.status(response.status === 404 ? 404 : 502).json({ error: `Unable to retrieve project snapshot file ${pathValue} from pinned ref.`, readOnly: true });
-        return;
-      }
-      const content = await response.text();
-      files.push({ path: pathValue, content });
-    }
+    // Read each allowlisted file as a bounded stream; never buffer an untrusted
+    // GitHub response with response.text() before enforcing the size limit.
+    const snapshot = await fetchImmutableGitSnapshot(
+      'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
+      ref,
+      (requested as string[]).map(pathValue => ({ path: pathValue, maxCharacters: 200_000 })),
+    );
+    const files = snapshot.files;
     const checked = validateCodingProjectSnapshot(requested, files);
     if (!checked.valid) { res.status(413).json({ error: checked.errors.join(' '), readOnly: true }); return; }
-    res.json({ files, repo: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref: snapshotSha, readOnly: true, exactSnapshot: true });
+    res.json({ files, repo: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref: snapshot.ref, readOnly: true, exactSnapshot: true });
   } catch (error) {
-    res.status(502).json({ error: error instanceof Error ? error.message : 'Project snapshot read failed.', readOnly: true });
+    const message = error instanceof Error ? error.message : 'Project snapshot read failed.';
+    const tooLarge = /exceeds its review size limit|exceeds 200000 characters|exceeds 250000 characters/i.test(message);
+    res.status(tooLarge ? 413 : 502).json({ error: message, readOnly: true });
   }
 });
 
