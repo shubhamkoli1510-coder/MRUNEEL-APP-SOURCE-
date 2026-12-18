@@ -62,7 +62,9 @@ test("maps lifecycle driver operations to Render SDK v1.9.0 without eager calls"
   assert.deepEqual(calls, []);
 
   assert.deepEqual(await driver.create({
-    timeoutSeconds: 30,
+    timeoutSeconds: 60,
+    idleTimeoutSeconds: 300,
+    plan: "1c-2g",
     networkPolicy: { type: "deny-all" },
   }), { id: "sbx-mock" });
   const waitController = new AbortController();
@@ -80,7 +82,9 @@ test("maps lifecycle driver operations to Render SDK v1.9.0 without eager calls"
   assert.deepEqual(calls[2][4], { signal: uploadController.signal });
   assert.equal(calls[3][3], execController.signal);
   assert.deepEqual(calls[0][1], {
-    timeoutSeconds: 30,
+    timeoutSeconds: 60,
+    idleTimeoutSeconds: 300,
+    plan: "1c-2g",
     networkPolicy: { type: "deny-all" },
     wait: false,
   });
