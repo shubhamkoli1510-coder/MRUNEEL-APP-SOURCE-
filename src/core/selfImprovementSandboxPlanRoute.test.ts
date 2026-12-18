@@ -57,17 +57,29 @@ test("returns a review-only plan bound to the immutable snapshot SHA", async () 
   assert.equal(h.calls.buildArgs.sourceRef, snapshotSha);
 });
 
-test("rejects an unset or malformed source ref before fetching", async () => {
-  for (const ref of ["", "../main", "/main", "main/"]) {
+test("rejects missing or malformed proposal source SHA before fetching", async () => {
+  for (const sourceRef of ["", "../main", "main", "a".repeat(39)]) {
     const h = harness();
-    const handler = createSelfImprovementSandboxPlanHandler({
-      getConfiguredRef: () => ref,
-      fetchSnapshot: async () => { throw new Error("must not fetch"); },
-    });
-    await handler(h.req, h.response as Response);
-    assert.equal(h.response.statusCode, 503);
+    h.req.body.sourceRef = sourceRef;
+    await h.handler(h.req, h.response as Response);
+    assert.equal(h.response.statusCode, 400);
     assert.equal(h.response.body.executionEnabled, false);
+    assert.equal(h.calls.snapshot, 0);
   }
+});
+
+test("rejects a snapshot provider that resolves a different commit SHA", async () => {
+  const h = harness();
+  const handler = createSelfImprovementSandboxPlanHandler({
+    fetchSnapshot: async () => ({ ref: "e".repeat(40), files: [
+      { path: "src/core/example.ts", content: "export const old = true;\\n" }, ...projectFiles,
+    ] }),
+    validateProposal: alwaysValidProposal,
+    buildPlan: () => { throw new Error("must not build"); },
+  });
+  await handler(h.req, h.response as Response);
+  assert.equal(h.response.statusCode, 502);
+  assert.equal(h.response.body.executionEnabled, false);
 });
 
 test("rejects malformed proposals before fetching source", async () => {
@@ -118,7 +130,6 @@ test("does not expose an invalid plan as reviewable", async () => {
 test("rejects a snapshot that is not pinned to a full immutable commit SHA", async () => {
   const h = harness();
   const handler = createSelfImprovementSandboxPlanHandler({
-    getConfiguredRef: () => "main",
     fetchSnapshot: async () => ({ ref: "main", files: [
       { path: "src/core/example.ts", content: "export const old = true;\\n" }, ...projectFiles,
     ] }),
