@@ -97,3 +97,17 @@ test("rejects a source inventory hash that does not bind the complete file list"
     manifestSha256: "f".repeat(64),
   }), /manifest hash does not match/);
 });
+
+test("rejects unapproved Android paths and protected files", () => {
+  const base = [
+    file("package.json", new TextEncoder().encode("{}")),
+    file("package-lock.json", new TextEncoder().encode('{"lockfileVersion":3}')),
+  ];
+  for (const unsafe of [
+    file("android/app/release/signing.keystore", new Uint8Array([1, 2])),
+    file("public/.env.production", new TextEncoder().encode("SECRET=x")),
+    file("android/unexpected.gradle", new TextEncoder().encode("unsafe")),
+  ]) {
+    assert.throws(() => createSandboxSnapshotManifest(snapshot([...base, unsafe])), /unsafe file path/);
+  }
+});
