@@ -43,11 +43,16 @@ interface SnapshotOptions {
 const ROOT_FILES = new Set([
   "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts",
   "index.html", "server.ts", "capacitor.config.ts", "postcss.config.js",
-  "tailwind.config.ts", "eslint.config.js",
+  "tailwind.config.ts", "tailwind.config.js", "eslint.config.js",
+  "tsconfig.app.json", "tsconfig.node.json", "tsconfig.test.json", "vitest.config.ts",
+  "vitest.workspace.ts", "jest.config.ts", "jest.config.js", "babel.config.js",
+  "metro.config.js", "playwright.config.ts", "components.json", "build.gradle",
+  "settings.gradle", "build.gradle.kts", "settings.gradle.kts",
 ]);
 const ANDROID_FILES = new Set([
   "android/build.gradle", "android/settings.gradle", "android/gradle.properties",
-  "android/app/build.gradle", "android/app/proguard-rules.pro",
+  "android/build.gradle.kts", "android/settings.gradle.kts",
+  "android/app/build.gradle", "android/app/build.gradle.kts", "android/app/proguard-rules.pro",
   "android/variables.gradle", "android/gradlew", "android/gradlew.bat",
 ]);
 
