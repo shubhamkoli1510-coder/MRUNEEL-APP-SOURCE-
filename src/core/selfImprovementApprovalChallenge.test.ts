@@ -60,8 +60,8 @@ test("rejects cross-user, altered-token, expired and replayed challenges", async
   const store = new MemoryAtomicStore();
   const challenge = await createSelfImprovementApproval(valid, store, 1000);
   await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, userId: "223e4567-e89b-12d3-a456-426614174000" }, store, 2000));
-  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, token: challenge.token + "x" }, store, 2000));
-  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, token: "short" }, store, 2000));
+  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, userId, token: challenge.token + "x" }, store, 2000));
+  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, userId, token: "short" }, store, 2000));
   await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, userId }, store, challenge.expiresAt));
   const next = await createSelfImprovementApproval(valid, store, 1000);
   await consumeSelfImprovementApproval({ ...next, userId }, store, 2000);
