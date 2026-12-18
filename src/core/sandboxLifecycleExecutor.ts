@@ -8,6 +8,8 @@ export type SandboxExecEvent =
 export interface SandboxLifecycleDriver {
   create(input: {
     timeoutSeconds: number;
+    idleTimeoutSeconds: 300;
+    plan: "1c-2g";
     networkPolicy: { type: "deny-all" };
   }): Promise<{ id: string }>;
   waitUntilRunning(id: string, options: { timeoutMs: number; signal: AbortSignal }): Promise<unknown>;
@@ -102,6 +104,8 @@ export async function runApprovedSandboxPlan(
     const sandboxRuntimeTimeoutSeconds = Math.max(60, plan.request.timeoutSeconds);
     const sandbox = await driver.create({
       timeoutSeconds: sandboxRuntimeTimeoutSeconds,
+      idleTimeoutSeconds: 300,
+      plan: "1c-2g",
       networkPolicy: { type: "deny-all" },
     });
     if (!sandbox || typeof sandbox.id !== "string" || !sandbox.id.trim()) {
