@@ -35,7 +35,7 @@ import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
 import { createMemoryCommandStore, getApprovedLocalMemoryContext, handleMemoryCommand } from './core/memoryCommands';
 import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
 import { localBrainAdapter, type LocalBrainStatus } from './core/localBrainBridge';
-import { solveMathOrLogic } from './utils/localMathAndReasoning';
+import { selectBestMathTranscript, solveMathOrLogic } from './utils/localMathAndReasoning';
 import { getLocalGeneralKnowledge } from './utils/localGeneralKnowledge';
 import { postApiJson } from './utils/apiClient';
 import { runtimeDiagnostics } from './core/runtimeDiagnostics';
@@ -61,7 +61,7 @@ interface NativeWakeWordPlugin {
   listenForCommand(options: { language: string }): Promise<{ mode: 'on-device' | 'system-provider' }>;
   stopCommandListening(): Promise<void>;
   addListener(eventName: 'wakeWordDetected', listenerFunc: (event: { transcript: string }) => void): Promise<{ remove: () => Promise<void> }>;
-  addListener(eventName: 'commandResult', listenerFunc: (event: { transcript: string; isFinal: boolean }) => void): Promise<{ remove: () => Promise<void> }>;
+  addListener(eventName: 'commandResult', listenerFunc: (event: { transcript: string; transcripts?: string[]; isFinal: boolean }) => void): Promise<{ remove: () => Promise<void> }>;
   addListener(eventName: 'commandError', listenerFunc: (event: { message: string; code: number }) => void): Promise<{ remove: () => Promise<void> }>;
   addListener(eventName: 'commandEnd', listenerFunc: () => void): Promise<{ remove: () => Promise<void> }>;
 }
@@ -820,7 +820,8 @@ export default function App() {
             setInterimVoiceText(event.transcript);
             if (event.isFinal && event.transcript.trim()) {
               cleanup();
-              handleUserQuery(event.transcript.trim());
+              const selectedTranscript = selectBestMathTranscript(event.transcripts?.length ? event.transcripts : [event.transcript]);
+              handleUserQuery(selectedTranscript || event.transcript.trim());
             }
           }));
           subscriptions.push(await NativeWakeWord.addListener('commandError', event => {

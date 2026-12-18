@@ -18,6 +18,7 @@ on:
       - feature/jarvis-autonomous-agent-runtime-v1
   pull_request:
     branches:
+      - feature/jarvis-self-improvement-engine-v1
       - feature/mruneel-local-brain-port-current
       - feature/mruneel-safe-launchers-phase1
       - feature/mruneel-jarvis-parity-foundation-phase1
