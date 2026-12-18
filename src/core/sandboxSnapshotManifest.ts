@@ -24,7 +24,11 @@ function isAllowedSnapshotPath(path: string): boolean {
     ALLOWED_ANDROID_FILES.has(path) ||
     ["package.json", "package-lock.json", "tsconfig.json", "vite.config.ts",
       "index.html", "server.ts", "capacitor.config.ts", "postcss.config.js",
-      "tailwind.config.ts", "eslint.config.js"].includes(path);
+      "tailwind.config.ts", "tailwind.config.js", "eslint.config.js", "tsconfig.app.json",
+      "tsconfig.node.json", "tsconfig.test.json", "vitest.config.ts", "vitest.workspace.ts",
+      "jest.config.ts", "jest.config.js", "babel.config.js", "metro.config.js",
+      "playwright.config.ts", "components.json", "build.gradle", "settings.gradle",
+      "build.gradle.kts", "settings.gradle.kts"].includes(path);
 }
 
 export interface SandboxManifestFile {
