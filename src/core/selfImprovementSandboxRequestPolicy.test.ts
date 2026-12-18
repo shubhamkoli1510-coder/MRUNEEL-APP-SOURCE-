@@ -12,6 +12,7 @@ test("accepts a bounded proposal with unique source paths", () => {
 test("rejects missing, empty, or oversized proposal metadata", () => {
   assert.equal(validateSelfImprovementSandboxProposal(null), false);
   assert.equal(validateSelfImprovementSandboxProposal({ filesToChange: ["src/a.ts"], unifiedDiff: " " }), false);
+  assert.equal(validateSelfImprovementSandboxProposal({ filesToChange: ["src/a.ts"], unifiedDiff: "x".repeat(100_001) }), false);
   assert.equal(validateSelfImprovementSandboxProposal({
     filesToChange: Array.from({ length: 6 }, (_, i) => `src/file${i}.ts`),
     unifiedDiff: "diff",
