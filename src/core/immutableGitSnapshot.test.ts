@@ -20,9 +20,9 @@ test("resolves a mutable ref once and fetches every requested file at the same i
     return new Response("not found", { status: 404 });
   };
   const result = await fetchImmutableGitSnapshot("owner/repo", "feature/work", [
-    { path: "src/core/engine.ts", maxCharacters: 20000 },
-    { path: "package.json", maxCharacters: 200000 },
-    { path: "package-lock.json", maxCharacters: 200000 },
+    { path: "src/core/engine.ts", maxBytes: 20000 },
+    { path: "package.json", maxBytes: 200000 },
+    { path: "package-lock.json", maxBytes: 200000 },
   ], fakeFetch);
   assert.equal(resolutionCalls, 1);
   assert.equal(result.ref, sha);
@@ -36,8 +36,8 @@ test("rejects duplicate paths before resolving or fetching", async () => {
   let called = false;
   const fakeFetch: typeof fetch = async () => { called = true; return new Response("", { status: 200 }); };
   await assert.rejects(fetchImmutableGitSnapshot("owner/repo", "main", [
-    { path: "package.json", maxCharacters: 100 },
-    { path: "package.json", maxCharacters: 100 },
+    { path: "package.json", maxBytes: 100 },
+    { path: "package.json", maxBytes: 100 },
   ], fakeFetch), /Duplicate/);
   assert.equal(called, false);
 });
@@ -45,10 +45,10 @@ test("rejects duplicate paths before resolving or fetching", async () => {
 test("rejects missing, oversized, and failed source files", async () => {
   const shaResolver = async () => sha;
   await assert.rejects(fetchImmutableGitSnapshot("owner/repo", "main", [
-    { path: "a.ts", maxCharacters: 2 },
+    { path: "a.ts", maxBytes: 2 },
   ], async () => new Response("long", { status: 200 }), shaResolver), /exceeds/);
   await assert.rejects(fetchImmutableGitSnapshot("owner/repo", "main", [
-    { path: "a.ts", maxCharacters: 20 },
+    { path: "a.ts", maxBytes: 20 },
   ], async () => new Response("missing", { status: 404 }), shaResolver), /Unable to retrieve/);
 });
 
@@ -56,7 +56,7 @@ test("rejects missing, oversized, and failed source files", async () => {
 test("stops reading a source response as soon as its byte limit is exceeded", async () => {
   const shaResolver = async () => sha;
   await assert.rejects(fetchImmutableGitSnapshot("owner/repo", "main", [
-    { path: "a.ts", maxCharacters: 3 },
+    { path: "a.ts", maxBytes: 3 },
   ], async () => new Response(new ReadableStream({
     start(controller) {
       controller.enqueue(new TextEncoder().encode("1234"));
@@ -80,7 +80,7 @@ test("rejects an oversized declared content length before consuming the body", a
     },
   } as unknown as Response;
   await assert.rejects(fetchImmutableGitSnapshot("owner/repo", "main", [
-    { path: "a.ts", maxCharacters: 3 },
+    { path: "a.ts", maxBytes: 3 },
   ], async () => oversizedResponse, shaResolver), /exceeds its review size limit/);
   assert.equal(consumed, false);
 });
