@@ -125,6 +125,19 @@ test("validates only the explicitly approved exact plan and then awaits patch ap
   assert.equal(harness.validationCalls, 1);
 });
 
+test("rejects a copied or caller-forged prepared proposal object", async () => {
+  const harness = makeEngine();
+  const prepared = (await harness.engine.run()).proposals[0];
+  const forged = { ...prepared };
+  const validated = await harness.engine.validateApprovedProposal({
+    prepared: forged,
+    approvedPlanHash: "a".repeat(64),
+  });
+  assert.equal(validated.status, "blocked");
+  assert.match(validated.errors[0], /complete, unchanged proposal/);
+  assert.equal(harness.validationCalls, 0);
+});
+
 test("blocks a sandbox result whose plan hash differs from the approved hash", async () => {
   const harness = makeEngine({
     validation: { ...safeValidation, planHash: "b".repeat(64) },
