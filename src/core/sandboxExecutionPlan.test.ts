@@ -99,3 +99,24 @@ test("rejects empty and duplicate source files", () => {
     files: [valid.files[0], valid.files[0]],
   }).valid, false);
 });
+
+test("binds approval to the complete immutable source manifest hash", () => {
+  const snapshotHash = "d".repeat(64);
+  const first = buildSandboxExecutionPlan({ ...valid, snapshotManifestSha256: snapshotHash });
+  const approved = buildSandboxExecutionPlan({
+    ...valid, snapshotManifestSha256: snapshotHash, approvedPlanHash: first.planHash ?? undefined,
+  });
+  const changedSnapshot = buildSandboxExecutionPlan({
+    ...valid, snapshotManifestSha256: "e".repeat(64), approvedPlanHash: first.planHash ?? undefined,
+  });
+  assert.equal(first.snapshotManifestSha256, snapshotHash);
+  assert.equal(approved.approved, true);
+  assert.equal(changedSnapshot.approved, false);
+  assert.equal(changedSnapshot.executionEnabled, false);
+});
+
+test("rejects malformed full source manifest hashes", () => {
+  const result = buildSandboxExecutionPlan({ ...valid, snapshotManifestSha256: "not-a-sha256" });
+  assert.equal(result.valid, false);
+  assert.equal(result.snapshotManifestSha256, null);
+});
