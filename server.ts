@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
+import { validateCodingProjectSnapshot, CODING_PROJECT_SNAPSHOT_PATHS } from './src/core/codingProjectSnapshotPolicy';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 
 dotenv.config();
@@ -429,6 +430,50 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
     res.json({files,repo:'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',ref,readOnly:true});
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Repository read failed.' });
+  }
+});
+
+
+// Read-only, exact project configuration snapshot for content-bound sandbox planning.
+// This route never executes dependency installation, tests, or repository writes.
+const codingProjectSnapshotWindows = new Map<string, number[]>();
+app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => {
+  const ip = req.ip || 'unknown';
+  const now = Date.now();
+  const recent = (codingProjectSnapshotWindows.get(ip) || []).filter(time => now - time < 60 * 1000);
+  if (recent.length >= 5) { res.status(429).json({ error: 'Project snapshot read limit reached. Wait one minute.' }); return; }
+  recent.push(now); codingProjectSnapshotWindows.set(ip, recent);
+
+  const requested = req.body?.paths ?? ['package.json', 'package-lock.json'];
+  const validation = validateCodingProjectSnapshot(requested, []);
+  if (!validation.valid) { res.status(400).json({ error: validation.errors.join(' ') }); return; }
+
+  const ref = (process.env.MRUNEEL_CODING_REPO_REF || '').trim();
+  if (!ref || ref.length > 120 || !/^[A-Za-z0-9._/-]+$/.test(ref) ||
+      ref.startsWith('/') || ref.endsWith('/') || ref.split('/').some(part => !part || part === '.' || part === '..')) {
+    res.status(503).json({ error: 'Coding source ref is not explicitly configured.', readOnly: true });
+    return;
+  }
+
+  try {
+    const files: Array<{ path: string; content: string }> = [];
+    for (const pathValue of requested as string[]) {
+      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue}?ref=${encodeURIComponent(ref)}`, {
+        headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) {
+        res.status(response.status === 404 ? 404 : 502).json({ error: `Unable to retrieve project snapshot file ${pathValue} from pinned ref.`, readOnly: true });
+        return;
+      }
+      const content = await response.text();
+      files.push({ path: pathValue, content });
+    }
+    const checked = validateCodingProjectSnapshot(requested, files);
+    if (!checked.valid) { res.status(413).json({ error: checked.errors.join(' '), readOnly: true }); return; }
+    res.json({ files, repo: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref, readOnly: true, exactSnapshot: true });
+  } catch (error) {
+    res.status(502).json({ error: error instanceof Error ? error.message : 'Project snapshot read failed.', readOnly: true });
   }
 });
 
