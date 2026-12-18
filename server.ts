@@ -499,9 +499,7 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response, next: N
   }
   recent.push(now);
   codingSandboxPlanWindows.set(ip, recent);
-  return createSelfImprovementSandboxPlanHandler({
-    getConfiguredRef: () => process.env.MRUNEEL_CODING_REPO_REF || '',
-  })(req, res, next);
+  return createSelfImprovementSandboxPlanHandler({})(req, res, next);
 });
 
 // Autonomous Coding Lab: generate a reviewable proposal only.
