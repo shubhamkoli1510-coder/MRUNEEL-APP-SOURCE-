@@ -47,3 +47,29 @@ test("rejects missing lockfile and unsafe commands", () => {
   });
   assert.equal(unsafe.plan.valid, false);
 });
+
+test("binds the full repository snapshot to the proposal plan and requires its pinned commit", () => {
+  const snapshotManifest = {
+    repository: "owner/repo",
+    commitSha: "a".repeat(40),
+    treeSha: "b".repeat(40),
+    files: [],
+    totalBytes: 0,
+    sourceManifestSha256: "c".repeat(64),
+    manifestSha256: "d".repeat(64),
+  };
+  const result = buildSelfImprovementSandboxPlan({
+    proposal, sourceFiles, projectFiles,
+    commands: ["npm run test:example"], timeoutSeconds: 120,
+    repository: "owner/repo", sourceRef: "a".repeat(40), snapshotManifest,
+  });
+  assert.equal(result.plan.valid, true, result.plan.errors.join("; "));
+  assert.equal(result.plan.snapshotManifestSha256, snapshotManifest.manifestSha256);
+  assert.equal(result.plan.executionEnabled, false);
+
+  assert.throws(() => buildSelfImprovementSandboxPlan({
+    proposal, sourceFiles, projectFiles,
+    commands: ["npm run test:example"], timeoutSeconds: 120,
+    repository: "owner/repo", sourceRef: "branch-name", snapshotManifest,
+  }), /pinned commit/);
+});
