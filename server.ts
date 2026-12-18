@@ -415,7 +415,7 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
         !(pathValue.startsWith('src/') || pathValue.startsWith('android/app/src/') || pathValue === 'package.json' || pathValue === 'server.ts')) {
         throw new Error('Path is outside the allowed source-file list.');
       }
-      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(snapshotSha)}`, {
+      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, {
         headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
         signal: AbortSignal.timeout(15000),
       });
@@ -536,7 +536,7 @@ app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
     }
 
     const fetchRepoFile = async (pathValue: string, maxCharacters: number) => {
-      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, {
+      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(snapshotSha)}`, {
         headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
         signal: AbortSignal.timeout(15000),
       });
