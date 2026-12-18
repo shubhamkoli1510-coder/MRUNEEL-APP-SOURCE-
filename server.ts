@@ -8,6 +8,7 @@ import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
 import { fetchImmutableGitSnapshot } from './src/core/immutableGitSnapshot';
+import { resolveImmutableGitRef } from './src/core/resolveImmutableGitRef';
 import { CODING_PROJECT_SNAPSHOT_PATHS, validateCodingProjectSnapshot } from './src/core/codingProjectSnapshotPolicy';
 import { consumeRateLimitWindow } from './src/core/boundedRateLimit';
 
