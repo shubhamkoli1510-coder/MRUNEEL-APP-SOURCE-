@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
 import { validateCodingProjectSnapshot, CODING_PROJECT_SNAPSHOT_PATHS } from './src/core/codingProjectSnapshotPolicy';
+import { buildSelfImprovementSandboxPlan } from './src/core/selfImprovementSandboxPlan';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 
 dotenv.config();
@@ -480,6 +481,112 @@ app.post('/api/coding/project-snapshot', async (req: Request, res: Response) => 
     res.json({ files, repo: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref, readOnly: true, exactSnapshot: true });
   } catch (error) {
     res.status(502).json({ error: error instanceof Error ? error.message : 'Project snapshot read failed.', readOnly: true });
+  }
+});
+
+// Build a content-bound sandbox plan for human review only.
+// Source and project files are fetched by this server from the same pinned repository ref.
+// This endpoint never creates a sandbox, installs dependencies, or executes commands.
+const codingSandboxPlanWindows = new Map<string, number[]>();
+app.post('/api/coding/sandbox-plan', async (req: Request, res: Response) => {
+  const ip = req.ip || 'unknown';
+  const now = Date.now();
+  const recent = (codingSandboxPlanWindows.get(ip) || []).filter(time => now - time < 60 * 1000);
+  if (recent.length >= 5) {
+    res.status(429).json({ error: 'Sandbox plan review limit reached. Wait one minute.', executionEnabled: false });
+    return;
+  }
+  recent.push(now);
+  codingSandboxPlanWindows.set(ip, recent);
+
+  const ref = (process.env.MRUNEEL_CODING_REPO_REF || '').trim();
+  if (!ref || ref.length > 120 || !/^[A-Za-z0-9._/-]+$/.test(ref) ||
+      ref.startsWith('/') || ref.endsWith('/') || ref.split('/').some(part => !part || part === '.' || part === '..')) {
+    res.status(503).json({
+      error: 'Coding source ref is not explicitly configured. Set MRUNEEL_CODING_REPO_REF to the exact reviewed branch or commit.',
+      readOnly: true,
+      executionEnabled: false,
+    });
+    return;
+  }
+
+  const proposal = req.body?.proposal;
+  const paths = proposal?.filesToChange;
+  if (!proposal || typeof proposal !== 'object' ||
+      typeof proposal.unifiedDiff !== 'string' || !proposal.unifiedDiff.trim() ||
+      !Array.isArray(paths) || paths.length < 1 || paths.length > 5 ||
+      paths.some((value: unknown) => typeof value !== 'string' ||
+        !value.startsWith('src/') || value.includes('\\') ||
+        value.split('/').some((part: string) => !part || part === '.' || part === '..') ||
+        /(^|\/)\.env(\.|$)|secret|credential|keystore/i.test(value)) ||
+      new Set(paths).size !== paths.length) {
+    res.status(400).json({ error: 'A valid proposal with 1–5 unique allowlisted src/ files is required.', executionEnabled: false });
+    return;
+  }
+
+  try {
+    const fetchRepoFile = async (pathValue: string, maxCharacters: number) => {
+      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, {
+        headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error(`Unable to retrieve ${pathValue} from pinned source ref.`);
+      const fileContent = await response.text();
+      if (!fileContent.trim() || fileContent.length > maxCharacters) {
+        throw new Error(`${pathValue} is empty or exceeds its review size limit.`);
+      }
+      return { path: pathValue, content: fileContent };
+    };
+
+    const sourceFiles = await Promise.all((paths as string[]).map(pathValue => fetchRepoFile(pathValue, 20000)));
+    if (sourceFiles.reduce((sum, file) => sum + file.content.length, 0) > 50000) {
+      res.status(413).json({ error: 'Source snapshot exceeds the 50,000-character review limit.', executionEnabled: false });
+      return;
+    }
+
+    const projectPaths = ['package.json', 'package-lock.json'];
+    const projectFiles = await Promise.all(projectPaths.map(pathValue => fetchRepoFile(pathValue, 200000)));
+    const projectCheck = validateCodingProjectSnapshot(projectPaths, projectFiles);
+    if (!projectCheck.valid) {
+      res.status(413).json({ error: projectCheck.errors.join(' '), executionEnabled: false });
+      return;
+    }
+
+    const built = buildSelfImprovementSandboxPlan({
+      proposal,
+      sourceFiles,
+      projectFiles,
+      commands: ['npm run test', 'npm run lint', 'npm run build'],
+      timeoutSeconds: 600,
+    });
+    if (!built.plan.valid || !built.plan.planHash || !built.plan.request) {
+      res.status(400).json({ error: built.plan.errors.join(' '), executionEnabled: false, readOnly: true });
+      return;
+    }
+
+    res.json({
+      valid: true,
+      approved: false,
+      status: 'review-required',
+      planHash: built.plan.planHash,
+      commands: built.plan.request.commands,
+      timeoutSeconds: built.plan.request.timeoutSeconds,
+      networkPolicy: built.plan.request.networkPolicy,
+      inputPaths: built.plan.request.inputPaths,
+      sourceRef: ref,
+      repo: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
+      readOnly: true,
+      executionEnabled: false,
+      sandboxCreated: false,
+      commandsExecuted: false,
+      filesModified: false,
+    });
+  } catch (error) {
+    res.status(400).json({
+      error: error instanceof Error ? error.message : 'Sandbox plan could not be prepared.',
+      readOnly: true,
+      executionEnabled: false,
+    });
   }
 });
 
