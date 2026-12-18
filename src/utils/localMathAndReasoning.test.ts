@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { solveMathOrLogic } from './localMathAndReasoning';
+import { selectBestMathTranscript, solveMathOrLogic } from './localMathAndReasoning';
 
 test('calculates 20 percent of 50 in Romanized Kolhapuri Marathi', () => {
   const result = solveMathOrLogic('50 cha 20 takke kiti?');
@@ -29,23 +29,20 @@ test('does not confuse the percentage rate with the base amount', () => {
   assert.equal(result.numericValue, 30);
 });
 
-test('prefers a lower-ranked speech alternative that parses as the spoken percentage', async () => {
-  const { selectBestMathTranscript } = await import('./localMathAndReasoning');
+test('prefers a lower-ranked speech alternative that parses as the spoken percentage', () => {
   assert.equal(
     selectBestMathTranscript(['0.050', '50 cha 20 takke kiti?']),
     '50 cha 20 takke kiti?'
   );
 });
 
-test('keeps the highest-ranked speech alternative when no candidate is deterministic math', async () => {
-  const { selectBestMathTranscript } = await import('./localMathAndReasoning');
+test('keeps the highest-ranked speech alternative when no candidate is deterministic math', () => {
   assert.equal(
     selectBestMathTranscript(['आज हवामान कसे आहे?', 'आजचा हवामान कसा आहे']),
     'आज हवामान कसे आहे?'
   );
 });
 
-test('returns an empty transcript when the speech provider returns no candidates', async () => {
-  const { selectBestMathTranscript } = await import('./localMathAndReasoning');
+test('returns an empty transcript when the speech provider returns no candidates', () => {
   assert.equal(selectBestMathTranscript(['', '  ']), '');
 });
