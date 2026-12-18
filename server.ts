@@ -391,7 +391,17 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
   if (!Array.isArray(requested) || requested.length < 1 || requested.length > 5) {
     res.status(400).json({ error: 'Request 1–5 file paths.' }); return;
   }
-  const ref = (process.env.MRUNEEL_CODING_REPO_REF || 'feature/mruneel-local-brain-port-current').trim();
+  // Never silently read from a stale/default branch. The operator must pin the exact
+  // source branch or commit used by this backend deployment.
+  const ref = (process.env.MRUNEEL_CODING_REPO_REF || '').trim();
+  if (!ref || ref.length > 120 || !/^[A-Za-z0-9._/-]+$/.test(ref) ||
+      ref.startsWith('/') || ref.endsWith('/') || ref.split('/').some(part => !part || part === '.' || part === '..')) {
+    res.status(503).json({
+      error: 'Coding source ref is not explicitly configured. Set MRUNEEL_CODING_REPO_REF to the exact reviewed branch or commit.',
+      readOnly: true,
+    });
+    return;
+  }
   const files: Array<{path:string;content:string}> = [];
   try {
     for (const raw of requested) {
@@ -646,31 +656,4 @@ app.post('/api/gemini/vision', async (req: Request, res: Response) => {
       details: (error as Error).message,
     });
   }
-});
-
-// Dev mode: Mount Vite middleware, Production: Serve dist
-async function startServer() {
-  const isProd = process.env.NODE_ENV === 'production';
-
-  if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
-    });
-  }
-
-  app.listen(port, '0.0.0.0', () => {
-    console.log(`JARVIS Assistant Server running on http://0.0.0.0:${port}`);
-  });
-}
-
-startServer().catch(err => {
-  console.error('Failed to start server:', err);
 });
