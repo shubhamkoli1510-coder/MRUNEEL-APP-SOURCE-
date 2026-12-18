@@ -59,6 +59,10 @@ export function createRenderSandboxDriver(client: Render): SandboxLifecycleDrive
         idleTimeoutSeconds: input.idleTimeoutSeconds,
         plan: input.plan,
         networkPolicy: input.networkPolicy,
+        ...(input.snapshotId && input.sandboxGroupId ? {
+          snapshotId: input.snapshotId,
+          sandboxGroupId: input.sandboxGroupId,
+        } : {}),
         wait: false,
       });
       return { id: sandbox.id };
