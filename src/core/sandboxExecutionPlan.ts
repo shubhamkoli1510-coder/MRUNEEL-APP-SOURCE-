@@ -16,6 +16,8 @@ export interface SandboxExecutionPlanInput {
   networkPolicy: "deny-all";
   /** Must equal the hash returned by a prior review of this exact plan. */
   approvedPlanHash?: string;
+  /** Repository and immutable branch/commit identity used to fetch these snapshots. */
+  sourceIdentity?: { repository: string; ref: string };
 }
 
 export interface SandboxExecutionPlan {
@@ -61,6 +63,13 @@ export function buildSandboxExecutionPlan(
     errors.push(`Sandbox input exceeds the ${MAX_TOTAL_CHARACTERS}-character aggregate limit.`);
   }
 
+  const sourceIdentity = input.sourceIdentity;
+  if (sourceIdentity !== undefined && (
+    !sourceIdentity || typeof sourceIdentity.repository !== "string" || !sourceIdentity.repository.trim() ||
+    typeof sourceIdentity.ref !== "string" || !sourceIdentity.ref.trim() ||
+    sourceIdentity.repository.length > 200 || sourceIdentity.ref.length > 120
+  )) errors.push("Sandbox source identity must include a valid repository and pinned ref.");
+
   const requestResult = validateSandboxJobRequest({
     commands: input.commands,
     inputPaths: safeFiles.map((file) => file.path),
@@ -91,6 +100,7 @@ export function buildSandboxExecutionPlan(
     commands: requestResult.request.commands,
     timeoutSeconds: requestResult.request.timeoutSeconds,
     networkPolicy: requestResult.request.networkPolicy,
+    sourceIdentity: sourceIdentity ? { repository: sourceIdentity.repository, ref: sourceIdentity.ref } : null,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
   });
   const planHash = createHash("sha256").update(canonicalPlan).digest("hex");
