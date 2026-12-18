@@ -1,6 +1,7 @@
 import { getVerifiedSandboxExecutionPlan, type SandboxExecutionPlan } from "./sandboxExecutionPlan";
 import type { SandboxLifecyclePolicyResult } from "./sandboxLifecyclePolicy";
 import { verifySandboxSnapshotManifest, type SandboxSnapshotManifest } from "./sandboxSnapshotManifest";
+import { isVerifiedDependencySnapshotAttestation, type DependencySnapshotAttestation } from "./sandboxDependencyBootstrapExecutor";
 
 export type SandboxExecEvent =
   | { type: "output"; stream: "stdout" | "stderr"; data: string }
@@ -12,6 +13,8 @@ export interface SandboxLifecycleDriver {
     idleTimeoutSeconds: 300;
     plan: "1c-2g";
     networkPolicy: { type: "deny-all" };
+    snapshotId?: string;
+    sandboxGroupId?: string;
   }): Promise<{ id: string }>;
   waitUntilRunning(id: string, options: { timeoutMs: number; signal: AbortSignal }): Promise<unknown>;
   upload(id: string, remotePath: string, data: Uint8Array, options: { signal: AbortSignal }): Promise<unknown>;
@@ -36,6 +39,7 @@ export interface SandboxLifecycleRunOptions {
   driver: SandboxLifecycleDriver;
   /** Complete byte-preserving source payload whose hash is bound into the reviewed plan. */
   snapshotManifest?: SandboxSnapshotManifest;
+  dependencySnapshotAttestation?: DependencySnapshotAttestation;
 }
 
 function shellQuote(value: string): string {
@@ -91,7 +95,14 @@ export async function runApprovedSandboxPlan(
     throw new Error("An unbound source snapshot cannot be uploaded to this sandbox plan.");
   }
   if (plan.dependencyPlanHash) {
-    throw new Error("Sandbox execution is blocked until a verified dependency filesystem snapshot is connected.");
+    if (!isVerifiedDependencySnapshotAttestation(
+      options.dependencySnapshotAttestation,
+      plan.dependencyPlanHash,
+    )) {
+      throw new Error("Sandbox execution requires the exact verified dependency filesystem snapshot bound to the plan.");
+    }
+  } else if (options.dependencySnapshotAttestation) {
+    throw new Error("An unbound dependency snapshot cannot be restored for this sandbox plan.");
   }
   if (!policy.allowedToPrepare) {
     throw new Error("Sandbox lifecycle policy rejected this execution.");
@@ -122,6 +133,10 @@ export async function runApprovedSandboxPlan(
       idleTimeoutSeconds: 300,
       plan: "1c-2g",
       networkPolicy: { type: "deny-all" },
+      ...(options.dependencySnapshotAttestation ? {
+        snapshotId: options.dependencySnapshotAttestation.snapshotId,
+        sandboxGroupId: options.dependencySnapshotAttestation.sandboxGroupId,
+      } : {}),
     });
     if (!sandbox || typeof sandbox.id !== "string" || !sandbox.id.trim()) {
       throw new Error("Render did not return a usable Sandbox ID.");
