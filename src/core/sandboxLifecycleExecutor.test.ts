@@ -310,4 +310,5 @@ test("uploads the verified full snapshot before overlaying proposal files", asyn
     "exec",
     "terminate",
   ]);
+  assert.deepEqual(uploads.find(file => file.path === "/workspace/public/icon.png")?.bytes, [0, 255, 1, 128]);
 });
