@@ -53,8 +53,8 @@ test("maps lifecycle driver operations to Render SDK v1.9.0 without eager calls"
     sandboxes: {
       create: async (input: unknown) => { calls.push(["create", input]); return { id: "sbx-mock" }; },
       waitUntilRunning: async (id: string, options: unknown) => { calls.push(["wait", id, options]); return {}; },
-      upload: async (id: string, path: string, data: Uint8Array) => { calls.push(["upload", id, path, data.byteLength]); },
-      exec: async (id: string, command: string) => { calls.push(["exec", id, command]); return stream; },
+      upload: async (id: string, path: string, data: Uint8Array, _ownerId: unknown, options: unknown) => { calls.push(["upload", id, path, data.byteLength, options]); },
+      exec: async (id: string, command: string, _ownerId: unknown, signal: unknown) => { calls.push(["exec", id, command, signal]); return stream; },
       terminate: async (id: string) => { calls.push(["terminate", id]); },
     },
   } as unknown as Render;
@@ -65,14 +65,20 @@ test("maps lifecycle driver operations to Render SDK v1.9.0 without eager calls"
     timeoutSeconds: 30,
     networkPolicy: { type: "deny-all" },
   }), { id: "sbx-mock" });
-  await driver.waitUntilRunning("sbx-mock", { timeoutMs: 5000 });
-  await driver.upload("sbx-mock", "/workspace/a.ts", new Uint8Array([1, 2]));
-  assert.equal(await driver.exec("sbx-mock", "npm run test"), stream);
+  const waitController = new AbortController();
+  const uploadController = new AbortController();
+  const execController = new AbortController();
+  await driver.waitUntilRunning("sbx-mock", { timeoutMs: 5000, signal: waitController.signal });
+  await driver.upload("sbx-mock", "/workspace/a.ts", new Uint8Array([1, 2]), { signal: uploadController.signal });
+  assert.equal(await driver.exec("sbx-mock", "npm run test", execController.signal), stream);
   await driver.terminate("sbx-mock");
 
   assert.deepEqual(calls.map((call) => call[0]), [
     "create", "wait", "upload", "exec", "terminate",
   ]);
+  assert.deepEqual(calls[1][2], { timeoutMs: 5000, signal: waitController.signal });
+  assert.deepEqual(calls[2][4], { signal: uploadController.signal });
+  assert.equal(calls[3][3], execController.signal);
   assert.deepEqual(calls[0][1], {
     timeoutSeconds: 30,
     networkPolicy: { type: "deny-all" },
