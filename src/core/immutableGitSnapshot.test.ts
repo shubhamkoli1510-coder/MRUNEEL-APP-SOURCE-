@@ -68,14 +68,19 @@ test("stops reading a source response as soon as its byte limit is exceeded", as
 test("rejects an oversized declared content length before consuming the body", async () => {
   const shaResolver = async () => sha;
   let consumed = false;
+  const oversizedResponse = {
+    ok: true,
+    headers: { get: (name: string) => name.toLowerCase() === "content-length" ? "4" : null },
+    body: {
+      getReader: () => ({
+        read: async () => { consumed = true; return { done: true, value: undefined }; },
+        cancel: async () => undefined,
+        releaseLock: () => undefined,
+      }),
+    },
+  } as unknown as Response;
   await assert.rejects(fetchImmutableGitSnapshot("owner/repo", "main", [
     { path: "a.ts", maxCharacters: 3 },
-  ], async () => new Response(new ReadableStream({
-    pull(controller) {
-      consumed = true;
-      controller.enqueue(new TextEncoder().encode("1234"));
-      controller.close();
-    },
-  }), { headers: { "content-length": "4" } }), shaResolver), /exceeds its review size limit/);
+  ], async () => oversizedResponse, shaResolver), /exceeds its review size limit/);
   assert.equal(consumed, false);
 });
