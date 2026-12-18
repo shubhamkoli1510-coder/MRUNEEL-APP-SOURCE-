@@ -702,6 +702,7 @@ export default function App() {
         const memories = MemoryManager.getMemoriesForPrompt();
         const data = await postApiJson(`${API_BASE_URL}/api/gemini/chat`, {
           message: queryText,
+          preferredAiEngine: settings.preferredAiEngine || 'auto',
           history: messages,
           language,
           userProfile: {
