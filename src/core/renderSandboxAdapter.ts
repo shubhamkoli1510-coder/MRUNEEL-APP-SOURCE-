@@ -56,6 +56,8 @@ export function createRenderSandboxDriver(client: Render): SandboxLifecycleDrive
     async create(input) {
       const sandbox = await client.sandboxes.create({
         timeoutSeconds: input.timeoutSeconds,
+        idleTimeoutSeconds: input.idleTimeoutSeconds,
+        plan: input.plan,
         networkPolicy: input.networkPolicy,
         wait: false,
       });
