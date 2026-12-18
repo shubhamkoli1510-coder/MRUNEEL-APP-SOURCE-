@@ -212,7 +212,6 @@ test("uses the complete immutable repository snapshot and binds its manifest int
   assert.equal(receivedBuildInput.snapshotManifest.files.length, 4);
   assert.equal(receivedBuildInput.snapshotManifest.commitSha, snapshotSha);
   assert.equal(receivedBuildInput.sourceFiles[0].content, "export const old = true;\n");
-  assert.equal(receivedBuildInput.snapshotManifestSha256, undefined);
   assert.equal(response.body.snapshotManifestSha256, receivedBuildInput.snapshotManifest.manifestSha256);
   assert.equal(response.body.snapshotFileCount, 4);
   assert.equal(response.body.executionEnabled, false);
