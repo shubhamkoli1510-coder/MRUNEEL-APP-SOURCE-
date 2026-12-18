@@ -7,6 +7,12 @@ export const JARVIS_SANDBOX_MANIFEST_LIMITS = Object.freeze({
   maxEncodedBytes: 14_000_000,
 });
 
+const ALLOWED_ANDROID_FILES = new Set([
+  "android/build.gradle", "android/settings.gradle", "android/gradle.properties",
+  "android/app/build.gradle", "android/app/proguard-rules.pro",
+  "android/variables.gradle", "android/gradlew", "android/gradlew.bat",
+]);
+
 export interface SandboxManifestFile {
   path: string;
   encoding: "base64";
@@ -49,10 +55,13 @@ export function createSandboxSnapshotManifest(
         file.path.startsWith("/") || file.path.includes("\\") ||
         file.path.split("/").some(part => !part || part === "." || part === "..") ||
         !file.path.startsWith("src/") && !file.path.startsWith("public/") &&
-        !file.path.startsWith("android/") &&
+        !file.path.startsWith("android/app/src/") &&
+        !file.path.startsWith("android/gradle/wrapper/") &&
+        !ALLOWED_ANDROID_FILES.has(file.path) &&
         !["package.json", "package-lock.json", "tsconfig.json", "vite.config.ts",
           "index.html", "server.ts", "capacitor.config.ts", "postcss.config.js",
-          "tailwind.config.ts", "eslint.config.js"].includes(file.path)) {
+          "tailwind.config.ts", "eslint.config.js"].includes(file.path) ||
+        /(^|\\/)\\.env(?:$|[./])|(^|\\/)(?:\\.git|node_modules|dist|build|secrets?)(\\/|$)|\\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(file.path)) {
       throw new Error("Snapshot contains an unsupported or unsafe file path.");
     }
     if (seen.has(file.path)) throw new Error("Snapshot contains duplicate file paths.");
