@@ -1,0 +1,115 @@
+import { createHash } from "node:crypto";
+import type { ImmutableRepositorySnapshot } from "./immutableGitRepositorySnapshot";
+
+export const JARVIS_SANDBOX_MANIFEST_LIMITS = Object.freeze({
+  maxFiles: 500,
+  maxTotalBytes: 10_000_000,
+  maxEncodedBytes: 14_000_000,
+});
+
+export interface SandboxManifestFile {
+  path: string;
+  encoding: "base64";
+  content: string;
+  byteLength: number;
+  sha256: string;
+  gitBlobSha: string;
+}
+
+export interface SandboxSnapshotManifest {
+  repository: string;
+  commitSha: string;
+  treeSha: string;
+  files: SandboxManifestFile[];
+  totalBytes: number;
+  sourceManifestSha256: string;
+  manifestSha256: string;
+}
+
+/**
+ * Converts a verified immutable repository snapshot into a transport-safe manifest.
+ * Binary data is base64 encoded (never UTF-8 coerced) and every payload is rehashed.
+ * This prepares data only: it does not upload files or create/execute a sandbox.
+ */
+export function createSandboxSnapshotManifest(
+  snapshot: ImmutableRepositorySnapshot,
+): SandboxSnapshotManifest {
+  if (!snapshot || typeof snapshot.repository !== "string" || !snapshot.repository.trim() ||
+      !/^[a-f0-9]{40}$/i.test(snapshot.commitSha) || !/^[a-f0-9]{40}$/i.test(snapshot.treeSha) ||
+      !/^[a-f0-9]{64}$/i.test(snapshot.manifestSha256) || !Array.isArray(snapshot.files) ||
+      snapshot.files.length < 1 || snapshot.files.length > JARVIS_SANDBOX_MANIFEST_LIMITS.maxFiles) {
+    throw new Error("A complete, immutable, integrity-checked repository snapshot is required.");
+  }
+
+  const seen = new Set<string>();
+  let totalBytes = 0;
+  let encodedBytes = 0;
+  const files = snapshot.files.map(file => {
+    if (!file || typeof file.path !== "string" || !file.path ||
+        file.path.startsWith("/") || file.path.includes("\\") ||
+        file.path.split("/").some(part => !part || part === "." || part === "..") ||
+        !file.path.startsWith("src/") && !file.path.startsWith("public/") &&
+        !file.path.startsWith("android/") &&
+        !["package.json", "package-lock.json", "tsconfig.json", "vite.config.ts",
+          "index.html", "server.ts", "capacitor.config.ts", "postcss.config.js",
+          "tailwind.config.ts", "eslint.config.js"].includes(file.path)) {
+      throw new Error("Snapshot contains an unsupported or unsafe file path.");
+    }
+    if (seen.has(file.path)) throw new Error("Snapshot contains duplicate file paths.");
+    seen.add(file.path);
+    if (!(file.bytes instanceof Uint8Array) || file.bytes.byteLength !== file.byteLength ||
+        !Number.isInteger(file.byteLength) || file.byteLength < 0 ||
+        !/^[a-f0-9]{40}$/i.test(file.gitBlobSha) || !/^[a-f0-9]{64}$/i.test(file.sha256)) {
+      throw new Error("Snapshot file metadata is malformed: " + file.path);
+    }
+    const actualSha256 = createHash("sha256").update(file.bytes).digest("hex");
+    const actualGitSha = createHash("sha1")
+      .update("blob " + file.byteLength + "\\0", "utf8")
+      .update(file.bytes)
+      .digest("hex");
+    if (actualSha256 !== file.sha256 || actualGitSha !== file.gitBlobSha) {
+      throw new Error("Snapshot file integrity check failed: " + file.path);
+    }
+    totalBytes += file.byteLength;
+    const encoded = Buffer.from(file.bytes).toString("base64");
+    encodedBytes += Buffer.byteLength(encoded, "utf8");
+    if (file.byteLength > 1_000_000) throw new Error("Snapshot file exceeds the per-file transfer limit.");
+    return {
+      path: file.path,
+      encoding: "base64" as const,
+      content: encoded,
+      byteLength: file.byteLength,
+      sha256: file.sha256,
+      gitBlobSha: file.gitBlobSha,
+    };
+  });
+
+  if (totalBytes !== snapshot.totalBytes || totalBytes > JARVIS_SANDBOX_MANIFEST_LIMITS.maxTotalBytes ||
+      encodedBytes > JARVIS_SANDBOX_MANIFEST_LIMITS.maxEncodedBytes) {
+    throw new Error("Snapshot exceeds the bounded sandbox manifest transfer limits.");
+  }
+  if (!seen.has("package.json") || !seen.has("package-lock.json")) {
+    throw new Error("Sandbox manifest must include package.json and package-lock.json.");
+  }
+
+  const canonical = JSON.stringify({
+    repository: snapshot.repository,
+    commitSha: snapshot.commitSha,
+    treeSha: snapshot.treeSha,
+    sourceManifestSha256: snapshot.manifestSha256,
+    totalBytes,
+    files: files.map(({ path, byteLength, sha256, gitBlobSha }) => ({
+      path, byteLength, sha256, gitBlobSha,
+    })),
+  });
+  const manifestSha256 = createHash("sha256").update(canonical, "utf8").digest("hex");
+  return {
+    repository: snapshot.repository,
+    commitSha: snapshot.commitSha,
+    treeSha: snapshot.treeSha,
+    files,
+    totalBytes,
+    sourceManifestSha256: snapshot.manifestSha256,
+    manifestSha256,
+  };
+}
