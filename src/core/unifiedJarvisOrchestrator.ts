@@ -62,6 +62,7 @@ export function createUnifiedJarvisOrchestrator() {
       if (
         !adapter ||
         !turn.route.selectedToolId ||
+        !turn.route.available ||
         turn.route.disposition === "tool_disabled" ||
         turn.route.disposition === "no_route" ||
         adapter.id !== turn.route.selectedToolId
@@ -99,7 +100,7 @@ export function createUnifiedJarvisOrchestrator() {
             execution: {
               status: "blocked",
               executionStarted: false,
-              stepId: "execute",
+              stepId: executableStep.id,
               summary: "Explicit approval for this exact request and adapter is required; nothing was executed.",
             },
           };
