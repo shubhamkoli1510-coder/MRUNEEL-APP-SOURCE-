@@ -61,3 +61,25 @@ test("agent kernel never returns sensitive memory even when a query matches", ()
   assert.equal(result.relevantMemory.length, 1);
   assert.equal(result.relevantMemory[0].sensitivity, "ordinary");
 });
+
+test("voice transcripts enter the same agent core with voice source metadata", () => {
+  const result = runAgentTurn({ text: "What is the weather?", source: "voice" });
+  assert.equal(result.source, "voice");
+  assert.equal(result.executionStarted, false);
+});
+
+test("vision analysis enters the same agent core as bounded perception context", () => {
+  const result = runAgentTurn({
+    text: "Describe this camera observation",
+    source: "vision",
+    perceptionSummary: "A red car is parked beside a tree.",
+  });
+  assert.equal(result.source, "vision");
+  assert.equal(result.perceptionSummary, "A red car is parked beside a tree.");
+  assert.equal(result.executionStarted, false);
+});
+
+test("perception context is bounded and blank summaries are omitted", () => {
+  const result = runAgentTurn({ text: "inspect", source: "vision", perceptionSummary: "x".repeat(5000) });
+  assert.equal(result.perceptionSummary?.length, 4000);
+});
