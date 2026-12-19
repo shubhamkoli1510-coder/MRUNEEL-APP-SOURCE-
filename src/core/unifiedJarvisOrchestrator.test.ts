@@ -21,17 +21,16 @@ test("unified entry point is plan-only by default", async () => {
   assert.equal(result.turn.executionStarted, false);
 });
 
-test("disabled device adapter cannot be executed even with approval", async () => {
+test("registered Android adapter executes only after exact-request approval", async () => {
   let called = false;
   const jarvis = createUnifiedJarvisOrchestrator();
-  const result = await jarvis.run({
-    text: "open camera",
-    executeRequested: true,
-    adapter: { id: "device_bridge", risk: "medium", execute: async () => { called = true; return { ok: true, summary: "opened" }; } },
-    approval: approval("open camera"),
-  });
-  assert.equal(result.execution?.status, "adapter_unavailable");
+  const adapter = { id: "device_bridge", risk: "medium" as const, execute: async () => { called = true; return { ok: true as const, summary: "opened" }; } };
+  const blocked = await jarvis.run({ text: "open camera", executeRequested: true, adapter });
+  assert.equal(blocked.execution?.status, "blocked");
   assert.equal(called, false);
+  const allowed = await jarvis.run({ text: "open camera", executeRequested: true, adapter, approval: approval("open camera") });
+  assert.equal(allowed.execution?.status, "completed");
+  assert.equal(called, true);
 });
 
 test("approval must match exact request and adapter", async () => {
