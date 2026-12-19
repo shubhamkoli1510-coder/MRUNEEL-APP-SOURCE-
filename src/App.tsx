@@ -26,10 +26,8 @@ import { deviceBridge } from './utils/deviceBridge';
 import { androidDeviceActions } from './utils/androidDeviceActions';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
-import { runAgentTurn } from './core/agentKernel';
+import { createUnifiedJarvisOrchestrator } from './core/unifiedJarvisOrchestrator';
 import { createLocalJarvisAgent } from './core/localJarvisAgent';
-import { createTaskPlan } from './core/taskPlanner';
-import { executePlanStep } from './core/taskExecutor';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
 import { createMemoryCommandStore, getApprovedLocalMemoryContext, handleMemoryCommand } from './core/memoryCommands';
 import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
@@ -66,6 +64,10 @@ interface NativeWakeWordPlugin {
 const NativeWakeWord = registerPlugin<NativeWakeWordPlugin>('NativeWakeWord');
 
 const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
+
+// One app-scoped JARVIS coordinator owns routing, planning, local-memory retrieval,
+// and approval-gated execution for each user turn.
+const unifiedJarvis = createUnifiedJarvisOrchestrator();
 
 export default function App() {
   // Settings & Memory
@@ -218,7 +220,7 @@ export default function App() {
           if (!cancelled) {
             speechService.startWakeWordListener(
               extractedCommand => {
-                if (extractedCommand) handleUserQuery(extractedCommand);
+                if (extractedCommand) handleUserQuery(extractedCommand, undefined, "voice");
                 else startVoiceListening();
               },
               language
@@ -230,7 +232,7 @@ export default function App() {
     } else {
       speechService.startWakeWordListener(
         extractedCommand => {
-          if (extractedCommand) handleUserQuery(extractedCommand);
+          if (extractedCommand) handleUserQuery(extractedCommand, undefined, "voice");
           else startVoiceListening();
         },
         language
@@ -248,7 +250,7 @@ export default function App() {
   }, [isLocked, settings.wakeWordEnabled, language, showCamera, assistantState]);
 
   // Execute Voice Command or Query
-  const handleUserQuery = async (queryText: string, visionSnapshot?: string) => {
+  const handleUserQuery = async (queryText: string, visionSnapshot?: string, source: "text" | "voice" = "text") => {
     if (!queryText.trim()) return;
 
     // Parse the user's request once so the deterministic action router and the
@@ -261,8 +263,18 @@ export default function App() {
     });
 
     // Brain Router: classify and gate high-risk external actions before AI processing.
-    const agentTurn = runAgentTurn({ text: queryText });
+    const unifiedTurn = await unifiedJarvis.run({
+      text: queryText,
+      memoryStore: createMemoryCommandStore() ?? undefined,
+      memoryQuery: queryText,
+      source,
+      perceptionSummary: visionSnapshot,
+    });
+    const agentTurn = unifiedTurn.turn;
     const brainRoute = agentTurn.route;
+    const relevantLocalMemoryContext = agentTurn.relevantMemory
+      .map(memory => `- ${memory.text}`)
+      .join('\n');
 
     // Add user message to conversation log
     const userMsg: ChatMessage = {
@@ -381,7 +393,7 @@ export default function App() {
         addNote: (content, title) => MemoryManager.addNote(content, title),
         addReminder: title => MemoryManager.addReminder(title),
         openCamera: () => setShowCamera(true),
-      }, getApprovedLocalMemoryContext());
+      }, [getApprovedLocalMemoryContext(), relevantLocalMemoryContext].filter(Boolean).join('\n'));
 
       const plan = await agent.think(queryText);
       const results = await agent.execute(plan);
@@ -446,8 +458,39 @@ export default function App() {
         speechService.speak(deviceIntent.spokenResponse, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
         return;
       }
-      const plan = createTaskPlan(queryText);
-      const execution = await executePlanStep({ plan, adapter: androidDeviceAdapter, approved: true });
+      const approvalPrompt = language === 'mr-IN'
+        ? `फोनवर ही कृती करायची आहे का?\n\n${queryText.trim()}\n\nफक्त OK दाबल्यावर JARVIS ही कृती करण्याचा प्रयत्न करेल.`
+        : `Allow JARVIS to perform this phone action?\n\n${queryText.trim()}\n\nJARVIS will attempt it only if you select OK.`;
+      // A spoken/text command expresses intent, but it is not a separate
+      // approval. Require a visible confirmation before issuing the one-use grant.
+      if (!window.confirm(approvalPrompt)) {
+        const cancelledText = language === 'mr-IN'
+          ? 'ठीक आहे. तुझ्या मंजुरीशिवाय फोनवर कोणतीही कृती केली नाही.'
+          : 'Cancelled. No phone action was performed without your approval.';
+        const cancelledReply: ChatMessage = {
+          id: `bot-${Date.now()}`, sender: 'mruneel', text: cancelledText, language, timestamp: Date.now(),
+          actionsTaken: ['User declined device-action confirmation; no adapter executed'],
+        };
+        setMessages(prev => [...prev, cancelledReply]);
+        setAssistantState('speaking');
+        speechService.speak(cancelledText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+        return;
+      }
+      const coordinated = await unifiedJarvis.run({
+        text: queryText,
+        executeRequested: true,
+        adapter: androidDeviceAdapter,
+        approval: {
+          confirmationId: globalThis.crypto.randomUUID(),
+          request: queryText.trim(),
+          toolId: 'device_bridge',
+        },
+      });
+      const execution = coordinated.execution ?? {
+        status: 'blocked' as const,
+        executionStarted: false,
+        summary: 'JARVIS kept this request in plan-only mode; no device action was executed.',
+      };
       let actionText = deviceIntent.spokenResponse;
       const performed: string[] = [];
       if (execution.status === 'completed') {
@@ -525,7 +568,7 @@ export default function App() {
       // The native LiteRT-LM bridge accepts at most 12,000 characters.
       // Preserve the complete current message and trim only older local context.
       if (queryText.length <= 12_000 && await localBrainAdapter.isAvailable()) {
-        const localContext = [MemoryManager.getMemoriesForPrompt(), getApprovedLocalMemoryContext()].filter(Boolean).join('\n');
+        const localContext = [MemoryManager.getMemoriesForPrompt(), getApprovedLocalMemoryContext(), relevantLocalMemoryContext].filter(Boolean).join('\n');
         const contextBudget = Math.max(0, 12_000 - queryText.length - 160);
         const boundedContext = localContext.slice(0, contextBudget);
         const localPrompt = boundedContext
@@ -747,7 +790,7 @@ export default function App() {
             setInterimVoiceText(event.transcript);
             if (event.isFinal && event.transcript.trim()) {
               cleanup();
-              handleUserQuery(event.transcript.trim());
+              handleUserQuery(event.transcript.trim(), undefined, "voice");
             }
           }));
           subscriptions.push(await NativeWakeWord.addListener('commandError', event => {
@@ -803,7 +846,7 @@ export default function App() {
       (transcript, isFinal) => {
         setInterimVoiceText(transcript);
         if (isFinal) {
-          handleUserQuery(transcript);
+          handleUserQuery(transcript, undefined, "voice");
         }
       },
       (errMsg) => {
@@ -861,7 +904,17 @@ export default function App() {
     });
   };
 
-  const handleCameraScanResult = (analysisText: string, imageThumbnail: string) => {
+  const handleCameraScanResult = async (analysisText: string, imageThumbnail: string) => {
+    // CameraScanner performs perception; the resulting bounded description now
+    // enters the same JARVIS Core turn path as typed and spoken requests.
+    const visionTurn = await unifiedJarvis.run({
+      text: "Describe and reason about this camera observation.",
+      source: "vision",
+      perceptionSummary: analysisText,
+      memoryStore: createMemoryCommandStore() ?? undefined,
+      memoryQuery: analysisText,
+    });
+    const coreSummary = visionTurn.turn.perceptionSummary ?? analysisText;
     const userMsg: ChatMessage = {
       id: `usr-${Date.now()}`,
       sender: 'user',
@@ -872,14 +925,14 @@ export default function App() {
     const botReply: ChatMessage = {
       id: `bot-${Date.now()}`,
       sender: 'mruneel',
-      text: analysisText,
+      text: coreSummary,
       language,
       timestamp: Date.now() + 50,
       actionsTaken: ['ऑप्टिकल व्हिजन स्कॅन पूर्ण'],
     };
     setMessages(prev => [...prev, userMsg, botReply]);
     setAssistantState('speaking');
-    speechService.speak(analysisText, language, settings.voiceSpeed, settings.voicePitch, () => {
+    speechService.speak(coreSummary, language, settings.voiceSpeed, settings.voicePitch, () => {
       setAssistantState('idle');
     });
   };
