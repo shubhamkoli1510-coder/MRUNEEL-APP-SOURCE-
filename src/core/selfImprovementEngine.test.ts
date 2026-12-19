@@ -233,6 +233,27 @@ test("blocks protected paths and incomplete source snapshots", async () => {
   assert.equal(report.proposals[0].status, "blocked");
 });
 
+test("blocks sensitive source paths before reading them or sending them to the proposer", async () => {
+  let sourceReads = 0;
+  let proposalCalls = 0;
+  const sensitiveFinding = { ...finding, affectedFiles: ["src/core/credentials.ts"] };
+  const engine = new SelfImprovementEngine(
+    { async collect() { return [sensitiveFinding]; } },
+    { async read() {
+      sourceReads++;
+      return { ref: "c".repeat(40), files: [{ path: "src/core/credentials.ts", content: "const credential = 'private';" }] };
+    } },
+    { async propose() { proposalCalls++; return proposal; } },
+    { async validate({ approvedPlanHash }) {
+      return { ...safeValidation, planHash: approvedPlanHash };
+    } },
+  );
+  const report = await engine.run();
+  assert.equal(report.proposals[0].status, "blocked");
+  assert.equal(sourceReads, 0);
+  assert.equal(proposalCalls, 0);
+});
+
 test("blocks duplicate or out-of-order source snapshots returned by the reader", async () => {
   const harness = makeEngine({
     findings: [{ ...finding, affectedFiles: ["src/math.ts", "src/format.ts"] }],
