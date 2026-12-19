@@ -457,7 +457,7 @@ export default function App() {
         // High-risk external actions are intercepted by the gate above.
         approval: {
           confirmationId: globalThis.crypto.randomUUID(),
-          request: queryText.trim().replace(/\\s+/g, ' '),
+          request: queryText.trim(),
           toolId: 'device_bridge',
         },
       });
