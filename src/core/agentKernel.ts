@@ -14,6 +14,8 @@ export interface AgentTurnInput {
 }
 export interface AgentTurnResult {
   request: string;
+  source: AgentInputSource;
+  perceptionSummary: string | null;
   route: BrainRoute;
   plan: TaskPlan;
   relevantMemory: StoredMemoryRecord[];
@@ -61,5 +63,9 @@ export function runAgentTurn(input: AgentTurnInput): AgentTurnResult {
     mode = "plan";
     userMessage = "काम समजलं. खाली सुरक्षित execution plan तयार केला आहे; तो अजून execute केलेला नाही.";
   }
-  const source = input.source ?? "text";\n  const perceptionSummary = typeof input.perceptionSummary === "string"\n    ? input.perceptionSummary.trim().slice(0, 4000) || null\n    : null;\n  return { request, source, perceptionSummary, route, plan, relevantMemory, mode, userMessage, executionStarted: false };
+  const source = input.source ?? "text";
+  const perceptionSummary = typeof input.perceptionSummary === "string"
+    ? input.perceptionSummary.trim().slice(0, 4000) || null
+    : null;
+  return { request, source, perceptionSummary, route, plan, relevantMemory, mode, userMessage, executionStarted: false };
 }
