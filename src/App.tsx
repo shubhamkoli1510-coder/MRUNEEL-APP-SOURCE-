@@ -456,12 +456,28 @@ export default function App() {
         speechService.speak(deviceIntent.spokenResponse, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
         return;
       }
+      const approvalPrompt = language === 'mr-IN'
+        ? `फोनवर ही कृती करायची आहे का?\\n\\n${queryText.trim()}\\n\\nफक्त OK दाबल्यावर JARVIS ही कृती करण्याचा प्रयत्न करेल.`
+        : `Allow JARVIS to perform this phone action?\\n\\n${queryText.trim()}\\n\\nJARVIS will attempt it only if you select OK.`;
+      // A spoken/text command expresses intent, but it is not a separate
+      // approval. Require a visible confirmation before issuing the one-use grant.
+      if (!window.confirm(approvalPrompt)) {
+        const cancelledText = language === 'mr-IN'
+          ? 'ठीक आहे. तुझ्या मंजुरीशिवाय फोनवर कोणतीही कृती केली नाही.'
+          : 'Cancelled. No phone action was performed without your approval.';
+        const cancelledReply: ChatMessage = {
+          id: `bot-${Date.now()}`, sender: 'mruneel', text: cancelledText, language, timestamp: Date.now(),
+          actionsTaken: ['User declined device-action confirmation; no adapter executed'],
+        };
+        setMessages(prev => [...prev, cancelledReply]);
+        setAssistantState('speaking');
+        speechService.speak(cancelledText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+        return;
+      }
       const coordinated = await unifiedJarvis.run({
         text: queryText,
         executeRequested: true,
         adapter: androidDeviceAdapter,
-        // The user explicitly issued this exact allowlisted device command.
-        // High-risk external actions are intercepted by the gate above.
         approval: {
           confirmationId: globalThis.crypto.randomUUID(),
           request: queryText.trim(),
