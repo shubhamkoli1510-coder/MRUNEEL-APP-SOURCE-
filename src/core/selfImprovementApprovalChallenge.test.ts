@@ -14,16 +14,26 @@ const executionPlanHash = "c".repeat(64);
 
 class MemoryAtomicStore implements SelfImprovementApprovalStore {
   records = new Map<string, SelfImprovementApprovalRecord>();
+  private consumeQueue: Promise<void> = Promise.resolve();
   async create(record: SelfImprovementApprovalRecord) {
     this.records.set(record.id, record);
   }
   async consumePending(input: { id: string; userId: string; tokenHash: string; now: number }) {
-    const record = this.records.get(input.id);
-    if (!record || record.userId !== input.userId || record.tokenHash !== input.tokenHash ||
-        record.expiresAt <= input.now || record.consumedAt !== null) return null;
-    const consumed = { ...record, consumedAt: input.now };
-    this.records.set(input.id, consumed);
-    return consumed;
+    // Model the database's atomic compare-and-consume operation under concurrent callers.
+    const previous = this.consumeQueue;
+    let release!: () => void;
+    this.consumeQueue = new Promise<void>((resolve) => { release = resolve; });
+    await previous;
+    try {
+      const record = this.records.get(input.id);
+      if (!record || record.userId !== input.userId || record.tokenHash !== input.tokenHash ||
+          record.expiresAt <= input.now || record.consumedAt !== null) return null;
+      const consumed = { ...record, consumedAt: input.now };
+      this.records.set(input.id, consumed);
+      return consumed;
+    } finally {
+      release();
+    }
   }
 }
 
