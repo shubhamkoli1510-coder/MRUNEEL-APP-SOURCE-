@@ -267,6 +267,8 @@ export default function App() {
       text: queryText,
       memoryStore: createMemoryCommandStore() ?? undefined,
       memoryQuery: queryText,
+      source,
+      perceptionSummary: visionSnapshot,
     });
     const agentTurn = unifiedTurn.turn;
     const brainRoute = agentTurn.route;
@@ -923,14 +925,14 @@ export default function App() {
     const botReply: ChatMessage = {
       id: `bot-${Date.now()}`,
       sender: 'mruneel',
-      text: analysisText,
+      text: coreSummary,
       language,
       timestamp: Date.now() + 50,
       actionsTaken: ['ऑप्टिकल व्हिजन स्कॅन पूर्ण'],
     };
     setMessages(prev => [...prev, userMsg, botReply]);
     setAssistantState('speaking');
-    speechService.speak(analysisText, language, settings.voiceSpeed, settings.voicePitch, () => {
+    speechService.speak(coreSummary, language, settings.voiceSpeed, settings.voicePitch, () => {
       setAssistantState('idle');
     });
   };
