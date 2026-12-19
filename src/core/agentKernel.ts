@@ -23,7 +23,7 @@ export function runAgentTurn(input: AgentTurnInput): AgentTurnResult {
   const route = routeRequest(request);
   const plan = createTaskPlan(request);
   const stopWords = new Set(["what", "who", "when", "where", "why", "how", "the", "and", "for", "from", "with", "this", "that", "you", "your", "my", "are", "is", "do", "does", "माझं", "माझी", "माझ्या", "काय", "कसा", "कशी", "कसे", "आहे", "आणि", "मला", "तुला"]);
-  const memoryTerms = (input.memoryQuery ?? "").toLocaleLowerCase().match(/[\\p{L}\\p{N}]{3,}/gu) ?? [];
+  const memoryTerms = (input.memoryQuery ?? "").toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
   const relevantMemory = input.memoryStore && memoryTerms.length
     ? [...new Map(memoryTerms.filter((term) => !stopWords.has(term))
         .flatMap((term) => input.memoryStore!.search(term))
