@@ -270,6 +270,9 @@ export default function App() {
     });
     const agentTurn = unifiedTurn.turn;
     const brainRoute = agentTurn.route;
+    const relevantLocalMemoryContext = agentTurn.relevantMemory
+      .map(memory => `- ${memory.text}`)
+      .join('\\n');
 
     // Add user message to conversation log
     const userMsg: ChatMessage = {
@@ -388,7 +391,7 @@ export default function App() {
         addNote: (content, title) => MemoryManager.addNote(content, title),
         addReminder: title => MemoryManager.addReminder(title),
         openCamera: () => setShowCamera(true),
-      }, getApprovedLocalMemoryContext());
+      }, [getApprovedLocalMemoryContext(), relevantLocalMemoryContext].filter(Boolean).join('\\n'));
 
       const plan = await agent.think(queryText);
       const results = await agent.execute(plan);
