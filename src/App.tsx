@@ -65,8 +65,8 @@ const NativeWakeWord = registerPlugin<NativeWakeWordPlugin>('NativeWakeWord');
 
 const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
 
-// One app-scoped JARVIS coordinator owns routing/planning for each user turn.
-// It remains plan-only here; existing native adapters retain their own guarded flows.
+// One app-scoped JARVIS coordinator owns routing, planning, local-memory retrieval,
+// and approval-gated execution for each user turn.
 const unifiedJarvis = createUnifiedJarvisOrchestrator();
 
 export default function App() {
