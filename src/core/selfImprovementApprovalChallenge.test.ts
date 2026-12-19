@@ -67,3 +67,15 @@ test("rejects cross-user, altered-token, expired and replayed challenges", async
   await consumeSelfImprovementApproval({ ...next, userId }, store, 2000);
   await assert.rejects(() => consumeSelfImprovementApproval({ ...next, userId }, store, 2001));
 });
+
+test("concurrent consumers can spend a challenge only once", async () => {
+  const store = new MemoryAtomicStore();
+  const challenge = await createSelfImprovementApproval(valid, store, 1000);
+  const attempts = await Promise.allSettled([
+    consumeSelfImprovementApproval({ ...challenge, userId }, store, 2000),
+    consumeSelfImprovementApproval({ ...challenge, userId }, store, 2000),
+  ]);
+  assert.equal(attempts.filter(result => result.status === "fulfilled").length, 1);
+  assert.equal(attempts.filter(result => result.status === "rejected").length, 1);
+  assert.equal(store.records.get(challenge.id)?.consumedAt, 2000);
+});
