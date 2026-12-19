@@ -30,6 +30,7 @@ test("registered Android adapter executes only after exact-request approval", as
   assert.equal(called, false);
   const allowed = await jarvis.run({ text: "open camera", executeRequested: true, adapter, approval: approval("open camera") });
   assert.equal(allowed.execution?.status, "completed");
+  assert.equal(allowed.execution?.stepId, "execute");
   assert.equal(called, true);
 });
 
