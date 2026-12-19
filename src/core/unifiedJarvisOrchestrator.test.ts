@@ -38,12 +38,12 @@ test("approval must match exact request and adapter", async () => {
   let called = false;
   const jarvis = createUnifiedJarvisOrchestrator();
   const result = await jarvis.run({
-    text: "send a message",
+    text: "fix this bug",
     executeRequested: true,
-    adapter: { id: "external_action", risk: "high", execute: async () => { called = true; return { ok: true, summary: "sent" }; } },
-    approval: approval("send a different message", "external_action"),
+    adapter: { id: "coding_lab", risk: "medium", execute: async () => { called = true; return { ok: true, summary: "proposal prepared" }; } },
+    approval: approval("fix a different bug", "coding_lab"),
   });
-  assert.equal(result.execution?.status, "adapter_unavailable");
+  assert.equal(result.execution?.status, "blocked");
   assert.equal(called, false);
 });
 
