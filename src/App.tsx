@@ -250,7 +250,7 @@ export default function App() {
   }, [isLocked, settings.wakeWordEnabled, language, showCamera, assistantState]);
 
   // Execute Voice Command or Query
-  const handleUserQuery = async (queryText: string, visionSnapshot?: string) => {
+  const handleUserQuery = async (queryText: string, visionSnapshot?: string, source: "text" | "voice" = "text") => {
     if (!queryText.trim()) return;
 
     // Parse the user's request once so the deterministic action router and the
@@ -788,7 +788,7 @@ export default function App() {
             setInterimVoiceText(event.transcript);
             if (event.isFinal && event.transcript.trim()) {
               cleanup();
-              handleUserQuery(event.transcript.trim());
+              handleUserQuery(event.transcript.trim(), undefined, "voice");
             }
           }));
           subscriptions.push(await NativeWakeWord.addListener('commandError', event => {
@@ -844,7 +844,7 @@ export default function App() {
       (transcript, isFinal) => {
         setInterimVoiceText(transcript);
         if (isFinal) {
-          handleUserQuery(transcript);
+          handleUserQuery(transcript, undefined, "voice");
         }
       },
       (errMsg) => {
@@ -902,7 +902,17 @@ export default function App() {
     });
   };
 
-  const handleCameraScanResult = (analysisText: string, imageThumbnail: string) => {
+  const handleCameraScanResult = async (analysisText: string, imageThumbnail: string) => {
+    // CameraScanner performs perception; the resulting bounded description now
+    // enters the same JARVIS Core turn path as typed and spoken requests.
+    const visionTurn = await unifiedJarvis.run({
+      text: "Describe and reason about this camera observation.",
+      source: "vision",
+      perceptionSummary: analysisText,
+      memoryStore: createMemoryCommandStore() ?? undefined,
+      memoryQuery: analysisText,
+    });
+    const coreSummary = visionTurn.turn.perceptionSummary ?? analysisText;
     const userMsg: ChatMessage = {
       id: `usr-${Date.now()}`,
       sender: 'user',
