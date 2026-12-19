@@ -86,3 +86,21 @@ test("failed adapter is never reported as completed", async () => {
   assert.equal(result.execution?.status, "failed");
   assert.equal(result.execution?.summary, "proposal rejected");
 });
+
+test("unified entry point preserves voice source metadata", async () => {
+  const jarvis = createUnifiedJarvisOrchestrator();
+  const result = await jarvis.run({ text: "What time is it?", source: "voice" });
+  assert.equal(result.turn.source, "voice");
+  assert.equal(result.turn.perceptionSummary, null);
+});
+
+test("unified entry point carries bounded vision context", async () => {
+  const jarvis = createUnifiedJarvisOrchestrator();
+  const result = await jarvis.run({
+    text: "Describe this scene",
+    source: "vision",
+    perceptionSummary: "A person standing beside a blue car.",
+  });
+  assert.equal(result.turn.source, "vision");
+  assert.equal(result.turn.perceptionSummary, "A person standing beside a blue car.");
+});
