@@ -26,7 +26,7 @@ import { deviceBridge } from './utils/deviceBridge';
 import { androidDeviceActions } from './utils/androidDeviceActions';
 import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
-import { runAgentTurn } from './core/agentKernel';
+import { createUnifiedJarvisOrchestrator } from './core/unifiedJarvisOrchestrator';
 import { createLocalJarvisAgent } from './core/localJarvisAgent';
 import { createTaskPlan } from './core/taskPlanner';
 import { executePlanStep } from './core/taskExecutor';
@@ -66,6 +66,10 @@ interface NativeWakeWordPlugin {
 const NativeWakeWord = registerPlugin<NativeWakeWordPlugin>('NativeWakeWord');
 
 const API_BASE_URL = 'https://mruneel-core-api.onrender.com';
+
+// One app-scoped JARVIS coordinator owns routing/planning for each user turn.
+// It remains plan-only here; existing native adapters retain their own guarded flows.
+const unifiedJarvis = createUnifiedJarvisOrchestrator();
 
 export default function App() {
   // Settings & Memory
@@ -261,7 +265,8 @@ export default function App() {
     });
 
     // Brain Router: classify and gate high-risk external actions before AI processing.
-    const agentTurn = runAgentTurn({ text: queryText });
+    const unifiedTurn = await unifiedJarvis.run({ text: queryText });
+    const agentTurn = unifiedTurn.turn;
     const brainRoute = agentTurn.route;
 
     // Add user message to conversation log
