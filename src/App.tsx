@@ -272,7 +272,7 @@ export default function App() {
     const brainRoute = agentTurn.route;
     const relevantLocalMemoryContext = agentTurn.relevantMemory
       .map(memory => `- ${memory.text}`)
-      .join('\\n');
+      .join('\n');
 
     // Add user message to conversation log
     const userMsg: ChatMessage = {
@@ -550,7 +550,7 @@ export default function App() {
       // The native LiteRT-LM bridge accepts at most 12,000 characters.
       // Preserve the complete current message and trim only older local context.
       if (queryText.length <= 12_000 && await localBrainAdapter.isAvailable()) {
-        const localContext = [MemoryManager.getMemoriesForPrompt(), getApprovedLocalMemoryContext()].filter(Boolean).join('\n');
+        const localContext = [MemoryManager.getMemoriesForPrompt(), getApprovedLocalMemoryContext(), relevantLocalMemoryContext].filter(Boolean).join('\n');
         const contextBudget = Math.max(0, 12_000 - queryText.length - 160);
         const boundedContext = localContext.slice(0, contextBudget);
         const localPrompt = boundedContext
