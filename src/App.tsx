@@ -263,7 +263,11 @@ export default function App() {
     });
 
     // Brain Router: classify and gate high-risk external actions before AI processing.
-    const unifiedTurn = await unifiedJarvis.run({ text: queryText });
+    const unifiedTurn = await unifiedJarvis.run({
+      text: queryText,
+      memoryStore: createMemoryCommandStore() ?? undefined,
+      memoryQuery: queryText,
+    });
     const agentTurn = unifiedTurn.turn;
     const brainRoute = agentTurn.route;
 
