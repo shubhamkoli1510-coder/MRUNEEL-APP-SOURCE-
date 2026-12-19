@@ -28,8 +28,6 @@ import { parseOfflineCommand } from './utils/offlineEngine';
 import { ConversationalContext } from './utils/marathiConversationalEngine';
 import { createUnifiedJarvisOrchestrator } from './core/unifiedJarvisOrchestrator';
 import { createLocalJarvisAgent } from './core/localJarvisAgent';
-import { createTaskPlan } from './core/taskPlanner';
-import { executePlanStep } from './core/taskExecutor';
 import { androidDeviceAdapter } from './core/androidDeviceAdapterNative';
 import { createMemoryCommandStore, getApprovedLocalMemoryContext, handleMemoryCommand } from './core/memoryCommands';
 import { formatResearchResponse, type ResearchSource } from './core/researchGrounding';
@@ -451,8 +449,23 @@ export default function App() {
         speechService.speak(deviceIntent.spokenResponse, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
         return;
       }
-      const plan = createTaskPlan(queryText);
-      const execution = await executePlanStep({ plan, adapter: androidDeviceAdapter, approved: true });
+      const coordinated = await unifiedJarvis.run({
+        text: queryText,
+        executeRequested: true,
+        adapter: androidDeviceAdapter,
+        // The user explicitly issued this exact allowlisted device command.
+        // High-risk external actions are intercepted by the gate above.
+        approval: {
+          confirmationId: globalThis.crypto.randomUUID(),
+          request: queryText.trim().replace(/\\s+/g, ' '),
+          toolId: 'device_bridge',
+        },
+      });
+      const execution = coordinated.execution ?? {
+        status: 'blocked' as const,
+        executionStarted: false,
+        summary: 'JARVIS kept this request in plan-only mode; no device action was executed.',
+      };
       let actionText = deviceIntent.spokenResponse;
       const performed: string[] = [];
       if (execution.status === 'completed') {
