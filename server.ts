@@ -6,6 +6,12 @@ import dotenv from 'dotenv';
 import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
+import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
+import { fetchImmutableGitSnapshot } from './src/core/immutableGitSnapshot';
+import { resolveImmutableGitRef } from './src/core/resolveImmutableGitRef';
+import { CODING_PROJECT_SNAPSHOT_PATHS, validateCodingProjectSnapshot } from './src/core/codingProjectSnapshotPolicy';
+import { consumeRateLimitWindow } from './src/core/boundedRateLimit';
+import { createSupabaseAuthMiddleware } from './src/core/supabaseAuthMiddleware';
 
 dotenv.config();
 
@@ -69,6 +75,12 @@ function rateLimit(limit: number, windowMs: number, message: string) {
 }
 
 const chatRateLimit = rateLimit(20, 60_000, 'Chat rate limit reached. Try again in a minute.');
+
+// Coding Lab endpoints fail closed until Supabase Auth is configured on the server.
+const codingAuth = createSupabaseAuthMiddleware({
+  projectUrl: process.env.SUPABASE_URL || '',
+  publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
+});
 
 // Initialize Gemini only when its server-side key exists.
 const ai = process.env.GEMINI_API_KEY
@@ -381,19 +393,30 @@ SELF-IMPROVEMENT FEEDBACK
 
 // Read-only public repository source retrieval for JARVIS Coding Lab.
 const codingRepoReadWindows = new Map<string, number[]>();
-app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
+app.post('/api/coding/repo-files', codingAuth, async (req: Request, res: Response) => {
   const ip = req.ip || 'unknown';
   const now = Date.now();
-  const recent = (codingRepoReadWindows.get(ip) || []).filter(time => now - time < 60 * 1000);
-  if (recent.length >= 10) { res.status(429).json({ error: 'Repository read limit reached. Wait one minute.' }); return; }
-  recent.push(now); codingRepoReadWindows.set(ip, recent);
+  if (!consumeRateLimitWindow(codingRepoReadWindows, ip, now, 60 * 1000, 10).allowed) {
+    res.status(429).json({ error: 'Repository read limit reached. Wait one minute.' }); return;
+  }
   const requested = req.body?.paths;
   if (!Array.isArray(requested) || requested.length < 1 || requested.length > 5) {
     res.status(400).json({ error: 'Request 1–5 file paths.' }); return;
   }
-  const ref = (process.env.MRUNEEL_CODING_REPO_REF || 'feature/mruneel-local-brain-port-current').trim();
+  // Never silently read from a stale/default branch. The operator must pin the exact
+  // source branch or commit used by this backend deployment.
+  const ref = (process.env.MRUNEEL_CODING_REPO_REF || '').trim();
+  if (!ref || ref.length > 120 || !/^[A-Za-z0-9._/-]+$/.test(ref) ||
+      ref.startsWith('/') || ref.endsWith('/') || ref.split('/').some(part => !part || part === '.' || part === '..')) {
+    res.status(503).json({
+      error: 'Coding source ref is not explicitly configured. Set MRUNEEL_CODING_REPO_REF to the exact reviewed branch or commit.',
+      readOnly: true,
+    });
+    return;
+  }
   const files: Array<{path:string;content:string}> = [];
   try {
+    const snapshotSha = await resolveImmutableGitRef('shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref);
     for (const raw of requested) {
       if (typeof raw !== 'string') throw new Error('Invalid file path.');
       const pathValue = raw.trim().replace(/\\/g, '/');
@@ -402,7 +425,7 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
         !(pathValue.startsWith('src/') || pathValue.startsWith('android/app/src/') || pathValue === 'package.json' || pathValue === 'server.ts')) {
         throw new Error('Path is outside the allowed source-file list.');
       }
-      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, {
+      const response = await fetch(`https://api.github.com/repos/shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-/contents/${pathValue.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(snapshotSha)}`, {
         headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'MRUNEEL-Coding-Lab' },
         signal: AbortSignal.timeout(15000),
       });
@@ -416,27 +439,82 @@ app.post('/api/coding/repo-files', async (req: Request, res: Response) => {
     const total = files.reduce((sum,file)=>sum+file.content.length,0);
     if (total > 50000) { res.status(413).json({error:'Total source exceeds 50,000 characters.'}); return; }
     if (new Set(files.map(file=>file.path)).size !== files.length) { res.status(400).json({error:'Duplicate paths are not allowed.'}); return; }
-    res.json({files,repo:'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',ref,readOnly:true});
+    res.json({files,repo:'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',ref:snapshotSha,readOnly:true});
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Repository read failed.' });
   }
 });
 
+
+// Read-only, exact project configuration snapshot for content-bound sandbox planning.
+// This route never executes dependency installation, tests, or repository writes.
+const codingProjectSnapshotWindows = new Map<string, number[]>();
+app.post('/api/coding/project-snapshot', codingAuth, async (req: Request, res: Response) => {
+  const ip = req.ip || 'unknown';
+  const now = Date.now();
+  if (!consumeRateLimitWindow(codingProjectSnapshotWindows, ip, now, 60 * 1000, 5).allowed) {
+    res.status(429).json({ error: 'Project snapshot read limit reached. Wait one minute.' }); return;
+  }
+
+  const requested: unknown = req.body?.paths ?? ['package.json', 'package-lock.json'];
+  if (!Array.isArray(requested) || requested.length < 2 || requested.length > 4 ||
+      requested.some(pathValue => typeof pathValue !== 'string' ||
+        !CODING_PROJECT_SNAPSHOT_PATHS.includes(pathValue as typeof CODING_PROJECT_SNAPSHOT_PATHS[number])) ||
+      new Set(requested).size !== requested.length ||
+      !requested.includes('package.json') || !requested.includes('package-lock.json')) {
+    res.status(400).json({ error: 'Request 2–4 unique allowlisted paths, including package.json and package-lock.json.' });
+    return;
+  }
+
+  const ref = (process.env.MRUNEEL_CODING_REPO_REF || '').trim();
+  if (!ref || ref.length > 120 || !/^[A-Za-z0-9._/-]+$/.test(ref) ||
+      ref.startsWith('/') || ref.endsWith('/') || ref.split('/').some(part => !part || part === '.' || part === '..')) {
+    res.status(503).json({ error: 'Coding source ref is not explicitly configured.', readOnly: true });
+    return;
+  }
+
+  try {
+    // Read each allowlisted file as a bounded stream; never buffer an untrusted
+    // GitHub response with response.text() before enforcing the size limit.
+    const snapshot = await fetchImmutableGitSnapshot(
+      'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-',
+      ref,
+      (requested as string[]).map(pathValue => ({ path: pathValue, maxBytes: 200_000 })),
+    );
+    const files = snapshot.files;
+    const checked = validateCodingProjectSnapshot(requested, files);
+    if (!checked.valid) { res.status(413).json({ error: checked.errors.join(' '), readOnly: true }); return; }
+    res.json({ files, repo: 'shubhamkoli1510-coder/MRUNEEL-APP-SOURCE-', ref: snapshot.ref, readOnly: true, exactSnapshot: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Project snapshot read failed.';
+    const tooLarge = /exceeds its review size limit|exceeds 200000 characters|exceeds 250000 characters/i.test(message);
+    res.status(tooLarge ? 413 : 502).json({ error: message, readOnly: true });
+  }
+});
+
+// Build a content-bound sandbox plan for human review only.
+const codingSandboxPlanWindows = new Map<string, number[]>();
+app.post('/api/coding/sandbox-plan', codingAuth, async (req: Request, res: Response, next: NextFunction) => {
+  const ip = req.ip || 'unknown';
+  const now = Date.now();
+  if (!consumeRateLimitWindow(codingSandboxPlanWindows, ip, now, 60 * 1000, 5).allowed) {
+    res.status(429).json({ error: 'Sandbox plan review limit reached. Wait one minute.', executionEnabled: false });
+    return;
+  }
+  return createSelfImprovementSandboxPlanHandler({})(req, res, next);
+});
+
 // Autonomous Coding Lab: generate a reviewable proposal only.
 // This endpoint NEVER writes repository files, runs shell commands, or deploys code.
 const codingRequestWindows = new Map<string, number[]>();
-app.post('/api/coding/plan', async (req: Request, res: Response) => {
+app.post('/api/coding/plan', codingAuth, async (req: Request, res: Response) => {
   try {
     const now = Date.now();
     const clientKey = req.ip || 'unknown';
-    const recentRequests = (codingRequestWindows.get(clientKey) || []).filter(time => now - time < 10 * 60 * 1000);
-    if (recentRequests.length >= 5) {
+    if (!consumeRateLimitWindow(codingRequestWindows, clientKey, now, 10 * 60 * 1000, 5).allowed) {
       res.status(429).json({ error: 'Coding Lab rate limit reached. Try again in a few minutes.' });
       return;
     }
-    recentRequests.push(now);
-    codingRequestWindows.set(clientKey, recentRequests);
-
     const { task, files = [] } = req.body ?? {};
 
     if (typeof task !== 'string' || !task.trim() || task.length > 4000) {
@@ -532,13 +610,10 @@ app.post('/api/coding-agent/draft-pr', async (req: Request, res: Response) => {
   }
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   const now = Date.now();
-  const recent = (codingAgentWriteWindows.get(ip) || []).filter(time => now - time < 60 * 60 * 1000);
-  if (recent.length >= 2) {
+  if (!consumeRateLimitWindow(codingAgentWriteWindows, ip, now, 60 * 60 * 1000, 2).allowed) {
     res.status(429).json({ error: 'Coding Agent write rate limit reached. Maximum 2 draft PRs per hour.' });
     return;
   }
-  recent.push(now);
-  codingAgentWriteWindows.set(ip, recent);
   try {
     const payload = req.body;
     if (!payload || payload.approved !== true) {

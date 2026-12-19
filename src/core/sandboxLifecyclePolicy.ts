@@ -3,6 +3,7 @@ import type { SandboxExecutionPlan } from "./sandboxExecutionPlan";
 export interface SandboxLifecycleLimits {
   startupTimeoutSeconds: number;
   cleanupTimeoutSeconds: number;
+  operationTimeoutSeconds: number;
   maxOutputBytes: number;
 }
 
@@ -33,6 +34,7 @@ export interface SandboxLifecyclePolicyResult {
 const DEFAULT_LIMITS: SandboxLifecycleLimits = {
   startupTimeoutSeconds: 120,
   cleanupTimeoutSeconds: 15,
+  operationTimeoutSeconds: 60,
   maxOutputBytes: 256_000,
 };
 
@@ -47,6 +49,7 @@ export function buildSandboxLifecyclePolicy(
   const selectedLimits: SandboxLifecycleLimits = {
     startupTimeoutSeconds: limits.startupTimeoutSeconds ?? DEFAULT_LIMITS.startupTimeoutSeconds,
     cleanupTimeoutSeconds: limits.cleanupTimeoutSeconds ?? DEFAULT_LIMITS.cleanupTimeoutSeconds,
+    operationTimeoutSeconds: limits.operationTimeoutSeconds ?? DEFAULT_LIMITS.operationTimeoutSeconds,
     maxOutputBytes: limits.maxOutputBytes ?? DEFAULT_LIMITS.maxOutputBytes,
   };
   const errors: string[] = [];
@@ -67,6 +70,10 @@ export function buildSandboxLifecyclePolicy(
   if (!Number.isInteger(selectedLimits.cleanupTimeoutSeconds) ||
       selectedLimits.cleanupTimeoutSeconds < 1 || selectedLimits.cleanupTimeoutSeconds > 60) {
     errors.push("Cleanup timeout must be between 1 and 60 seconds.");
+  }
+  if (!Number.isInteger(selectedLimits.operationTimeoutSeconds) ||
+      selectedLimits.operationTimeoutSeconds < 1 || selectedLimits.operationTimeoutSeconds > 300) {
+    errors.push("Operation timeout must be between 1 and 300 seconds.");
   }
   if (!Number.isInteger(selectedLimits.maxOutputBytes) ||
       selectedLimits.maxOutputBytes < 1 || selectedLimits.maxOutputBytes > 1_000_000) {

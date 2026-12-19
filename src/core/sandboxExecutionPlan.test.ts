@@ -10,6 +10,7 @@ const valid = {
   ],
   timeoutSeconds: 300,
   networkPolicy: "deny-all" as const,
+  sourceIdentity: { repository: "owner/repo", ref: "abc123" },
 };
 
 test("creates a review-required plan without enabling execution", () => {
@@ -48,6 +49,21 @@ test("invalidates approval when command, timeout, path, or file content changes"
   assert.equal(changedCommand.approved, false);
 });
 
+test("binds approval to the exact repository and pinned source ref", () => {
+  const first = buildSandboxExecutionPlan(valid);
+  const hash = first.planHash ?? undefined;
+  const changedRepository = buildSandboxExecutionPlan({ ...valid, approvedPlanHash: hash, sourceIdentity: { repository: "other/repo", ref: "abc123" } });
+  const changedRef = buildSandboxExecutionPlan({ ...valid, approvedPlanHash: hash, sourceIdentity: { repository: "owner/repo", ref: "def456" } });
+  assert.equal(changedRepository.approved, false);
+  assert.equal(changedRef.approved, false);
+});
+
+test("rejects malformed source identity", () => {
+  const result = buildSandboxExecutionPlan({ ...valid, sourceIdentity: { repository: "", ref: "abc123" } });
+  assert.equal(result.valid, false);
+  assert.equal(result.planHash, null);
+});
+
 test("rejects secret paths, traversal, and unsupported commands", () => {
   const result = buildSandboxExecutionPlan({
     ...valid,
@@ -62,14 +78,14 @@ test("rejects secret paths, traversal, and unsupported commands", () => {
 test("rejects oversized individual and aggregate file contents", () => {
   const tooLargeFile = buildSandboxExecutionPlan({
     ...valid,
-    files: [{ path: "src/core/large.ts", content: "x".repeat(20_001) }],
+    files: [{ path: "src/core/large.ts", content: "x".repeat(200_001) }],
   });
   const tooLargeAggregate = buildSandboxExecutionPlan({
     ...valid,
     files: [
-      { path: "src/core/a.ts", content: "a".repeat(20_000) },
-      { path: "src/core/b.ts", content: "b".repeat(20_000) },
-      { path: "src/core/c.ts", content: "c".repeat(10_001) },
+      { path: "src/core/a.ts", content: "a".repeat(100_000) },
+      { path: "src/core/b.ts", content: "b".repeat(100_000) },
+      { path: "src/core/c.ts", content: "c".repeat(50_001) },
     ],
   });
   assert.equal(tooLargeFile.valid, false);
@@ -82,4 +98,39 @@ test("rejects empty and duplicate source files", () => {
     ...valid,
     files: [valid.files[0], valid.files[0]],
   }).valid, false);
+});
+
+test("binds approval to the complete immutable source manifest hash", () => {
+  const snapshotHash = "d".repeat(64);
+  const first = buildSandboxExecutionPlan({ ...valid, snapshotManifestSha256: snapshotHash });
+  const approved = buildSandboxExecutionPlan({
+    ...valid, snapshotManifestSha256: snapshotHash, approvedPlanHash: first.planHash ?? undefined,
+  });
+  const changedSnapshot = buildSandboxExecutionPlan({
+    ...valid, snapshotManifestSha256: "e".repeat(64), approvedPlanHash: first.planHash ?? undefined,
+  });
+  assert.equal(first.snapshotManifestSha256, snapshotHash);
+  assert.equal(approved.approved, true);
+  assert.equal(changedSnapshot.approved, false);
+  assert.equal(changedSnapshot.executionEnabled, false);
+});
+
+test("rejects malformed full source manifest hashes", () => {
+  const result = buildSandboxExecutionPlan({ ...valid, snapshotManifestSha256: "not-a-sha256" });
+  assert.equal(result.valid, false);
+  assert.equal(result.snapshotManifestSha256, null);
+});
+
+test("binds approval to the dependency bootstrap plan hash", () => {
+  const dependencyHash = "a".repeat(64);
+  const first = buildSandboxExecutionPlan({ ...valid, dependencyPlanHash: dependencyHash });
+  const approved = buildSandboxExecutionPlan({
+    ...valid, dependencyPlanHash: dependencyHash, approvedPlanHash: first.planHash ?? undefined,
+  });
+  const changed = buildSandboxExecutionPlan({
+    ...valid, dependencyPlanHash: "b".repeat(64), approvedPlanHash: first.planHash ?? undefined,
+  });
+  assert.equal(approved.approved, true);
+  assert.equal(changed.approved, false);
+  assert.equal(changed.executionEnabled, false);
 });

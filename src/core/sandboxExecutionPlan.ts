@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { validateSandboxJobRequest, type SandboxJobRequest } from "./sandboxJobPolicy";
 
-const MAX_FILE_CHARACTERS = 20_000;
-const MAX_TOTAL_CHARACTERS = 50_000;
+const MAX_FILE_CHARACTERS = 200_000;
+const MAX_TOTAL_CHARACTERS = 250_000;
 
 export interface SandboxInputFile {
   path: string;
@@ -16,6 +16,12 @@ export interface SandboxExecutionPlanInput {
   networkPolicy: "deny-all";
   /** Must equal the hash returned by a prior review of this exact plan. */
   approvedPlanHash?: string;
+  /** Repository and immutable branch/commit identity used to fetch these snapshots. */
+  sourceIdentity?: { repository: string; ref: string };
+  /** Hash of the complete immutable repository manifest, when one is attached. */
+  snapshotManifestSha256?: string;
+  /** Hash of the reviewed lockfile-bound dependency bootstrap contract. */
+  dependencyPlanHash?: string;
 }
 
 export interface SandboxExecutionPlan {
@@ -24,9 +30,33 @@ export interface SandboxExecutionPlan {
   executionEnabled: false;
   status: "invalid" | "review-required" | "approved-plan-only";
   planHash: string | null;
+  snapshotManifestSha256: string | null;
+  dependencyPlanHash: string | null;
   errors: string[];
   request: SandboxJobRequest | null;
   files: SandboxInputFile[];
+}
+
+const issuedPlanHashes = new WeakMap<SandboxExecutionPlan, string>();
+
+function deepFreezePlan(plan: SandboxExecutionPlan): SandboxExecutionPlan {
+  if (plan.request) {
+    Object.freeze(plan.request.commands);
+    Object.freeze(plan.request.inputPaths);
+    Object.freeze(plan.request);
+  }
+  for (const file of plan.files) Object.freeze(file);
+  Object.freeze(plan.files);
+  Object.freeze(plan.errors);
+  return Object.freeze(plan);
+}
+
+/** Returns an unchanged, module-issued plan; plan objects are deeply frozen at creation. */
+export function getVerifiedSandboxExecutionPlan(plan: SandboxExecutionPlan): SandboxExecutionPlan | null {
+  const issuedHash = issuedPlanHashes.get(plan);
+  if (!issuedHash || issuedHash !== plan.planHash || !plan.valid || !plan.approved ||
+      plan.status !== "approved-plan-only" || plan.executionEnabled !== false) return null;
+  return plan;
 }
 
 /**
@@ -61,6 +91,22 @@ export function buildSandboxExecutionPlan(
     errors.push(`Sandbox input exceeds the ${MAX_TOTAL_CHARACTERS}-character aggregate limit.`);
   }
 
+  const sourceIdentity = input.sourceIdentity;
+  const snapshotManifestSha256 = input.snapshotManifestSha256;
+  if (snapshotManifestSha256 !== undefined && !/^[a-f0-9]{64}$/i.test(snapshotManifestSha256)) {
+    errors.push("Sandbox snapshot manifest hash must be a SHA-256 digest.");
+  }
+  const dependencyPlanHash = input.dependencyPlanHash;
+  if (dependencyPlanHash !== undefined && !/^[a-f0-9]{64}$/i.test(dependencyPlanHash)) {
+    errors.push("Sandbox dependency plan hash must be a SHA-256 digest.");
+  }
+
+  if (sourceIdentity !== undefined && (
+    !sourceIdentity || typeof sourceIdentity.repository !== "string" || !sourceIdentity.repository.trim() ||
+    typeof sourceIdentity.ref !== "string" || !sourceIdentity.ref.trim() ||
+    sourceIdentity.repository.length > 200 || sourceIdentity.ref.length > 120
+  )) errors.push("Sandbox source identity must include a valid repository and pinned ref.");
+
   const requestResult = validateSandboxJobRequest({
     commands: input.commands,
     inputPaths: safeFiles.map((file) => file.path),
@@ -74,16 +120,20 @@ export function buildSandboxExecutionPlan(
   }
 
   if (errors.length) {
-    return {
+    const invalidPlan: SandboxExecutionPlan = {
       valid: false,
       approved: false,
       executionEnabled: false,
       status: "invalid",
       planHash: null,
+      snapshotManifestSha256: null,
+      dependencyPlanHash: null,
       errors: [...new Set(errors)],
       request: null,
       files: [],
     };
+    deepFreezePlan(invalidPlan);
+    return invalidPlan;
   }
 
   // The hash binds approval to exact commands, limits, paths, and source contents.
@@ -91,6 +141,9 @@ export function buildSandboxExecutionPlan(
     commands: requestResult.request.commands,
     timeoutSeconds: requestResult.request.timeoutSeconds,
     networkPolicy: requestResult.request.networkPolicy,
+    sourceIdentity: sourceIdentity ? { repository: sourceIdentity.repository, ref: sourceIdentity.ref } : null,
+    snapshotManifestSha256: snapshotManifestSha256 ?? null,
+    dependencyPlanHash: dependencyPlanHash ?? null,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
   });
   const planHash = createHash("sha256").update(canonicalPlan).digest("hex");
@@ -98,14 +151,18 @@ export function buildSandboxExecutionPlan(
     input.approvedPlanHash.length === 64 &&
     input.approvedPlanHash === planHash;
 
-  return {
+  const result: SandboxExecutionPlan = {
     valid: true,
     approved,
     executionEnabled: false,
     status: approved ? "approved-plan-only" : "review-required",
     planHash,
+    snapshotManifestSha256: snapshotManifestSha256 ?? null,
+    dependencyPlanHash: dependencyPlanHash ?? null,
     errors: [],
     request: requestResult.request,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
   };
+  issuedPlanHashes.set(result, planHash);
+  return deepFreezePlan(result);
 }

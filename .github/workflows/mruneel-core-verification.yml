@@ -3,6 +3,7 @@ name: MRUNEEL Core Verification
 on:
   push:
     branches:
+      - feature/jarvis-self-improvement-engine-v1
       - feature/mruneel-jarvis-parity-foundation-phase1
       - feature/mruneel-coding-agent-approval-gate-phase1
       - feature/mruneel-coding-agent-consent-architecture-phase1
@@ -14,8 +15,10 @@ on:
       - feature/mruneel-diff-orphan-header-guard-phase1
       - feature/mruneel-sandbox-job-policy-phase1
       - feature/mruneel-render-sandbox-adapter-phase1
+      - feature/jarvis-autonomous-agent-runtime-v1
   pull_request:
     branches:
+      - feature/mruneel-local-brain-port-current
       - feature/mruneel-safe-launchers-phase1
       - feature/mruneel-jarvis-parity-foundation-phase1
       - feature/mruneel-coding-agent-approval-gate-phase1

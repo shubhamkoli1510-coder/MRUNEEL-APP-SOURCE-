@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseOfflineCommand } from './offlineEngine';
+import { solveMathOrLogic } from './localMathAndReasoning';
 
 test('recognizes Wi-Fi settings launcher', () => {
   const result = parseOfflineCommand('open wifi settings');
@@ -66,4 +67,12 @@ test('recognizes Roman Marathi reminder command', () => {
 
 test('recognizes Roman Marathi camera command', () => {
   assert.equal(parseOfflineCommand('camera ughad').type, 'OPEN_CAMERA');
+});
+
+
+test('solves Roman Marathi percentage phrase: 50 cha 20 takke = 10', () => {
+  const result = solveMathOrLogic('50 cha 20 takke kiti?', undefined, '');
+  assert.equal(result?.type, 'PERCENTAGE');
+  assert.equal(result?.numericValue, 10);
+  assert.equal(result?.result, 10);
 });
