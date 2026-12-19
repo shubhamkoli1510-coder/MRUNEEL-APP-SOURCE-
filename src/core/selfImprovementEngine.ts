@@ -101,8 +101,8 @@ function validSourcePath(path: string): boolean {
     path.startsWith("src/") &&
     !path.includes("\\") &&
     !path.split("/").some(part => part === "." || part === ".." || part === "") &&
-    !/(^|\\/)\\.env(\\.|$)/i.test(path) &&
-    !/(secret|credential|keystore|\\.jks|\\.p12)/i.test(path);
+    !/(^|\/)\.env(\.|$)/i.test(path) &&
+    !/(secret|credential|keystore|\.jks|\.p12)/i.test(path);
 }
 
 /**
