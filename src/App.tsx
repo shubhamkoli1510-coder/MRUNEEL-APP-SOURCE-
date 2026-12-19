@@ -391,7 +391,7 @@ export default function App() {
         addNote: (content, title) => MemoryManager.addNote(content, title),
         addReminder: title => MemoryManager.addReminder(title),
         openCamera: () => setShowCamera(true),
-      }, [getApprovedLocalMemoryContext(), relevantLocalMemoryContext].filter(Boolean).join('\\n'));
+      }, [getApprovedLocalMemoryContext(), relevantLocalMemoryContext].filter(Boolean).join('\n'));
 
       const plan = await agent.think(queryText);
       const results = await agent.execute(plan);
