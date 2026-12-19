@@ -220,7 +220,7 @@ export default function App() {
           if (!cancelled) {
             speechService.startWakeWordListener(
               extractedCommand => {
-                if (extractedCommand) handleUserQuery(extractedCommand);
+                if (extractedCommand) handleUserQuery(extractedCommand, undefined, "voice");
                 else startVoiceListening();
               },
               language
@@ -232,7 +232,7 @@ export default function App() {
     } else {
       speechService.startWakeWordListener(
         extractedCommand => {
-          if (extractedCommand) handleUserQuery(extractedCommand);
+          if (extractedCommand) handleUserQuery(extractedCommand, undefined, "voice");
           else startVoiceListening();
         },
         language
