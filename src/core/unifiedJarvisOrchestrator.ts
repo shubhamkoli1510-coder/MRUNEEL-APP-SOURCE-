@@ -47,7 +47,7 @@ export function createUnifiedJarvisOrchestrator() {
       if (!input.executeRequested) return { turn, execution: null };
 
       const adapter = input.adapter;
-      const executableStep = turn.plan.steps.some((step) => step.id === "execute");
+      const executableStep = turn.plan.steps.find((step) => ["execute", "proposal", "retrieve"].includes(step.id));
       if (!executableStep) {
         return {
           turn,
@@ -71,7 +71,7 @@ export function createUnifiedJarvisOrchestrator() {
           execution: {
             status: "adapter_unavailable",
             executionStarted: false,
-            stepId: "execute",
+            stepId: executableStep.id,
             summary: "A matching enabled adapter is not available; nothing was executed.",
           },
         };
@@ -110,6 +110,7 @@ export function createUnifiedJarvisOrchestrator() {
 
       const execution = await executePlanStep({
         plan: turn.plan,
+        stepId: executableStep.id,
         adapter,
         approved,
       });
