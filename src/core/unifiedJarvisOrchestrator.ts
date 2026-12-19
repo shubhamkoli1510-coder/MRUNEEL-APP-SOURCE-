@@ -88,9 +88,12 @@ export function createUnifiedJarvisOrchestrator() {
         const grant = input.approval;
         const validGrant = Boolean(
           grant &&
+          typeof grant.confirmationId === "string" &&
           grant.confirmationId.length >= 16 &&
           grant.confirmationId.length <= 128 &&
+          typeof grant.request === "string" &&
           grant.request === turn.request &&
+          typeof grant.toolId === "string" &&
           grant.toolId === adapter.id &&
           !consumedApprovals.has(grant.confirmationId),
         );
