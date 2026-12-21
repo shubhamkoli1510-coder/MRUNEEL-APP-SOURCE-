@@ -40,12 +40,12 @@ export function createTaskPlan(request: string): TaskPlan {
     add("clarify", "Confirm research scope and freshness", "Resolve the topic and required time range.", "low", false);
     add("retrieve", "Retrieve sources", "Use a connected search adapter; none is executed by this planner.", "low", false);
     add("synthesize", "Compare and summarize evidence", "Separate verified facts from uncertainty and cite sources.", "low", false);
-  } else if (/\b(call|send message|send a message|text|purchase|buy|pay|transfer|delete|share|publish|install|uninstall)\b|कॉल कर|मेसेज पाठव|खरेदी|पेमेंट|पाठव|हटव/i.test(normalized)) {
+  } else if (/\b(call|send message|send a message|text|purchase|buy|pay|transfer|delete|share|publish|install|uninstall)\b|कॉल कर|मेसेज पाठव|खरेदी|पेमेंट|पाठव|हटव|आठवण पुस|स्मृती पुस/i.test(normalized)) {
     add("confirm_details", "Confirm target and exact action", "Validate recipient, content, amount or target before any action.", "medium", true);
     add("approval", "Obtain explicit user approval", "No external action may proceed without a clear final confirmation.", "high", true);
     add("execute", "Execute through an authorized adapter", "Only if an adapter is available and the platform permits it.", "high", true);
     add("verify", "Verify action result", "Use the adapter result; never assume success.", "low", false);
-  } else if (/\b(open|launch|turn on|turn off|set alarm|camera|bluetooth|wifi|flashlight|volume|battery|charge|torch|note|reminder|scanner)\b|उघड|चालू कर|बंद कर|अलार्म|कॅमेरा|टॉर्च|आवाज वाढव|आवाज कमी|बॅटरी|चार्जिंग|नोट|टीप|रिमाइंडर|आठवण|स्कॅन/i.test(normalized)) {
+  } else if (/\b(open|launch|turn on|turn off|set alarm|camera|bluetooth|wifi|flashlight|volume|battery|charge|torch|note|reminder|scanner)\b|उघड|चालू कर|बंद कर|अलार्म|कॅमेरा|टॉर्च|आवाज वाढव|आवाज कमी|बॅटरी|चार्जिंग|नोट|टीप|रिमाइंडर|आठवण|स्कॅन|लॉक/i.test(normalized)) {
     add("resolve", "Resolve the exact device target", "Choose a supported allowlisted target and check availability.", "low", false);
     add("permission", "Check permissions and approval", "Use Android user-visible permissions and confirmations.", "medium", true);
     add("execute", "Request native action", "Only call a connected adapter; this plan itself does not execute.", "medium", true);
