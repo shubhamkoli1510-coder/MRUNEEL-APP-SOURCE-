@@ -15,6 +15,7 @@ on:
       - feature/mruneel-sandbox-job-policy-phase1
       - feature/mruneel-render-sandbox-adapter-phase1
       - feature/jarvis-autonomous-agent-runtime-v1
+      - feature/jarvis-core-unified-orchestrator-phase1
   pull_request:
     branches:
       - feature/mruneel-safe-launchers-phase1
@@ -29,6 +30,7 @@ on:
       - feature/mruneel-diff-orphan-header-guard-phase1
       - feature/mruneel-diff-hunk-boundary-guard-phase1
       - feature/mruneel-render-sandbox-sdk-phase1
+      - feature/jarvis-autonomous-agent-runtime-v1
   workflow_dispatch:
 
 jobs:
