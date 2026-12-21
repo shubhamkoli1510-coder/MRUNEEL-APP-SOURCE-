@@ -585,43 +585,19 @@ export default function App() {
       // Handle any side effects from offline action
       const actionsTaken: string[] = [];
       let offlineSpokenResponse = offlineResult.spokenResponse;
-      if (offlineResult.actionTaken) {
+      const legacyDeviceSideEffect = [
+        'SET_ALARM', 'ADD_NOTE', 'SET_REMINDER', 'TOGGLE_TORCH', 'OPEN_CAMERA', 'LOCK_SYSTEM',
+      ].includes(offlineResult.type);
+      if (legacyDeviceSideEffect) {
+        offlineSpokenResponse = language === 'mr-IN'
+          ? 'ही कृती JARVIS Core मधून मंजूर झाली नाही, त्यामुळे फोनवर कोणताही बदल केलेला नाही.'
+          : 'This action was not approved and executed by JARVIS Core; no phone change was made.';
+        actionsTaken.push('Legacy side effect blocked; no device action executed outside Unified Core');
+      } else if (offlineResult.actionTaken) {
         actionsTaken.push(offlineResult.actionTaken);
       }
       if (offlineResult.detectedEmotion) {
         actionsTaken.push(`भावना: ${offlineResult.detectedEmotion}`);
-      }
-
-      if (offlineResult.type === 'TOGGLE_TORCH') {
-        const next = offlineResult.payload?.state as boolean;
-        try {
-          if (Capacitor.getPlatform() === 'android') {
-            const result = await androidDeviceActions.setTorch(next);
-            setIsTorchActive(result.enabled);
-            actionsTaken.push(result.enabled ? 'Native torch enabled' : 'Native torch disabled');
-          } else {
-            const result = await deviceBridge.toggleTorch(next);
-            setIsTorchActive(result);
-            actionsTaken.push(result ? 'Torch enabled' : 'Torch disabled');
-          }
-        } catch {
-          offlineSpokenResponse = language === 'mr-IN'
-            ? 'Torch चालू किंवा बंद करता आला नाही. Camera permission किंवा फोनचा flash तपास.'
-            : 'I could not change the torch. Check camera permission or flash hardware.';
-          actionsTaken.push('Torch action failed; state not claimed');
-        }
-      } else if (offlineResult.type === 'SET_ALARM') {
-        const time = (offlineResult.payload?.time as string) || '07:00';
-        const label = (offlineResult.payload?.label as string) || 'JARVIS गजर';
-        MemoryManager.addAlarm(time, label);
-      } else if (offlineResult.type === 'ADD_NOTE') {
-        const content = (offlineResult.payload?.content as string) || queryText;
-        MemoryManager.addNote(content);
-      } else if (offlineResult.type === 'SET_REMINDER') {
-        const title = (offlineResult.payload?.title as string) || queryText;
-        MemoryManager.addReminder(title);
-      } else if (offlineResult.type === 'OPEN_CAMERA') {
-        setShowCamera(true);
       }
 
       const botReply: ChatMessage = {
