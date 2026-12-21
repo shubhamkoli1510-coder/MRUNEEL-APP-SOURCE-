@@ -39,6 +39,6 @@ test("recognizes Roman-script Kolhapuri device commands and keeps them approval-
 });
 
 test("recognizes Roman-script note and reminder commands as device tasks", () => {
-  assert.equal(decide("tip lih buy milk").intent, "device");
-  assert.equal(createTaskPlan("athavan lav call home").steps.some((step) => step.id === "execute"), true);
+  assert.equal(decide("tip lih milk").intent, "device");
+  assert.equal(createTaskPlan("athavan lav meeting").steps.some((step) => step.id === "execute"), true);
 });
