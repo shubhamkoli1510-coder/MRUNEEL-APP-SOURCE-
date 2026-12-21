@@ -28,7 +28,7 @@ export function handleMemoryCommand(text: string, store: MemoryStore | null, lan
     if (!store) return { handled: true, action: "blocked", response: isMarathi ? "या डिव्हाइसवर local memory उपलब्ध नाही." : "Local memory is unavailable on this device." };
     if (!approvedDestructiveAction) return { handled: true, action: "approval_required", response: isMarathi ? "सर्व स्थानिक आठवणी कायमच्या पुसायच्या आहेत का? ही कृती पूर्ववत करता येणार नाही. पुढे जाण्यासाठी OK दाब." : "Delete ALL local memories permanently? This cannot be undone. Select OK to confirm." };
     store.clear();
-    return { handled: true, action: "cleared", response: isMarathi ? "स्थानिक MRUNEEL आठवणी पुसल्या." : "Local MRUNEEL memories cleared." };
+    return { handled: true, action: "cleared", response: isMarathi ? "स्थानिक JARVIS आठवणी पुसल्या." : "Local JARVIS memories cleared." };
   }
   const searchMatch = input.match(/^(?:search memory|find memory|शोध आठवण|मेमरी शोध)\s*[:,-]?\s*(.+)$/i);
   if (searchMatch) {
