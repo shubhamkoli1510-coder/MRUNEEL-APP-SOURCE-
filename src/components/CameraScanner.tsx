@@ -173,7 +173,7 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
         <div className="flex items-center gap-2">
           <Camera className="w-5 h-5 text-amber-400 animate-pulse" />
           <span className="font-mono text-sm tracking-widest text-amber-300 font-bold">
-            MRUNEEL OPTICAL VISION
+            JARVIS OPTICAL VISION
           </span>
         </div>
 
