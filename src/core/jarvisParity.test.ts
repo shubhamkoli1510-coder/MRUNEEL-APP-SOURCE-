@@ -25,7 +25,7 @@ test("device task is planned but not executed", () => {
 });
 
 test("unknown task asks for clarification", () => {
-  const plan = createTaskPlan("make the thing better");
+  const plan = createTaskPlan("abracadabra");
   assert.equal(plan.steps[0]?.id, "clarify");
 });
 
