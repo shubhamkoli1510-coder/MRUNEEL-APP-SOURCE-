@@ -26,7 +26,7 @@ export function createAppLocalDeviceAdapter(actions: AppLocalDeviceActions, lang
         case "CHECK_BATTERY": {
           const status = await actions.getBattery();
           const percent = status.batteryLevel == null ? null : Math.round(status.batteryLevel * 100);
-          return { ok: percent !== null, summary: percent === null ? "Battery status unavailable; no percentage was guessed." : \`Battery confirmed at \${percent}%. \${status.isCharging === true ? "Charging." : status.isCharging === false ? "Not charging." : "Charging state unavailable."}\` };
+          return { ok: percent !== null, summary: percent === null ? "Battery status unavailable; no percentage was guessed." : `Battery confirmed at ${percent}%. ${status.isCharging === true ? "Charging." : status.isCharging === false ? "Not charging." : "Charging state unavailable."}` };
         }
         case "ADD_NOTE": {
           const content = typeof intent.payload?.content === "string" ? intent.payload.content : request;
