@@ -11,6 +11,7 @@ test("local phone action is blocked until the exact request is approved", async 
     addNote(content, title) { calls.push("note:" + title + ":" + content); return { id: "n1" }; },
     addReminder(title) { calls.push("reminder:" + title); return { id: "r1" }; },
     openCamera() { calls.push("camera"); },
+    lockApp() { calls.push("lock"); },
   }, "en-US");
   const jarvis = createUnifiedJarvisOrchestrator();
 
@@ -35,6 +36,8 @@ test("battery read reports unavailable data instead of guessing", async () => {
     addNote() { return { id: "n1" }; },
     addReminder() { return { id: "r1" }; },
     openCamera() {},
+    lockApp() {},
+    lockApp() { calls.push("lock"); },
   }, "en-US");
   const result = await adapter.execute("battery status", { id: "execute", title: "", purpose: "", risk: "medium", requiresApproval: true, status: "proposed" });
   assert.equal(result.ok, false);
@@ -55,4 +58,28 @@ test("notes and reminders stay local and camera is a panel action", async () => 
   assert.equal((await adapter.execute("remind me to call home", step)).ok, true);
   assert.equal((await adapter.execute("open camera", step)).ok, true);
   assert.deepEqual(calls, ["note:MRUNEEL Note:buy milk", "reminder:call home", "camera"]);
+});
+
+test("app lock action requires Unified Core approval before locking", async () => {
+  const calls: string[] = [];
+  const adapter = createAppLocalDeviceAdapter({
+    async setTorch(enabled) { return { enabled }; },
+    async getBattery() { return { batteryLevel: 1, isCharging: false }; },
+    addNote() { return { id: "n1" }; },
+    addReminder() { return { id: "r1" }; },
+    openCamera() {},
+    lockApp() { calls.push("lock"); },
+  }, "en-US");
+  const jarvis = createUnifiedJarvisOrchestrator();
+  const blocked = await jarvis.run({ text: "lock app", executeRequested: true, adapter });
+  assert.equal(blocked.execution?.status, "blocked");
+  assert.deepEqual(calls, []);
+  const approved = await jarvis.run({
+    text: "lock app",
+    executeRequested: true,
+    adapter,
+    approval: { confirmationId: "lock-confirmation-0001", request: "lock app", toolId: "device_bridge" },
+  });
+  assert.equal(approved.execution?.status, "completed");
+  assert.deepEqual(calls, ["lock"]);
 });
