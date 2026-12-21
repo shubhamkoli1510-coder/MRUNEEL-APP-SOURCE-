@@ -375,7 +375,7 @@ export default function App() {
     }
 
     // All local device/memory actions pass through Unified Core and explicit approval.
-    if (['TOGGLE_TORCH', 'CHECK_BATTERY', 'ADD_NOTE', 'SET_REMINDER', 'OPEN_CAMERA'].includes(deviceIntent.type)) {
+    if (['TOGGLE_TORCH', 'CHECK_BATTERY', 'ADD_NOTE', 'SET_REMINDER', 'OPEN_CAMERA', 'LOCK_SYSTEM'].includes(deviceIntent.type)) {
       const approvalPrompt = language === 'mr-IN'
         ? `ही स्थानिक कृती करायची आहे का?\\n\\n${queryText.trim()}\\n\\nOK दाबल्यावरच JARVIS कृती करेल.`
         : `Allow JARVIS to perform this local phone action?\\n\\n${queryText.trim()}\\n\\nSelect OK to approve this exact action.`;
@@ -409,6 +409,7 @@ export default function App() {
         addNote: (content, title) => MemoryManager.addNote(content, title),
         addReminder: title => MemoryManager.addReminder(title),
         openCamera: () => setShowCamera(true),
+        lockApp: () => setIsLocked(true),
       }, language);
       const coordinated = await unifiedJarvis.run({
         text: queryText, executeRequested: true, adapter: localAdapter,
@@ -621,8 +622,6 @@ export default function App() {
         MemoryManager.addReminder(title);
       } else if (offlineResult.type === 'OPEN_CAMERA') {
         setShowCamera(true);
-      } else if (offlineResult.type === 'LOCK_SYSTEM') {
-        setIsLocked(true);
       }
 
       const botReply: ChatMessage = {
