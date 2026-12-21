@@ -370,11 +370,11 @@ export default function App() {
     // All local device/memory actions pass through Unified Core and explicit approval.
     if (['TOGGLE_TORCH', 'CHECK_BATTERY', 'ADD_NOTE', 'SET_REMINDER', 'OPEN_CAMERA'].includes(deviceIntent.type)) {
       const approvalPrompt = language === 'mr-IN'
-        ? \`ही स्थानिक कृती करायची आहे का?\\n\\n\${queryText.trim()}\\n\\nOK दाबल्यावरच JARVIS कृती करेल.\`
-        : \`Allow JARVIS to perform this local phone action?\\n\\n\${queryText.trim()}\\n\\nSelect OK to approve this exact action.\`;
+        ? `ही स्थानिक कृती करायची आहे का?\\n\\n${queryText.trim()}\\n\\nOK दाबल्यावरच JARVIS कृती करेल.`
+        : `Allow JARVIS to perform this local phone action?\\n\\n${queryText.trim()}\\n\\nSelect OK to approve this exact action.`;
       if (!window.confirm(approvalPrompt)) {
         const cancelledText = language === 'mr-IN' ? 'ठीक आहे. मंजुरी न मिळाल्यामुळे कोणतीही कृती केली नाही.' : 'Cancelled. No action was performed.';
-        setMessages(prev => [...prev, { id: \`bot-\${Date.now()}\`, sender: 'mruneel', text: cancelledText, language, timestamp: Date.now(), actionsTaken: ['User declined; Unified Core did not execute an adapter'] }]);
+        setMessages(prev => [...prev, { id: `bot-${Date.now()}`, sender: 'mruneel', text: cancelledText, language, timestamp: Date.now(), actionsTaken: ['User declined; Unified Core did not execute an adapter'] }]);
         setAssistantState('speaking');
         speechService.speak(cancelledText, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
         return;
@@ -412,7 +412,7 @@ export default function App() {
         ? execution.summary
         : (language === 'mr-IN' ? 'ही कृती पूर्ण झाली नाही. JARVIS Core ने यशाची पुष्टी दिलेली नाही.' : 'The action was not completed; JARVIS Core did not confirm success.');
       const actionReply: ChatMessage = {
-        id: \`bot-\${Date.now()}\`, sender: 'mruneel', text: actionText, language, timestamp: Date.now(),
+        id: `bot-${Date.now()}`, sender: 'mruneel', text: actionText, language, timestamp: Date.now(),
         isOfflineResponse: !navigator.onLine,
         actionsTaken: [execution?.summary ?? 'No execution result; no successful action claimed'],
       };
