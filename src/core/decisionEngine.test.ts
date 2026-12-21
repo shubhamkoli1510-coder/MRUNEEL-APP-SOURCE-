@@ -42,3 +42,11 @@ test("recognizes Roman-script note and reminder commands as device tasks", () =>
   assert.equal(decide("tip lih milk").intent, "device");
   assert.equal(createTaskPlan("athavan lav meeting").steps.some((step) => step.id === "execute"), true);
 });
+
+test("recognizes app lock as a guarded device action", () => {
+  const result = decide("lock app");
+  assert.equal(result.intent, "device");
+  assert.equal(result.requiresApproval, true);
+  const plan = createTaskPlan("lock app");
+  assert.equal(plan.steps.some((step) => step.id === "execute"), true);
+});
