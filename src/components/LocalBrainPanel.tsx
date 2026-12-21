@@ -37,7 +37,7 @@ export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
       return;
     }
     setBusy(true);
-    setMessage('Select the downloaded .litertlm model. MRUNEEL will verify its exact size and SHA-256 before installation.');
+    setMessage('Select the downloaded .litertlm model. JARVIS will verify its exact size and SHA-256 before installation.');
     try {
       const imported = await localBrainAdapter.importModel(MODEL_SHA256);
       if (!imported.installed || imported.sha256 !== MODEL_SHA256 || imported.modelBytes !== MODEL_BYTES) {
@@ -47,7 +47,7 @@ export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
       const initialized = await localBrainAdapter.initialize();
       await refresh();
       if (initialized.ready) {
-        const reply = await localBrainAdapter.generate('Reply in one short sentence confirming that MRUNEEL local inference is running without internet.');
+        const reply = await localBrainAdapter.generate('Reply in one short sentence confirming that JARVIS local inference is running without internet.');
         if (!reply.trim()) throw new Error('Local model initialized but returned an empty test response.');
         if (/local inference isn.?t running without internet|isn.?t running without internet/i.test(reply)) {
           throw new Error('The local model replied with an offline-unavailable message. Runtime initialization succeeded, but the model response test failed.');
@@ -70,7 +70,7 @@ export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
     try {
       const initialized = await localBrainAdapter.initialize();
       if (!initialized.ready) throw new Error(initialized.message || 'Local engine did not initialize.');
-      const reply = await localBrainAdapter.generate('Reply in one short sentence confirming that MRUNEEL local inference is running without internet.');
+      const reply = await localBrainAdapter.generate('Reply in one short sentence confirming that JARVIS local inference is running without internet.');
       if (!reply.trim()) throw new Error('The local model returned an empty response.');
       if (/local inference isn.?t running without internet|isn.?t running without internet/i.test(reply)) {
         throw new Error('The model returned an offline-unavailable message. The inference test failed despite runtime initialization.');
@@ -89,11 +89,11 @@ export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
   const initialized = Boolean(status?.initialized);
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="MRUNEEL Local Brain">
+    <div className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="JARVIS Local Brain">
       <section className="w-full max-w-md rounded-2xl border border-sky-400/40 bg-[#061426] p-5 shadow-[0_0_45px_rgba(14,165,233,0.18)] text-sky-100">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div>
-            <p className="text-xs tracking-[0.22em] text-amber-300">MRUNEEL CORE</p>
+            <p className="text-xs tracking-[0.22em] text-amber-300">JARVIS CORE</p>
             <h2 className="text-xl font-semibold">On-device Local Brain</h2>
           </div>
           <button onClick={onClose} className="rounded-lg border border-sky-500/30 px-3 py-2 text-sm" aria-label="Close Local Brain">Close</button>
