@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAppLocalDeviceAdapter } from "./appLocalDeviceAdapter";
 import { createUnifiedJarvisOrchestrator } from "./unifiedJarvisOrchestrator";
+import { parseOfflineCommand } from "../utils/offlineEngine";
 
 test("local phone action is blocked until the exact request is approved", async () => {
   const calls: string[] = [];
@@ -82,4 +83,9 @@ test("app lock action requires Unified Core approval before locking", async () =
   });
   assert.equal(approved.execution?.status, "completed");
   assert.deepEqual(calls, ["lock"]);
+});
+
+test("clock commands do not accidentally trigger the app lock intent", () => {
+  assert.notEqual(parseOfflineCommand("open clock app", "en-US").type, "LOCK_SYSTEM");
+  assert.equal(parseOfflineCommand("lock app", "en-US").type, "LOCK_SYSTEM");
 });
