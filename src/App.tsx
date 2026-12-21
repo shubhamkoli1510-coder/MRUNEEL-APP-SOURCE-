@@ -290,7 +290,14 @@ export default function App() {
 
     // Explicit local-memory commands: save, recall, and clear only.
     // Storage stays on this device; nothing is uploaded or implicitly remembered.
-    const memoryCommand = handleMemoryCommand(queryText, createMemoryCommandStore(), language === 'mr-IN' ? 'mr-IN' : 'en-US');
+    const memoryStore = createMemoryCommandStore();
+    let memoryCommand = handleMemoryCommand(queryText, memoryStore, language === 'mr-IN' ? 'mr-IN' : 'en-US');
+    if (memoryCommand.handled && memoryCommand.action === 'approval_required') {
+      const approved = window.confirm(memoryCommand.response);
+      memoryCommand = approved
+        ? handleMemoryCommand(queryText, memoryStore, language === 'mr-IN' ? 'mr-IN' : 'en-US', true)
+        : { handled: true, action: 'blocked', response: language === 'mr-IN' ? 'ठीक आहे. मंजुरी न मिळाल्यामुळे आठवणी पुसलेल्या नाहीत.' : 'Cancelled. No memories were deleted.' };
+    }
     if (memoryCommand.handled) {
       const memoryReply: ChatMessage = {
         id: `bot-${Date.now()}`, sender: 'mruneel', text: memoryCommand.response, language, timestamp: Date.now(),
