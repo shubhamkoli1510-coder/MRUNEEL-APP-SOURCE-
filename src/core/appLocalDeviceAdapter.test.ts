@@ -37,7 +37,6 @@ test("battery read reports unavailable data instead of guessing", async () => {
     addReminder() { return { id: "r1" }; },
     openCamera() {},
     lockApp() {},
-    lockApp() { calls.push("lock"); },
   }, "en-US");
   const result = await adapter.execute("battery status", { id: "execute", title: "", purpose: "", risk: "medium", requiresApproval: true, status: "proposed" });
   assert.equal(result.ok, false);
@@ -52,6 +51,7 @@ test("notes and reminders stay local and camera is a panel action", async () => 
     addNote(content, title) { calls.push("note:" + title + ":" + content); return { id: "n1" }; },
     addReminder(title) { calls.push("reminder:" + title); return { id: "r1" }; },
     openCamera() { calls.push("camera"); },
+    lockApp() {},
   }, "en-US");
   const step = { id: "execute", title: "", purpose: "", risk: "medium" as const, requiresApproval: true, status: "proposed" as const };
   assert.equal((await adapter.execute("write note buy milk", step)).ok, true);
