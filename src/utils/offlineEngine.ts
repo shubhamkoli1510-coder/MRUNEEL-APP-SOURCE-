@@ -138,7 +138,7 @@ export function parseOfflineCommand(
       return {
         type: 'SET_ALARM',
         spokenResponse: `अलार्मची ${time} वाजताची वेळ अॅपमध्ये नोंदवली. पण फोनचा प्रत्यक्ष system alarm अजून सेट झालेला नाही.`,
-        payload: { time, label: 'MRUNEEL अलार्म' },
+        payload: { time, label: 'JARVIS अलार्म' },
         actionTaken: `अॅपमध्ये अलार्म नोंद: ${time} (system alarm नाही)`,
         newContext: { ...context?.conversationalContext, lastTopic: 'alarm' }
       };
@@ -146,7 +146,7 @@ export function parseOfflineCommand(
       return {
         type: 'SET_ALARM',
         spokenResponse: `अलार्म की ${time} बजे वाली समय-सूचना ऐप में दर्ज है; फोन का system alarm अभी सेट नहीं हुआ है।`,
-        payload: { time, label: 'MRUNEEL अलार्म' },
+        payload: { time, label: 'JARVIS अलार्म' },
         actionTaken: `ऐपमध्ये अलार्म नोंद: ${time} (system alarm नाही)`,
         newContext: { ...context?.conversationalContext, lastTopic: 'alarm' }
       };
@@ -154,7 +154,7 @@ export function parseOfflineCommand(
       return {
         type: 'SET_ALARM',
         spokenResponse: `The ${time} alarm time is saved in the app list; the Android system alarm has not been scheduled.`,
-        payload: { time, label: 'MRUNEEL Alarm' },
+        payload: { time, label: 'JARVIS Alarm' },
         actionTaken: `App alarm entry saved: ${time} (not an OS alarm)`,
         newContext: { ...context?.conversationalContext, lastTopic: 'alarm' }
       };
@@ -306,24 +306,24 @@ export function parseOfflineCommand(
     if (lang === 'mr-IN') {
       return {
         type: 'ADD_NOTE',
-        spokenResponse: `टीप MRUNEEL अॅपच्या स्थानिक यादीत सेव्ह केली: "${content}"`,
-        payload: { content, title: 'मृणील टीप' },
+        spokenResponse: `टीप JARVIS अॅपच्या स्थानिक यादीत सेव्ह केली: "${content}"`,
+        payload: { content, title: 'JARVIS टीप' },
         actionTaken: `टीप जतन केली: ${content}`,
         newContext: { ...context?.conversationalContext, lastTopic: 'note' }
       };
     } else if (lang === 'hi-IN') {
       return {
         type: 'ADD_NOTE',
-        spokenResponse: `नोट MRUNEEL ऐप की स्थानीय सूची में सेव की: "${content}"`,
-        payload: { content, title: 'मृणील नोट' },
+        spokenResponse: `नोट JARVIS ऐप की स्थानीय सूची में सेव की: "${content}"`,
+        payload: { content, title: 'JARVIS नोट' },
         actionTaken: `नोट सुरक्षित की`,
         newContext: { ...context?.conversationalContext, lastTopic: 'note' }
       };
     } else {
       return {
         type: 'ADD_NOTE',
-        spokenResponse: `Saved this note in the local MRUNEEL app list: "${content}"`,
-        payload: { content, title: 'MRUNEEL Note' },
+        spokenResponse: `Saved this note in the local JARVIS app list: "${content}"`,
+        payload: { content, title: 'JARVIS Note' },
         actionTaken: `Note saved: ${content}`,
         newContext: { ...context?.conversationalContext, lastTopic: 'note' }
       };
@@ -408,14 +408,14 @@ export function parseOfflineCommand(
     if (lang === 'mr-IN') {
       return {
         type: 'LOCK_SYSTEM',
-        spokenResponse: `MRUNEEL अॅप लॉक सुरू करत आहे; Android फोनचा system lock सक्रिय केलेला नाही.`,
-        actionTaken: 'MRUNEEL अॅप लॉक'
+        spokenResponse: `JARVIS अॅप लॉक सुरू करत आहे; Android फोनचा system lock सक्रिय केलेला नाही.`,
+        actionTaken: 'JARVIS अॅप लॉक'
       };
     } else {
       return {
         type: 'LOCK_SYSTEM',
-        spokenResponse: 'MRUNEEL app lock engaged. Android system lock was not triggered.',
-        actionTaken: 'MRUNEEL app locked'
+        spokenResponse: 'JARVIS app lock engaged. Android system lock was not triggered.',
+        actionTaken: 'JARVIS app locked'
       };
     }
   }
@@ -434,10 +434,10 @@ export function parseOfflineCommand(
     clean.includes('what are your abilities')
   ) {
     const response = lang === 'mr-IN'
-      ? 'मी मृणील आहे. मी प्रश्नांची उत्तरे देऊ शकतो, गणित सोडवू शकतो, मराठी-हिंदी-इंग्रजीत संवाद साधू शकतो आणि उपलब्ध परवानग्यांनुसार फोनची समर्थित कामे करू शकतो. नोट्स, अॅपमधील गजर-स्मरणपत्रे, बॅटरी माहिती, टॉर्च, कॅमेरा आणि अॅप उघडणे यांसारखी कामे उपलब्धतेनुसार करता येतात; इंटरनेट किंवा Local Brain लागणारी कामे त्यांची सेवा सुरू असेल तेव्हाच चालतात.'
+      ? 'मी JARVIS आहे. मी प्रश्नांची उत्तरे देऊ शकतो, गणित सोडवू शकतो, मराठी-हिंदी-इंग्रजीत संवाद साधू शकतो आणि उपलब्ध परवानग्यांनुसार फोनची समर्थित कामे करू शकतो. नोट्स, अॅपमधील गजर-स्मरणपत्रे, बॅटरी माहिती, टॉर्च, कॅमेरा आणि अॅप उघडणे यांसारखी कामे उपलब्धतेनुसार करता येतात; इंटरनेट किंवा Local Brain लागणारी कामे त्यांची सेवा सुरू असेल तेव्हाच चालतात.'
       : lang === 'hi-IN'
-      ? 'मैं मृणील हूँ। मैं सवालों के जवाब दे सकता हूँ, गणित हल कर सकता हूँ और उपलब्ध अनुमतियों के अनुसार फोन के समर्थित काम कर सकता हूँ। कुछ सुविधाओं के लिए इंटरनेट, Local Brain या Android permissions आवश्यक हैं।'
-      : 'I am MRUNEEL. I can answer questions, solve calculations, converse in Marathi, Hindi and English, and perform supported phone tasks when the required Android permissions and integrations are available. Some features require an internet connection or an initialized on-device Local Brain.';
+      ? 'मैं JARVIS हूँ। मैं सवालों के जवाब दे सकता हूँ, गणित हल कर सकता हूँ और उपलब्ध अनुमतियों के अनुसार फोन के समर्थित काम कर सकता हूँ। कुछ सुविधाओं के लिए इंटरनेट, Local Brain या Android permissions आवश्यक हैं।'
+      : 'I am JARVIS. I can answer questions, solve calculations, converse in Marathi, Hindi and English, and perform supported phone tasks when the required Android permissions and integrations are available. Some features require an internet connection or an initialized on-device Local Brain.';
     return {
       type: 'GENERAL_RESPONSE',
       spokenResponse: response,
@@ -459,19 +459,19 @@ export function parseOfflineCommand(
     if (lang === 'mr-IN') {
       return {
         type: 'GENERAL_RESPONSE',
-        spokenResponse: `नमस्कार! मी मृणील (MRUNEEL), तुमचा प्रगत वैयक्तिक एआय सहाय्यक. जार्व्हिसच्या संकल्पनेवर आधारित, मी मराठी, हिंदी आणि इंग्रजीत बोलू शकतो; इंटरनेट नसतानाही समर्थित स्थानिक कामे करू शकतो.`,
+        spokenResponse: `नमस्कार! मी JARVIS, तुमचा प्रगत वैयक्तिक एआय सहाय्यक. जार्व्हिसच्या संकल्पनेवर आधारित, मी मराठी, हिंदी आणि इंग्रजीत बोलू शकतो; इंटरनेट नसतानाही समर्थित स्थानिक कामे करू शकतो.`,
         newContext: { ...context?.conversationalContext, lastTopic: 'greeting' }
       };
     } else if (lang === 'hi-IN') {
       return {
         type: 'GENERAL_RESPONSE',
-        spokenResponse: `नमस्ते! मैं मृणील (MRUNEEL) हूँ, आपका आधुनिक पर्सनल एआई असिस्टेंट।`,
+        spokenResponse: `नमस्ते! मैं JARVIS हूँ, आपका आधुनिक पर्सनल एआई असिस्टेंट।`,
         newContext: { ...context?.conversationalContext, lastTopic: 'greeting' }
       };
     } else {
       return {
         type: 'GENERAL_RESPONSE',
-        spokenResponse: 'Greetings, Sir. I am MRUNEEL, your personal AI assistant inspired by JARVIS, built with dual-core online intelligence and offline autonomy.',
+        spokenResponse: 'Greetings, Sir. I am JARVIS, your personal AI assistant, built with dual-core online intelligence and offline autonomy.',
         newContext: { ...context?.conversationalContext, lastTopic: 'greeting' }
       };
     }
