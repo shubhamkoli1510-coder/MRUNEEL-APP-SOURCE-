@@ -11,7 +11,7 @@ export interface Decision {
 
 const patterns: Record<Exclude<MRUNEELIntent, "sensitive" | "unknown">, RegExp[]> = {
   coding: [/\b(code|coding|debug|bug|compile|build|github|pull request|commit|patch|file)\b/i, /कोड|coding|github|बग|फाईल|फाइल|कोडिंग/i],
-  device: [/\b(open|launch|turn on|turn off|set alarm|call|send message|camera|bluetooth|wifi|flashlight|battery|charge|torch|note|tip|reminder|scanner)\b/i, /उघड|चालू कर|बंद कर|अलार्म|कॉल|मेसेज|कॅमेरा|ब्लूटूथ|वाई.?फाय|बॅटरी|बैटरी|चार्जिंग|टॉर्च|फ्लॅश|नोट|टीप|रिमाइंडर|आठवण|स्कॅन/i, /\b(?:chalu kar|band kar|alarm lav|camera ughad|camera dakhav|wifi chalu|bluetooth chalu|tip lih|note lih|athavan lav|aathvan lav|reminder lav|volume vadhav|volume kami kar|battery dakhav|torch chalu|torch band)\b/i],
+  device: [/\b(open|launch|turn on|turn off|set alarm|call|send message|camera|bluetooth|wifi|flashlight|battery|charge|torch|note|tip|reminder|scanner|lock)\b/i, /उघड|चालू कर|बंद कर|अलार्म|कॉल|मेसेज|कॅमेरा|ब्लूटूथ|वाई.?फाय|बॅटरी|बैटरी|चार्जिंग|टॉर्च|फ्लॅश|नोट|टीप|रिमाइंडर|आठवण|स्कॅन|लॉक/i, /\b(?:chalu kar|band kar|alarm lav|camera ughad|camera dakhav|wifi chalu|bluetooth chalu|tip lih|note lih|athavan lav|aathvan lav|reminder lav|volume vadhav|volume kami kar|battery dakhav|torch chalu|torch band)\b/i],
   research: [/\b(search|research|look up|latest|news|weather|find|browse|website)\b/i, /शोध|माहिती शोध|बातमी|हवामान|वेबसाईट/i, /\b(shodh|mahiti shodh|batmi|havaman)\b/i],
   conversation: [/\b(what|why|how|explain|tell me|translate|summarize|meaning)\b/i, /काय|का|कसे|समजाव|सांग|अर्थ|भाषांतर/i, /\b(kay|ka|kase|sang|arth|bhashantar)\b/i],
 };
