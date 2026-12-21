@@ -8,6 +8,7 @@ export interface AppLocalDeviceActions {
   addNote(content: string, title: string): { id: string };
   addReminder(title: string): { id: string };
   openCamera(): void;
+  lockApp(): void;
 }
 
 /** Adapter for bounded local actions. Unified Core owns approval and execution. */
@@ -42,6 +43,9 @@ export function createAppLocalDeviceAdapter(actions: AppLocalDeviceActions, lang
         case "OPEN_CAMERA":
           actions.openCamera();
           return { ok: true, summary: "JARVIS camera panel opened; Android camera permission remains user-controlled." };
+        case "LOCK_SYSTEM":
+          actions.lockApp();
+          return { ok: true, summary: "JARVIS app lock screen opened." };
         default:
           return { ok: false, summary: "Request is not one of the supported local actions; nothing was executed." };
       }
