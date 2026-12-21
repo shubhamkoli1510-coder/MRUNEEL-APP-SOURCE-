@@ -23,7 +23,7 @@ const highRiskPatterns = [
 const mediumRiskPatterns = [
   /\b(open|launch|turn on|turn off|set alarm|change setting|edit|write|apply patch|run test)\b/i,
   /उघड|चालू कर|बंद कर|सेटिंग बदल|बदल कर|टेस्ट चालव/i,
-  /\\b(?:chalu kar|band kar|alarm lav|camera ughad|tip lih|note lih|athavan lav|aathvan lav|reminder lav|volume vadhav|volume kami kar)\\b/i,
+  /\b(?:chalu kar|band kar|alarm lav|camera ughad|tip lih|note lih|athavan lav|aathvan lav|reminder lav|volume vadhav|volume kami kar)\b/i,
 ];
 
 export function decide(input: string): Decision {
