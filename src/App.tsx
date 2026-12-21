@@ -869,6 +869,7 @@ export default function App() {
   };
 
   const handleToggleTorch = async () => {
+    soundFx.playKeyClick();
     const next = !isTorchActive;
     await handleUserQuery(next ? 'turn on torch' : 'turn off torch');
   };
