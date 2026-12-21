@@ -21,8 +21,8 @@ const highRiskPatterns = [
   /पाठव|डिलीट|हटव|खरेदी|पैसे|पेमेंट|ट्रान्सफर|प्रकाशित|शेअर|कॉल कर|इन्स्टॉल|परवानगी दे|पासवर्ड बदल/i,
 ];
 const mediumRiskPatterns = [
-  /\b(open|launch|turn on|turn off|set alarm|change setting|edit|write|apply patch|run test)\b/i,
-  /उघड|चालू कर|बंद कर|सेटिंग बदल|बदल कर|टेस्ट चालव/i,
+  /\b(open|launch|turn on|turn off|set alarm|change setting|edit|write|apply patch|run test|lock)\b/i,
+  /उघड|चालू कर|बंद कर|सेटिंग बदल|बदल कर|टेस्ट चालव|लॉक/i,
   /\b(?:chalu kar|band kar|alarm lav|camera ughad|tip lih|note lih|athavan lav|aathvan lav|reminder lav|volume vadhav|volume kami kar)\b/i,
 ];
 
