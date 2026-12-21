@@ -58,7 +58,7 @@ test("notes and reminders stay local and camera is a panel action", async () => 
   assert.equal((await adapter.execute("write note buy milk", step)).ok, true);
   assert.equal((await adapter.execute("remind me to call home", step)).ok, true);
   assert.equal((await adapter.execute("open camera", step)).ok, true);
-  assert.deepEqual(calls, ["note:MRUNEEL Note:buy milk", "reminder:call home", "camera"]);
+  assert.deepEqual(calls, ["note:JARVIS Note:buy milk", "reminder:call home", "camera"]);
 });
 
 test("app lock action requires Unified Core approval before locking", async () => {
