@@ -52,6 +52,8 @@ android {
 
 repositories {
     google()
+    // Keep Maven Central as fallback after the public mirror.
+    maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
     mavenCentral()
 }
 
