@@ -869,10 +869,8 @@ export default function App() {
   };
 
   const handleToggleTorch = async () => {
-    soundFx.playKeyClick();
     const next = !isTorchActive;
-    setIsTorchActive(next);
-    await deviceBridge.toggleTorch(next);
+    await handleUserQuery(next ? 'turn on torch' : 'turn off torch');
   };
 
   const handleReplaySpeech = (text: string, lang?: SupportedLanguage) => {
@@ -925,7 +923,7 @@ export default function App() {
         onToggleTorch={handleToggleTorch}
         onLockSystem={() => {
           soundFx.playWarning();
-          setIsLocked(true);
+          void handleUserQuery('lock app');
         }}
         soundEnabled={soundEnabled}
         onToggleSound={() => setSoundEnabled(prev => !prev)}
@@ -1046,6 +1044,8 @@ export default function App() {
         onClose={() => setShowCamera(false)}
         onScanResult={handleCameraScanResult}
         language={language}
+        isTorchOn={isTorchActive}
+        onToggleTorch={handleToggleTorch}
       />
 
       <AlarmsRemindersModal
