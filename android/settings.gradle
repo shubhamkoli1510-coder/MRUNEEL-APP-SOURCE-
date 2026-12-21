@@ -1,6 +1,8 @@
 pluginManagement {
     repositories {
         google()
+        // Public GCS mirror of Maven Central reduces direct Central rate-limit pressure.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -9,6 +11,8 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
     repositories {
         google()
+        // Public GCS mirror of Maven Central reduces direct Central rate-limit pressure.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         mavenCentral()
     }
 }
