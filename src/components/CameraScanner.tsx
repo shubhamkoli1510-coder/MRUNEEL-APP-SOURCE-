@@ -10,6 +10,8 @@ interface CameraScannerProps {
   onClose: () => void;
   onScanResult: (analysisText: string, imageThumbnail: string) => void;
   language: SupportedLanguage;
+  isTorchOn: boolean;
+  onToggleTorch: () => void;
 }
 
 export const CameraScanner: React.FC<CameraScannerProps> = ({
@@ -17,6 +19,8 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   onClose,
   onScanResult,
   language,
+  isTorchOn,
+  onToggleTorch,
 }) => {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
@@ -75,13 +79,6 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
   const flipCamera = () => {
     soundFx.playKeyClick();
     setFacingMode(prev => (prev === 'environment' ? 'user' : 'environment'));
-  };
-
-  const toggleTorch = async () => {
-    soundFx.playKeyClick();
-    const next = !torchActive;
-    setTorchActive(next);
-    await deviceBridge.toggleTorch(next);
   };
 
   const captureFrame = async () => {
@@ -281,10 +278,10 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({
 
         {/* Torch Toggle */}
         <button
-          onClick={toggleTorch}
+          onClick={onToggleTorch}
           aria-label="Toggle Camera Flashlight"
           className={`p-3 rounded-full border cursor-pointer ${
-            torchActive
+            isTorchOn
               ? 'bg-amber-400 text-black border-amber-300 shadow-[0_0_12px_#fbbf24]'
               : 'bg-zinc-900 border-amber-500/30 text-amber-400 hover:text-white'
           }`}
