@@ -400,7 +400,7 @@ export function parseOfflineCommand(
 
   // 7. SECURITY / LOCK SYSTEM
   if (
-    /\\block\\b/.test(clean) ||
+    /\block\b/.test(clean) ||
     clean.includes('लॉक') ||
     clean.includes('बंद करा') ||
     clean.includes('सुरक्षा')
