@@ -518,13 +518,50 @@ export default function App() {
           language,
         });
         const sources = Array.isArray(data.sources) ? data.sources as ResearchSource[] : [];
-        const answer = typeof data.text === 'string' ? data.text : 'Research provider returned no answer.';
+        const providerAnswer = typeof data.text === 'string' ? data.text : '';
         const searchQueries = Array.isArray(data.searchQueries) ? data.searchQueries.filter((q: unknown): q is string => typeof q === 'string') : [];
-        const displayText = formatResearchResponse(answer, sources, searchQueries);
-        const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: displayText, language, timestamp: Date.now(), actionsTaken: [`Grounded research: ${sources.length} sources`] };
+        const researchSummary = JSON.stringify({
+          providerAnswer: providerAnswer.slice(0, 5000),
+          sources: sources.slice(0, 12),
+          searchQueries: searchQueries.slice(0, 8),
+        }).slice(0, 8000);
+
+        let finalAnswer = '';
+        try {
+          const synthesis = await postApiJson(`${API_BASE_URL}/api/gemini/chat`, {
+            message: language === 'mr-IN'
+              ? `या प्रश्नाचं उत्तर खालील grounded research sources वापरून स्वतः तपासून, सोप्या भाषेत सांग: ${queryText}`
+              : `Answer the user's question using the grounded research evidence, verify consistency, and explain clearly: ${queryText}`,
+            researchSummary,
+            history: messages,
+            language,
+            userProfile: {
+              name: settings.userName || '',
+              honorific: settings.honorific || '',
+              conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
+            },
+            personalMemories: settings.cloudMemoryConsent ? MemoryManager.getMemoriesForPrompt() : '',
+            cloudMemoryConsent: settings.cloudMemoryConsent === true,
+            telemetry: {
+              batteryLevel: telemetry.batteryLevel,
+              networkType: telemetry.networkType,
+            },
+          });
+          finalAnswer = typeof synthesis.text === 'string' ? synthesis.text.trim() : '';
+        } catch {
+          finalAnswer = '';
+        }
+
+        if (!finalAnswer) {
+          finalAnswer = language === 'mr-IN'
+            ? 'मला शोधाचे स्रोत मिळाले, पण JARVIS कडून अंतिम पडताळलेलं उत्तर तयार झालं नाही. त्यामुळे अंदाजाने उत्तर देत नाही.'
+            : 'I retrieved research sources, but JARVIS could not complete the final synthesis. I will not guess an answer.';
+        }
+        const displayText = formatResearchResponse(finalAnswer, sources, searchQueries);
+        const reply: ChatMessage = { id: `bot-${Date.now()}`, sender: 'mruneel', text: displayText, language, timestamp: Date.now(), actionsTaken: [`JARVIS synthesis from grounded research: ${sources.length} sources`] };
         setMessages(prev => [...prev, reply]);
         setAssistantState('speaking');
-        speechService.speak(answer, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
+        speechService.speak(finalAnswer, language, settings.voiceSpeed, settings.voicePitch, () => setAssistantState('idle'));
       } catch (err) {
         const failed = language === 'mr-IN'
           ? 'वेब शोध पूर्ण झाला नाही. सर्व्हर किंवा Google Search grounding उपलब्ध आहे का तपास. कोणतेही अप्रमाणित उत्तर दिलेले नाही.'
