@@ -7,6 +7,10 @@ on:
     branches: [ feature/native-wakeword-bridge, feature/mruneel-safe-launchers-phase1 ]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
