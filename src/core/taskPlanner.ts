@@ -45,7 +45,7 @@ export function createTaskPlan(request: string): TaskPlan {
     add("approval", "Obtain explicit user approval", "No external action may proceed without a clear final confirmation.", "high", true);
     add("execute", "Execute through an authorized adapter", "Only if an adapter is available and the platform permits it.", "high", true);
     add("verify", "Verify action result", "Use the adapter result; never assume success.", "low", false);
-  } else if (/\b(open|launch|turn on|turn off|set alarm|camera|bluetooth|wifi|flashlight|volume|battery|charge|torch|note|reminder|scanner)\b|उघड|चालू कर|बंद कर|अलार्म|कॅमेरा|टॉर्च|आवाज वाढव|आवाज कमी|बॅटरी|चार्जिंग|नोट|टीप|रिमाइंडर|आठवण|स्कॅन|लॉक/i.test(normalized)) {
+  } else if (/\b(open|launch|turn on|turn off|set alarm|camera|bluetooth|wifi|flashlight|volume|battery|charge|torch|note|tip|reminder|scanner|chalu kar|band kar|alarm lav|camera ughad|camera dakhav|wifi chalu|bluetooth chalu|tip lih|note lih|athavan lav|aathvan lav|reminder lav|volume vadhav|volume kami kar)\b|उघड|चालू कर|बंद कर|अलार्म|कॅमेरा|टॉर्च|आवाज वाढव|आवाज कमी|बॅटरी|चार्जिंग|नोट|टीप|रिमाइंडर|आठवण|स्कॅन|लॉक/i) {
     add("resolve", "Resolve the exact device target", "Choose a supported allowlisted target and check availability.", "low", false);
     add("permission", "Check permissions and approval", "Use Android user-visible permissions and confirmations.", "medium", true);
     add("execute", "Request native action", "Only call a connected adapter; this plan itself does not execute.", "medium", true);
