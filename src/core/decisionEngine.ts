@@ -11,7 +11,7 @@ export interface Decision {
 
 const patterns: Record<Exclude<MRUNEELIntent, "sensitive" | "unknown">, RegExp[]> = {
   coding: [/\b(code|coding|debug|bug|compile|build|github|pull request|commit|patch|file)\b/i, /कोड|coding|github|बग|फाईल|फाइल|कोडिंग/i],
-  device: [/\b(open|launch|turn on|turn off|set alarm|call|send message|camera|bluetooth|wifi|flashlight)\b/i, /उघड|चालू कर|बंद कर|अलार्म|कॉल|मेसेज|कॅमेरा|ब्लूटूथ|वाई.?फाय/i],
+  device: [/\b(open|launch|turn on|turn off|set alarm|call|send message|camera|bluetooth|wifi|flashlight|battery|charge|torch|note|reminder|scanner)\b/i, /उघड|चालू कर|बंद कर|अलार्म|कॉल|मेसेज|कॅमेरा|ब्लूटूथ|वाई.?फाय|बॅटरी|बैटरी|चार्जिंग|टॉर्च|फ्लॅश|नोट|टीप|रिमाइंडर|आठवण|स्कॅन/i],
   research: [/\b(search|research|look up|latest|news|weather|find|browse|website)\b/i, /शोध|माहिती शोध|बातमी|हवामान|वेबसाईट/i],
   conversation: [/\b(what|why|how|explain|tell me|translate|summarize|meaning)\b/i, /काय|का|कसे|समजाव|सांग|अर्थ|भाषांतर/i],
 };
