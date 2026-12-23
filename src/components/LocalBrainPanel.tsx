@@ -49,7 +49,7 @@ export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
       if (initialized.ready) {
         const reply = await localBrainAdapter.generate('Reply in one short sentence confirming that JARVIS local inference is running without internet.');
         if (!reply.trim()) throw new Error('Local model initialized but returned an empty test response.');
-        if (/local inference isn.?t running without internet|isn.?t running without internet/i.test(reply)) {
+        if (/(?:local inference|jarvis local inference)\s+(?:isn.?t|is not)\s+running|isn.?t running without internet/i.test(reply)) {
           throw new Error('The local model replied with an offline-unavailable message. Runtime initialization succeeded, but the model response test failed.');
         }
         setMessage('Model initialized and returned a non-empty offline response: ' + reply.trim().slice(0, 320));
@@ -72,7 +72,7 @@ export function LocalBrainPanel({ isOpen, onClose }: LocalBrainPanelProps) {
       if (!initialized.ready) throw new Error(initialized.message || 'Local engine did not initialize.');
       const reply = await localBrainAdapter.generate('Reply in one short sentence confirming that JARVIS local inference is running without internet.');
       if (!reply.trim()) throw new Error('The local model returned an empty response.');
-      if (/local inference isn.?t running without internet|isn.?t running without internet/i.test(reply)) {
+      if (/(?:local inference|jarvis local inference)\s+(?:isn.?t|is not)\s+running|isn.?t running without internet/i.test(reply)) {
         throw new Error('The model returned an offline-unavailable message. The inference test failed despite runtime initialization.');
       }
       await refresh();
