@@ -725,8 +725,8 @@ export default function App() {
         // If the query was purely online-dependent and failed to connect
         if (fallback.type === 'UNKNOWN') {
           spokenText = language === 'mr-IN'
-            ? `${settings.honorific || 'सर'}, क्लाउड एआय सर्व्हरशी संपर्क होऊ शकला नाही. इंटरनेट जोडणी तपासा. तथापि, आपले स्थानिक फीचर्स (गणित, अलार्म, नोट्स, स्मरणपत्रे आणि बॅटरी) पूर्णपणे कार्यरत आहेत.`
-            : `Sir, unable to reach cloud AI servers. Local offline functions (calculations, alarms, notes, and battery) remain active.`;
+            ? `${settings.honorific || 'सर'}, क्लाउड एआय सर्व्हरशी संपर्क होऊ शकला नाही. इंटरनेट जोडणी तपासा. स्थानिक AI सध्या उपलब्ध नाही; फक्त समर्थित मूलभूत ऑफलाइन सुविधा वापरता येतील.`
+            : `Unable to reach the cloud AI server. Local AI is not currently available; only supported basic offline features can be used.`;
           actionsTaken.push('नेटवर्क मर्यादा');
         }
 
