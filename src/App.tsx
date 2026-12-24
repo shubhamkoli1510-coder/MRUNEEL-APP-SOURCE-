@@ -596,7 +596,7 @@ export default function App() {
         // own draft against the user's request, remove unsupported claims, and answer naturally.
         const localAnswer = localDraft.trim()
           ? await localBrainAdapter.generate(
-              `JARVIS FINAL RESPONSE REVIEW. You are the single user-facing JARVIS assistant. Review the draft below against the original user request. Correct errors, remove unsupported claims, do not claim actions or live facts that were not verified, and respond directly in the user's language. Return only the final answer.\n\nOriginal request:\n${queryText.slice(0, 4000)}\n\nDraft to review:\n${localDraft.slice(0, 6000)}`
+              `JARVIS FINAL RESPONSE REVIEW. You are the single user-facing JARVIS assistant. Review the draft against the original request, correct errors, remove unsupported claims, and never claim unverified actions or live facts. Reply in the user's language. Return only the final answer.\n\nOriginal request:\n${queryText.slice(0, 1400)}\n\nDraft to review:\n${localDraft.slice(0, 1800)}`
             )
           : '';
         if (localAnswer.trim()) {
@@ -692,10 +692,10 @@ export default function App() {
         // Provider models are specialist engines only. JARVIS requests a separate
         // final review pass and displays only that reviewed answer to the user.
         const finalization = await postApiJson(`${API_BASE_URL}/api/gemini/chat`, {
-          message: language === 'mr-IN'
-            ? `तू JARVIS चा अंतिम उत्तर-स्तर आहेस. खालील provider draft वापरून मूळ प्रश्नाचे उत्तर स्वतः तपासून, चुका व अप्रमाणित दावे काढून, थेट आणि नैसर्गिक मराठीत अंतिम उत्तर दे. कोणतीही कृती झाली असेल असा खोटा दावा करू नकोस. फक्त अंतिम उत्तर दे.\n\nमूळ प्रश्न:\n${queryText.slice(0, 4000)}\n\nतपासायचा मसुदा:\n${providerDraft.slice(0, 6000)}`
-            : `You are JARVIS's final response layer. Review the specialist provider draft against the original request, correct errors, remove unsupported claims, and answer directly in the user's language. Never claim an action occurred unless confirmed. Return only the final answer.\n\nOriginal request:\n${queryText.slice(0, 4000)}\n\nDraft to review:\n${providerDraft.slice(0, 6000)}`,
-          history: messages,
+          message: (language === 'mr-IN'
+            ? `तू JARVIS चा अंतिम उत्तर-स्तर आहेस. provider चा मसुदा मूळ प्रश्नाशी तपास, चुका व अप्रमाणित दावे काढ, कृतीची खोटी पुष्टी देऊ नकोस आणि नैसर्गिक मराठीत अंतिम उत्तर दे. फक्त अंतिम उत्तर दे.\n\nमूळ प्रश्न:\n${queryText.slice(0, 1400)}\n\nतपासायचा मसुदा:\n${providerDraft.slice(0, 1800)}`
+            : `You are JARVIS's final response layer. Review the provider draft against the original request, correct errors, remove unsupported claims, and never claim unverified actions. Answer in the user's language. Return only the final answer.\n\nOriginal request:\n${queryText.slice(0, 1400)}\n\nDraft to review:\n${providerDraft.slice(0, 1800)}`).slice(0, 3900),
+          history: [],
           language,
           userProfile: {
             name: settings.userName || '',
