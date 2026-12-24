@@ -591,11 +591,18 @@ export default function App() {
         const contextBudget = Math.max(0, 12_000 - queryText.length - perceptionContext.length - 160);
         const boundedContext = localContext.slice(0, contextBudget);
         const localPrompt = `${boundedContext ? `Personal context (private, local only):\n${boundedContext}\n\n` : ''}${perceptionContext}User message: ${queryText}`;
-        const localAnswer = await localBrainAdapter.generate(localPrompt);
+        const localDraft = await localBrainAdapter.generate(localPrompt);
+        // JARVIS remains the final-response layer: ask the local engine to review its
+        // own draft against the user's request, remove unsupported claims, and answer naturally.
+        const localAnswer = localDraft.trim()
+          ? await localBrainAdapter.generate(
+              `JARVIS FINAL RESPONSE REVIEW. You are the single user-facing JARVIS assistant. Review the draft below against the original user request. Correct errors, remove unsupported claims, do not claim actions or live facts that were not verified, and respond directly in the user's language. Return only the final answer.\n\nOriginal request:\n${queryText.slice(0, 4000)}\n\nDraft to review:\n${localDraft.slice(0, 6000)}`
+            )
+          : '';
         if (localAnswer.trim()) {
           const localReply: ChatMessage = {
             id: `bot-${Date.now()}`, sender: 'mruneel', text: localAnswer.trim(), language,
-            timestamp: Date.now(), isOfflineResponse: true, actionsTaken: ['AI Provider: on-device Gemma 3 1B INT4'],
+            timestamp: Date.now(), isOfflineResponse: true, actionsTaken: ['JARVIS local reasoning + final response review'],
           };
           setMessages(prev => [...prev, localReply]);
           setAssistantState('speaking');
@@ -679,17 +686,38 @@ export default function App() {
           },
         });
 
-        const replyText = typeof data.text === 'string' ? data.text.trim() : '';
-        if (!replyText) throw new Error('Cloud AI returned an empty answer');
-        const provider = typeof data.provider === 'string' ? data.provider : 'unknown';
-        const model = typeof data.model === 'string' ? data.model : '';
+        const providerDraft = typeof data.text === 'string' ? data.text.trim() : '';
+        if (!providerDraft) throw new Error('Cloud intelligence returned an empty draft');
+
+        // Provider models are specialist engines only. JARVIS requests a separate
+        // final review pass and displays only that reviewed answer to the user.
+        const finalization = await postApiJson(`${API_BASE_URL}/api/gemini/chat`, {
+          message: language === 'mr-IN'
+            ? `तू JARVIS चा अंतिम उत्तर-स्तर आहेस. खालील provider draft वापरून मूळ प्रश्नाचे उत्तर स्वतः तपासून, चुका व अप्रमाणित दावे काढून, थेट आणि नैसर्गिक मराठीत अंतिम उत्तर दे. कोणतीही कृती झाली असेल असा खोटा दावा करू नकोस. फक्त अंतिम उत्तर दे.\n\nमूळ प्रश्न:\n${queryText.slice(0, 4000)}\n\nतपासायचा मसुदा:\n${providerDraft.slice(0, 6000)}`
+            : `You are JARVIS's final response layer. Review the specialist provider draft against the original request, correct errors, remove unsupported claims, and answer directly in the user's language. Never claim an action occurred unless confirmed. Return only the final answer.\n\nOriginal request:\n${queryText.slice(0, 4000)}\n\nDraft to review:\n${providerDraft.slice(0, 6000)}`,
+          history: messages,
+          language,
+          userProfile: {
+            name: settings.userName || '',
+            honorific: settings.honorific || '',
+            conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
+          },
+          personalMemories: settings.cloudMemoryConsent ? memories : '',
+          cloudMemoryConsent: settings.cloudMemoryConsent === true,
+          telemetry: {
+            batteryLevel: telemetry.batteryLevel,
+            networkType: telemetry.networkType,
+          },
+        });
+        const replyText = typeof finalization.text === 'string' ? finalization.text.trim() : '';
+        if (!replyText) throw new Error('JARVIS final response review returned an empty answer');
         const botReply: ChatMessage = {
           id: `bot-${Date.now()}`,
           sender: 'mruneel',
           text: replyText,
           language,
           timestamp: Date.now(),
-          actionsTaken: [`AI Provider: ${provider}`, ...(model ? [`Model: ${model}`] : [])],
+          actionsTaken: ['JARVIS final response review completed'],
         };
 
         setMessages(prev => [...prev, botReply]);
