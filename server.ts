@@ -160,7 +160,7 @@ app.post('/api/gemini/research', async (req: Request, res: Response) => {
   }
 });
 
-// AI Chat: Gemini primary, OpenAI fallback.
+// AI Chat: configurable JARVIS provider preference; automatic mode uses Gemini then OpenAI fallback.
 app.post('/api/gemini/chat', chatRateLimit, async (req: Request, res: Response) => {
   try {
     const {
@@ -172,6 +172,7 @@ app.post('/api/gemini/chat', chatRateLimit, async (req: Request, res: Response) 
       perceptionSummary = '',
       researchSummary = '',
       telemetry = {},
+      providerPreference = 'auto',
     } = req.body;
 
     if (typeof message !== 'string' || !message.trim() || message.length > 4000) {
@@ -279,7 +280,9 @@ SELF-IMPROVEMENT FEEDBACK
     }
 
     let geminiError = 'Gemini API key not configured';
-    if (ai) {
+    const preferOpenAI = providerPreference === 'openai';
+    // JARVIS remains the sole assistant identity; this selects only the backend provider.
+    if (ai && !preferOpenAI) {
       const primaryModel = 'gemini-3.1-flash-lite';
       const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash';
       const modelsToTry = [primaryModel, fallbackModel].filter((model, index, all) => all.indexOf(model) === index);
