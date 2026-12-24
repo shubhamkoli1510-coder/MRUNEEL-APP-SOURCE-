@@ -250,6 +250,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
+              {/* JARVIS online intelligence provider */}
+              <div className="p-3.5 rounded-xl hud-panel space-y-2">
+                <div className="font-bold text-amber-300 font-mono">JARVIS AI Provider</div>
+                <p className="text-[11px] text-amber-500/70">JARVIS ही मुख्य assistant identity राहील. Provider फक्त backend intelligence engine आहे.</p>
+                <select
+                  value={settings.aiProviderPreference || 'auto'}
+                  onChange={e => handleSettingChange('aiProviderPreference', e.target.value as NonNullable<AssistantSettings['aiProviderPreference']>)}
+                  className="w-full bg-black/80 border border-amber-500/30 rounded-lg px-3 py-2 text-amber-200 focus:outline-none focus:border-amber-400"
+                >
+                  <option value="auto">Automatic — Gemini, then OpenAI fallback</option>
+                  <option value="gemini">Gemini preferred — OpenAI fallback</option>
+                  <option value="openai">OpenAI preferred — use OpenAI backend</option>
+                </select>
+              </div>
+
               {/* Toggles */}
               <div className="p-3.5 rounded-xl hud-panel space-y-3">
                 <div className="font-bold text-amber-300 font-mono">सहाय्यक स्विचेस (System Toggles)</div>
