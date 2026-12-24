@@ -535,7 +535,8 @@ export default function App() {
             researchSummary,
             history: messages,
             language,
-            userProfile: {
+            providerPreference: settings.aiProviderPreference || 'auto',
+userProfile: {
               name: settings.userName || '',
               honorific: settings.honorific || '',
               conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
@@ -673,7 +674,8 @@ export default function App() {
           perceptionSummary: visionSnapshot,
           history: messages,
           language,
-          userProfile: {
+          providerPreference: settings.aiProviderPreference || 'auto',
+userProfile: {
             name: settings.userName || '',
             honorific: settings.honorific || '',
             conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
@@ -697,7 +699,8 @@ export default function App() {
             : `You are JARVIS's final response layer. Review the provider draft against the original request, correct errors, remove unsupported claims, and never claim unverified actions. Answer in the user's language. Return only the final answer.\n\nOriginal request:\n${queryText.slice(0, 1400)}\n\nDraft to review:\n${providerDraft.slice(0, 1800)}`).slice(0, 3900),
           history: [],
           language,
-          userProfile: {
+          providerPreference: settings.aiProviderPreference || 'auto',
+userProfile: {
             name: settings.userName || '',
             honorific: settings.honorific || '',
             conversationStyle: language === 'mr-IN' ? 'natural_kolhapuri_marathi' : 'natural_conversational',
