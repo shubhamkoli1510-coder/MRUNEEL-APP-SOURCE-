@@ -174,19 +174,28 @@ class DeviceBridge {
             video: { facingMode: 'environment' }
           });
           const track = stream.getVideoTracks()[0];
+          if (!track) {
+            stream.getTracks().forEach(item => item.stop());
+            return false;
+          }
           this.torchTrack = track;
         }
 
-        // Apply torch constraint if supported
+        // Do not claim success unless the active camera explicitly reports torch support.
         const imageCaptureTrack = this.torchTrack as MediaStreamTrack & {
-          applyConstraints: (c: Record<string, unknown>) => Promise<void>;
+          applyConstraints?: (c: Record<string, unknown>) => Promise<void>;
+          getCapabilities?: () => { torch?: boolean };
         };
-
-        if (imageCaptureTrack && imageCaptureTrack.applyConstraints) {
-          await imageCaptureTrack.applyConstraints({
-            advanced: [{ torch: true }]
-          });
+        if (!imageCaptureTrack.applyConstraints || imageCaptureTrack.getCapabilities?.().torch !== true) {
+          imageCaptureTrack.stop();
+          this.torchTrack = null;
+          this.isTorchOn = false;
+          return false;
         }
+
+        await imageCaptureTrack.applyConstraints({
+          advanced: [{ torch: true }]
+        });
         this.isTorchOn = true;
         return true;
       } else {
