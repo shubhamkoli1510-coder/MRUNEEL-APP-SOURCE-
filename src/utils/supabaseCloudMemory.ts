@@ -121,7 +121,7 @@ export const jarvisCloudMemory = {
       if (seen.has(id)) return false;
       seen.add(id);
       return true;
-    });
+    }).map(row => ({ ...row, user_id: session.user.id }));
     if (pending.length) {
       const uploadResponse = await fetch(`${url}/rest/v1/mruneel_cloud_memories`, {
         method: 'POST',
