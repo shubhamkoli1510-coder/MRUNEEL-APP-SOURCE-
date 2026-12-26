@@ -206,9 +206,18 @@ class DeviceBridge {
         return false;
       }
     } catch {
-      // Toggle state simulator for environments without hardware torch
-      this.isTorchOn = desired;
-      return this.isTorchOn;
+      // Never report a simulated torch state as a real hardware result.
+      // If enabling failed after opening the camera, release the track.
+      if (this.torchTrack) {
+        try {
+          this.torchTrack.stop();
+        } catch {
+          // Best-effort cleanup only.
+        }
+        this.torchTrack = null;
+      }
+      this.isTorchOn = false;
+      return false;
     }
   }
 
