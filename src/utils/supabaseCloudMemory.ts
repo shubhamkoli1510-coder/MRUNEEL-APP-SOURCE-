@@ -13,8 +13,10 @@ const BLOCKED = /password|passcode|pin|otp|token|api.?key|secret|bank|card numbe
 function config() {
   // These are public client settings; RLS and authenticated user JWTs protect the table.
   // Build-time env values may override them for staging or project rotation.
-  const url = (import.meta.env.VITE_SUPABASE_URL || 'https://jbixemsmpconpahgyuzb.supabase.co').replace(/\/$/, '');
-  const key = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_y_iPVbNjUlBMMk0AJBuShg_oPWVoY2f';
+  // Vite injects import.meta.env in the app; Node-based unit tests do not.
+  const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env ?? {};
+  const url = (env.VITE_SUPABASE_URL || 'https://jbixemsmpconpahgyuzb.supabase.co').replace(/\/$/, '');
+  const key = env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_y_iPVbNjUlBMMk0AJBuShg_oPWVoY2f';
   return { url, key };
 }
 
@@ -112,8 +114,8 @@ export const jarvisCloudMemory = {
   async sync(memories: PersonalMemory[]): Promise<{ uploaded: number; skipped: number }> {
     // Enforce opt-in at the data layer too; hiding/disabling the UI button is not sufficient.
     if (!hasCloudSyncConsent()) throw new Error('Cloud Memory Sync परवानगी OFF आहे. Settings मधून स्पष्टपणे ON केल्याशिवाय डेटा पाठवला जाणार नाही.');
-    const { url, key } = config();
     const session = await freshSession();
+    const { url, key } = config();
     const safe = memories
       .filter(m => (m.category === 'preference' || m.category === 'routine') && !BLOCKED.test(m.key + ' ' + m.value))
       .map(m => ({ memory_text: `${m.key}: ${m.value}`.slice(0, 2000), category: m.category }));
