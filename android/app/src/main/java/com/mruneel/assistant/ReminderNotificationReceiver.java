@@ -9,7 +9,7 @@ import android.content.Intent;
 import android.os.Build;
 
 public class ReminderNotificationReceiver extends BroadcastReceiver {
-    private static final String CHANNEL_ID = "mruneel_reminders";
+    private static final String CHANNEL_ID = "jarvis_reminders";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -21,8 +21,8 @@ public class ReminderNotificationReceiver extends BroadcastReceiver {
         if (manager == null) return;
         try {
             if (Build.VERSION.SDK_INT >= 26) {
-                NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "MRUNEEL Reminders", NotificationManager.IMPORTANCE_DEFAULT);
-                channel.setDescription("Scheduled reminders created in MRUNEEL");
+                NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "JARVIS Reminders", NotificationManager.IMPORTANCE_DEFAULT);
+                channel.setDescription("Scheduled reminders created in JARVIS");
                 manager.createNotificationChannel(channel);
             }
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
@@ -30,7 +30,7 @@ public class ReminderNotificationReceiver extends BroadcastReceiver {
                 : new Notification.Builder(context);
             Notification notification = builder
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("MRUNEEL Reminder")
+                .setContentTitle("JARVIS Reminder")
                 .setContentText(title)
                 .setStyle(new Notification.BigTextStyle().bigText(title))
                 .setAutoCancel(true)
