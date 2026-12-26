@@ -23,6 +23,7 @@ import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
 import { androidSettings } from '../utils/androidSettings';
 import { androidDeviceActions } from '../utils/androidDeviceActions';
+import { CloudMemoryPanel } from './CloudMemoryPanel';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -329,6 +330,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="w-5 h-5 accent-amber-500 cursor-pointer shrink-0"
                 />
               </div>
+
+              <div className="p-3 rounded-xl border border-sky-500/30 bg-black/60 text-xs text-amber-200 flex items-center justify-between gap-3">
+                <div>
+                  <strong className="text-sky-300">Supabase Cloud Memory Sync परवानगी</strong>
+                  <p className="mt-1 text-[11px] text-amber-400/70">ही परवानगी Cloud AI sharing पासून स्वतंत्र आहे. Default OFF; ON केल्यावरच Preference/Routine स्मृती cloud मध्ये sync करता येतील.</p>
+                </div>
+                <input type="checkbox" checked={!!settings.cloudMemorySyncConsent}
+                  onChange={e => handleSettingChange('cloudMemorySyncConsent', e.target.checked)}
+                  aria-label="Allow Supabase cloud memory sync"
+                  className="w-5 h-5 accent-sky-500 cursor-pointer shrink-0" />
+              </div>
+              <CloudMemoryPanel consent={!!settings.cloudMemorySyncConsent} memories={memories} />
 
               {/* Add Memory Form */}
               <form onSubmit={handleAddMemory} className="p-3 rounded-xl hud-panel space-y-2">
