@@ -11,9 +11,10 @@ const SESSION_KEY = 'jarvis_supabase_session_v1';
 const BLOCKED = /password|passcode|pin|otp|token|api.?key|secret|bank|card number|aadhaar|passport|medical|diagnosis|medicine|health|salary|income|exact location|address|धर्म|जात|आधार|पासवर्ड|पिन|ओटीपी|आरोग्य|औषध|पगार|पत्ता|वैद्यकीय/i;
 
 function config() {
-  const url = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '');
-  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  if (!url || !key) throw new Error('Supabase config missing. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
+  // These are public client settings; RLS and authenticated user JWTs protect the table.
+  // Build-time env values may override them for staging or project rotation.
+  const url = (import.meta.env.VITE_SUPABASE_URL || 'https://jbixemsmpconpahgyuzb.supabase.co').replace(/\/$/, '');
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_y_iPVbNjUlBMMk0AJBuShg_oPWVoY2f';
   return { url, key };
 }
 
