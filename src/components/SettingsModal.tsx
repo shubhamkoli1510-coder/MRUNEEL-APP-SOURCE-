@@ -23,6 +23,7 @@ import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
 import { androidSettings } from '../utils/androidSettings';
 import { androidDeviceActions } from '../utils/androidDeviceActions';
+import { CloudMemoryPanel } from './CloudMemoryPanel';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -329,6 +330,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="w-5 h-5 accent-amber-500 cursor-pointer shrink-0"
                 />
               </div>
+
+              <CloudMemoryPanel consent={settings.cloudMemoryConsent} memories={memories} />
 
               {/* Add Memory Form */}
               <form onSubmit={handleAddMemory} className="p-3 rounded-xl hud-panel space-y-2">
