@@ -182,7 +182,8 @@ class DeviceBridge {
         }
 
         // Do not claim success unless the active camera explicitly reports torch support.
-        const imageCaptureTrack = this.torchTrack as MediaStreamTrack & {
+        const imageCaptureTrack = this.torchTrack as unknown as {
+          stop: () => void;
           applyConstraints?: (c: Record<string, unknown>) => Promise<void>;
           getCapabilities?: () => { torch?: boolean };
         };
