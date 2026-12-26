@@ -63,6 +63,17 @@ async function freshSession(): Promise<CloudSession> {
   return next;
 }
 
+function hasCloudSyncConsent(): boolean {
+  try {
+    const raw = localStorage.getItem('mruneel_assistant_settings');
+    if (!raw) return false;
+    const settings = JSON.parse(raw) as { cloudMemorySyncConsent?: boolean };
+    return settings.cloudMemorySyncConsent === true;
+  } catch {
+    return false;
+  }
+}
+
 export const jarvisCloudMemory = {
   getAccount(): { email: string } | null {
     const session = readSession();
@@ -99,6 +110,8 @@ export const jarvisCloudMemory = {
   signOut(): void { writeSession(null); },
 
   async sync(memories: PersonalMemory[]): Promise<{ uploaded: number; skipped: number }> {
+    // Enforce opt-in at the data layer too; hiding/disabling the UI button is not sufficient.
+    if (!hasCloudSyncConsent()) throw new Error('Cloud Memory Sync परवानगी OFF आहे. Settings मधून स्पष्टपणे ON केल्याशिवाय डेटा पाठवला जाणार नाही.');
     const { url, key } = config();
     const session = await freshSession();
     const safe = memories
