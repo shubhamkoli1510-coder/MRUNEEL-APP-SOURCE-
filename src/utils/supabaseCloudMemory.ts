@@ -15,8 +15,8 @@ function config() {
   // Build-time env values may override them for staging or project rotation.
   // Vite injects import.meta.env in the app; Node-based unit tests do not.
   const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env ?? {};
-  const url = (env.VITE_SUPABASE_URL || 'https://jbixemsmpconpahgyuzb.supabase.co').replace(/\/$/, '');
-  const key = env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_y_iPVbNjUlBMMk0AJBuShg_oPWVoY2f';
+  const url = (env['VITE_SUPABASE_URL'] || 'https://jbixemsmpconpahgyuzb.supabase.co').replace(/\/$/, '');
+  const key = env['VITE_SUPABASE_ANON_KEY'] || 'sb_publishable_y_iPVbNjUlBMMk0AJBuShg_oPWVoY2f';
   return { url, key };
 }
 
