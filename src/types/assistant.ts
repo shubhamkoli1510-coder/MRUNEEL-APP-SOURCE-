@@ -58,6 +58,8 @@ export interface AssistantSettings {
   pinCode: string; // 4 digits
   offlineFirstMode: boolean;
   cloudMemoryConsent: boolean;
+  cloudMemorySyncConsent: boolean;
+  aiProviderPreference?: 'auto' | 'gemini' | 'openai';
   selectedVoiceName?: string;
 }
 

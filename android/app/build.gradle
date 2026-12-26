@@ -9,8 +9,8 @@ android {
         applicationId "com.mruneel.assistant.bluejarvis"
         minSdk 24
         targetSdk 36
-        versionCode 5
-        versionName "3.8.3"
+        versionCode 6
+        versionName "3.9.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         aaptOptions {
@@ -52,6 +52,8 @@ android {
 
 repositories {
     google()
+    // Keep Maven Central as fallback after the public mirror.
+    maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
     mavenCentral()
 }
 

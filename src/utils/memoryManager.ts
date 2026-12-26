@@ -22,9 +22,12 @@ export const DEFAULT_SETTINGS: AssistantSettings = {
   wakeWordEnabled: true,
   hapticFeedback: true,
   biometricLockEnabled: false,
-  pinCode: '1234',
+  // Empty until the user explicitly configures a personal PIN.
+  pinCode: '',
   offlineFirstMode: false,
   cloudMemoryConsent: false,
+  cloudMemorySyncConsent: false,
+  aiProviderPreference: 'auto',
 };
 
 const INITIAL_MEMORIES = [];

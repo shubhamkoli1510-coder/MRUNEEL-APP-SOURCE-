@@ -2,9 +2,20 @@ import { routeRequest, type BrainRoute } from "./brainRouter";
 import { createTaskPlan, type TaskPlan } from "./taskPlanner";
 import type { MemoryStore, StoredMemoryRecord } from "./memoryStore";
 
-export interface AgentTurnInput { text: string; memoryStore?: MemoryStore; memoryQuery?: string; }
+export type AgentInputSource = "text" | "voice" | "vision";
+
+export interface AgentTurnInput {
+  text: string;
+  memoryStore?: MemoryStore;
+  memoryQuery?: string;
+  /** Origin and bounded perception summary passed through the same core turn. */
+  source?: AgentInputSource;
+  perceptionSummary?: string;
+}
 export interface AgentTurnResult {
   request: string;
+  source: AgentInputSource;
+  perceptionSummary: string | null;
   route: BrainRoute;
   plan: TaskPlan;
   relevantMemory: StoredMemoryRecord[];
@@ -22,8 +33,13 @@ export function runAgentTurn(input: AgentTurnInput): AgentTurnResult {
   const request = input.text.trim();
   const route = routeRequest(request);
   const plan = createTaskPlan(request);
-  const relevantMemory = input.memoryStore && input.memoryQuery
-    ? input.memoryStore.search(input.memoryQuery).filter((item) => item.sensitivity === "ordinary")
+  const stopWords = new Set(["what", "who", "when", "where", "why", "how", "the", "and", "for", "from", "with", "this", "that", "you", "your", "my", "are", "is", "do", "does", "माझं", "माझी", "माझ्या", "काय", "कसा", "कशी", "कसे", "आहे", "आणि", "मला", "तुला"]);
+  const memoryTerms = (input.memoryQuery ?? "").toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+  const relevantMemory = input.memoryStore && memoryTerms.length
+    ? [...new Map(memoryTerms.filter((term) => !stopWords.has(term))
+        .flatMap((term) => input.memoryStore!.search(term))
+        .filter((item) => item.sensitivity === "ordinary")
+        .map((item) => [item.id, item])).values()].slice(0, 5)
     : [];
 
   let mode: AgentTurnResult["mode"];
@@ -47,5 +63,9 @@ export function runAgentTurn(input: AgentTurnInput): AgentTurnResult {
     mode = "plan";
     userMessage = "काम समजलं. खाली सुरक्षित execution plan तयार केला आहे; तो अजून execute केलेला नाही.";
   }
-  return { request, route, plan, relevantMemory, mode, userMessage, executionStarted: false };
+  const source = input.source ?? "text";
+  const perceptionSummary = typeof input.perceptionSummary === "string"
+    ? input.perceptionSummary.trim().slice(0, 4000) || null
+    : null;
+  return { request, source, perceptionSummary, route, plan, relevantMemory, mode, userMessage, executionStarted: false };
 }

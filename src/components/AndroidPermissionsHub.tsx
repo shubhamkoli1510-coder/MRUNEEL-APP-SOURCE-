@@ -46,7 +46,7 @@ export const AndroidPermissionsHub: React.FC<AndroidPermissionsHubProps> = ({
       } else if (perm.id === 'perm-notif') {
         const res = await deviceBridge.requestNotificationPermission();
         if (res === 'granted') {
-          deviceBridge.sendNotification('MRUNEEL Core', 'सूचना प्रणाली सक्रिय झाली आहे.');
+          deviceBridge.sendNotification('JARVIS Core', 'सूचना प्रणाली सक्रिय झाली आहे.');
           setTestResult({ id: perm.id, status: 'success', detail: 'सूचना प्रणाली सक्रिय (Granted)' });
           updateStatus(perm.id, 'granted');
         } else {
@@ -116,7 +116,7 @@ export const AndroidPermissionsHub: React.FC<AndroidPermissionsHubProps> = ({
             </p>
             <p className="text-amber-400/80 text-[11px] mt-0.5">
               {language === 'mr-IN'
-                ? 'मायक्रोफोन, कॅमेरा, बॅटरी, व्हायब्रेशन आणि बायोमेट्रिक्स थेट चालू आहेत. मात्र स्क्रीन बंद असताना सतत "Mruneel" वेक-वर्ड ऐकण्यासाठी Native Android Foreground Service (APK) लागते.'
+                ? 'मायक्रोफोन, कॅमेरा, बॅटरी, व्हायब्रेशन आणि बायोमेट्रिक्स थेट चालू आहेत. मात्र स्क्रीन बंद असताना सतत "JARVIS" वेक-वर्ड ऐकण्यासाठी Native Android Foreground Service (APK) लागते.'
                 : 'Microphone, camera, battery, and haptics function via Web APIs. Background screen-off or post-process-death wake-word listening is not guaranteed; the current service is controlled by a visible foreground app session.'}
             </p>
           </div>
