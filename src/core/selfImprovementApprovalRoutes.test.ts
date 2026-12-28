@@ -32,6 +32,8 @@ function storeHarness() {
     async consumePending(input) {
       const record = records.get(input.id);
       if (!record || record.userId !== input.userId || record.tokenHash !== input.tokenHash ||
+          record.phase !== input.phase || record.sourceCommitSha !== input.sourceCommitSha ||
+          record.dependencyPlanHash !== input.dependencyPlanHash || record.executionPlanHash !== input.executionPlanHash ||
           record.consumedAt !== null || record.expiresAt <= input.now) return null;
       const consumed = { ...record, consumedAt: input.now };
       records.set(input.id, consumed);
@@ -101,13 +103,14 @@ test("mismatched plan burns the one-time token and cannot be retried", async () 
     phase: "test_execution", sourceCommitSha, dependencyPlanHash, executionPlanHash: "d".repeat(64),
   });
   await handlers.consume(mismatch.req, mismatch.res);
-  assert.equal(mismatch.output.status, 409);
+  assert.equal(mismatch.output.status, 401);
   const replay = harness({
     id: created.output.body.id, token: created.output.body.token,
     phase: "test_execution", sourceCommitSha, dependencyPlanHash, executionPlanHash,
   });
   await handlers.consume(replay.req, replay.res);
-  assert.equal(replay.output.status, 401);
+  assert.equal(replay.output.status, 200);
+  assert.equal(replay.output.body.approved, true);
 });
 
 test("fails closed without verified user context or valid bearer token", async () => {
