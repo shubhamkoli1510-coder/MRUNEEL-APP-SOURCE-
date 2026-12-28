@@ -58,3 +58,42 @@ test("surfaces persistence failure without leaking provider response bodies", as
     new Response("sensitive provider detail", { status: 500 }));
   await assert.rejects(() => store.create(record), /HTTP 500/);
 });
+
+
+test("lists bounded scan history using the verified user token", async () => {
+  let url = "";
+  let init: RequestInit | undefined;
+  const store = createSupabaseSelfImprovementScanHistoryStore(config, async (input, options) => {
+    url = String(input);
+    init = options;
+    return Response.json([{
+      id: record.id,
+      user_id: record.userId,
+      source_commit_sha: record.sourceCommitSha,
+      status: record.status,
+      findings_scanned: record.findingsScanned,
+      proposal_count: record.proposalCount,
+      started_at: new Date(record.startedAt).toISOString(),
+      completed_at: new Date(record.completedAt).toISOString(),
+    }]);
+  });
+  const rows = await store.list?.(15);
+  assert.equal(new URL(url).searchParams.get("limit"), "15");
+  assert.equal(new URL(url).searchParams.get("order"), "created_at.desc");
+  assert.equal(init?.method, "GET");
+  assert.equal((init?.headers as Record<string, string>).Authorization, "Bearer " + config.accessToken);
+  assert.equal(rows?.[0].userId, record.userId);
+  assert.equal(rows?.[0].proposalCount, 2);
+});
+
+test("rejects invalid history page limits and malformed rows", async () => {
+  let called = false;
+  const store = createSupabaseSelfImprovementScanHistoryStore(config, async () => {
+    called = true;
+    return Response.json([{ id: "bad" }]);
+  });
+  await assert.rejects(() => store.list?.(0));
+  await assert.rejects(() => store.list?.(51));
+  assert.equal(called, false);
+  await assert.rejects(() => store.list?.(20));
+});
