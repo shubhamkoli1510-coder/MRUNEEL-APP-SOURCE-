@@ -132,10 +132,13 @@ export function createSelfImprovementSandboxPlanHandler(
         readOnly: true, executionEnabled: false,
         sandboxCreated: false, commandsExecuted: false, filesModified: false,
       });
-    } catch (error) {
-      res.status(400).json({
-        error: error instanceof Error ? error.message : "Sandbox plan could not be prepared.",
-        readOnly: true, executionEnabled: false,
+    } catch {
+      // Provider and parser failures can include URLs, response fragments or
+      // other internals. Keep the public planning endpoint fail-closed.
+      res.status(502).json({
+        error: "Sandbox plan could not be prepared from the pinned source snapshot.",
+        readOnly: true, executionEnabled: false, sandboxCreated: false,
+        commandsExecuted: false, filesModified: false,
       });
     }
   };
