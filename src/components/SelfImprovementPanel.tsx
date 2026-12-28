@@ -10,6 +10,7 @@ interface Readiness {
   authenticationConfigured?: boolean;
   approvalChallengeRoutes?: boolean;
   selfImprovementScanRoute?: boolean;
+  durableScanHistoryConfigured?: boolean;
   proposalEngineConfigured?: boolean;
   sourceSnapshot: boolean;
   sandboxConfigured: boolean;
@@ -151,6 +152,7 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
                 ['Supabase auth configured', Boolean(readiness.authenticationConfigured)],
                 ['Approval storage API', Boolean(readiness.approvalChallengeRoutes)],
                 ['Read-only scan API', Boolean(readiness.selfImprovementScanRoute)],
+                ['Durable scan history', Boolean(readiness.durableScanHistoryConfigured)],
                 ['AI + source access', Boolean(readiness.proposalEngineConfigured)],
                 ['Sandbox configured', readiness.sandboxConfigured],
                 ['Sandbox execution', readiness.sandboxExecutionEnabled],
