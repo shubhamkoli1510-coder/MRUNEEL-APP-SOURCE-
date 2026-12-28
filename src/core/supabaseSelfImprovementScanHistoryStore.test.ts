@@ -48,7 +48,10 @@ test("rejects malformed history records before sending a request", async () => {
     called = true;
     return new Response(null, { status: 201 });
   });
+  await assert.rejects(() => store.create({ ...record, id: "bad-id" }));
   await assert.rejects(() => store.create({ ...record, sourceCommitSha: "main" }));
+  await assert.rejects(() => store.create({ ...record, status: "unknown" as any }));
+  await assert.rejects(() => store.create({ ...record, startedAt: Number.MAX_VALUE }));
   await assert.rejects(() => store.create({ ...record, completedAt: record.startedAt - 1 }));
   assert.equal(called, false);
 });
