@@ -110,3 +110,29 @@ test("rejects an overlapping scan without resolving source or starting a second 
   assert.equal(sourceResolutions, 1);
   assert.equal(adapterCreations, 1);
 });
+
+
+test("releases the scan lock after a source-resolution failure", async () => {
+  let attempts = 0;
+  const handler = createSelfImprovementScanHandler(
+    { githubToken: "github-token", generateText: async () => '{"findings":[]}' },
+    {
+      resolveRef: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error("Temporary GitHub failure.");
+        return sha;
+      },
+      createAdapters: () => adapters(),
+    },
+  );
+
+  const failed = responseHarness();
+  await handler(request, failed.res);
+  assert.equal(failed.output.status, 502);
+
+  const recovered = responseHarness();
+  await handler(request, recovered.res);
+  assert.equal(recovered.output.status, 200);
+  assert.equal(recovered.output.body.available, true);
+  assert.equal(attempts, 2);
+});
