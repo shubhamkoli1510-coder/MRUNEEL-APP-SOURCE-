@@ -186,7 +186,8 @@ app.get('/api/self-improvement/readiness', (_req: Request, res: Response) => {
     selfImprovementScanRoute: true,
     scanRouteRequiresAuthentication: true,
     proposalEngineConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GITHUB_TOKEN),
-    durableApprovalPersistenceConfigured: supabaseServerConfig.configured, 
+    durableApprovalPersistenceConfigured: supabaseServerConfig.configured,
+    durableScanHistoryConfigured: supabaseServerConfig.configured,
     authenticationConfigured: supabaseServerConfig.configured,
     sourceSnapshot: Boolean(process.env.GITHUB_TOKEN),
     sandboxConfigured: sandbox.configured,
@@ -194,7 +195,7 @@ app.get('/api/self-improvement/readiness', (_req: Request, res: Response) => {
     automaticCodeApplication: false,
     approvalRequired: true,
     limitations: [
-      'Authenticated read-only scan now composes immutable GitHub source snapshots, Gemini diagnostics and bounded diff-validated proposals. Sandbox validation/execution and automatic code application remain disabled.',
+      'Authenticated read-only scan composes immutable GitHub snapshots, Gemini diagnostics, diff-validated proposals and owner-scoped durable scan history. Sandbox validation/execution and automatic code application remain disabled.',
       'Sandbox execution remains disabled; paid sandbox spend is explicitly rejected until billing and cost controls are integrated.',
       'Proposals are never applied, committed, merged or deployed by this endpoint.'
     ]
