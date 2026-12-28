@@ -72,10 +72,14 @@ export function createGeminiSelfImprovementAdapters(
         const snapshot = await getSnapshot();
         const candidates = [...(textFiles ?? new Map()).values()]
           .slice(0, MAX_DIAGNOSTIC_FILES);
-        const inventory = candidates.map(file => ({
-          path: file.path,
-          source: file.content.slice(0, 2_000),
-        }));
+        const inventory: Array<{ path: string; source: string }> = [];
+        let remaining = MAX_DIAGNOSTIC_SOURCE_CHARS - 2_000;
+        for (const file of candidates) {
+          if (remaining <= 0) break;
+          const excerpt = file.content.slice(0, Math.min(2_000, remaining));
+          inventory.push({ path: file.path, source: excerpt });
+          remaining -= excerpt.length + file.path.length + 32;
+        }
         const input = JSON.stringify(inventory);
         if (input.length > MAX_DIAGNOSTIC_SOURCE_CHARS) {
           throw new Error("Bounded diagnostic source inventory exceeds its input limit.");
