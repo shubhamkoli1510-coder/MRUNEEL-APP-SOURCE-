@@ -90,7 +90,7 @@ test("consumes only a challenge matching the exact approved source and plan hash
   assert.equal(consumed.output.body.sandboxCreated, false);
 });
 
-test("mismatched plan burns the one-time token and cannot be retried", async () => {
+test("mismatched plan does not burn the one-time token; exact plan can consume it once", async () => {
   const h = storeHarness();
   const handlers = createSelfImprovementApprovalHandlers(config, {
     now: () => 1_700_000_000_000,
