@@ -136,3 +136,62 @@ test("releases the scan lock after a source-resolution failure", async () => {
   assert.equal(recovered.output.body.available, true);
   assert.equal(attempts, 2);
 });
+
+
+test("persists a completed scan against the verified account and user bearer token", async () => {
+  const saved: any[] = [];
+  const h = responseHarness();
+  (h.res as any).locals = { jarvisAuthUserId: "123e4567-e89b-12d3-a456-426614174000" };
+  const authenticatedRequest = {
+    header(name: string) { return name.toLowerCase() === "authorization" ? "Bearer verified-user-token" : undefined; },
+  } as unknown as Request;
+  const handler = createSelfImprovementScanHandler(
+    {
+      githubToken: "github-token",
+      projectUrl: "https://project.supabase.co",
+      publishableKey: "sb_publishable_test",
+      generateText: async () => '{"findings":[]}',
+    },
+    {
+      resolveRef: async () => sha,
+      createAdapters: () => adapters(),
+      now: (() => { let value = 1_700_000_000_000; return () => value += 1000; })(),
+      createHistoryStore: (input) => {
+        assert.equal(input.projectUrl, "https://project.supabase.co");
+        assert.equal(input.publishableKey, "sb_publishable_test");
+        assert.equal(input.accessToken, "verified-user-token");
+        return { async create(record) { saved.push(record); } };
+      },
+    },
+  );
+  await handler(authenticatedRequest, h.res);
+  assert.equal(h.output.status, 200);
+  assert.equal(h.output.body.historyPersisted, true);
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].userId, "123e4567-e89b-12d3-a456-426614174000");
+  assert.equal(saved[0].sourceCommitSha, sha);
+  assert.equal(saved[0].status, "healthy");
+  assert.equal(saved[0].proposalCount, 0);
+});
+
+test("refuses durable scan when verified user context or bearer token is missing", async () => {
+  const h = responseHarness();
+  (h.res as any).locals = {};
+  let resolved = false;
+  const handler = createSelfImprovementScanHandler(
+    {
+      githubToken: "github-token",
+      projectUrl: "https://project.supabase.co",
+      publishableKey: "sb_publishable_test",
+      generateText: async () => '{"findings":[]}',
+    },
+    {
+      resolveRef: async () => { resolved = true; return sha; },
+      createAdapters: () => adapters(),
+      createHistoryStore: () => ({ async create() {} }),
+    },
+  );
+  await handler(request, h.res);
+  assert.equal(h.output.status, 401);
+  assert.equal(resolved, false);
+});
