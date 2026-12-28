@@ -9,6 +9,7 @@ import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
 import { createSelfImprovementApprovalHandlers } from './src/core/selfImprovementApprovalRoutes';
 import { createSelfImprovementScanHandler } from './src/core/selfImprovementScanRoute';
+import { createSupabaseSelfImprovementScanHistoryStore } from './src/core/supabaseSelfImprovementScanHistoryStore';
 import { createSupabaseAuthMiddleware } from './src/core/supabaseAuthMiddleware';
 import { getSupabaseServerConfig } from './src/core/supabaseServerConfig';
 
@@ -125,6 +126,8 @@ const selfImprovementAuth = createSupabaseAuthMiddleware({
 
 const selfImprovementScanHandler = createSelfImprovementScanHandler({
   githubToken: process.env.GITHUB_TOKEN || '',
+  projectUrl: supabaseServerConfig.projectUrl,
+  publishableKey: supabaseServerConfig.publishableKey,
   generateText: async (prompt) => {
     if (!ai) throw new Error('JARVIS proposal engine is unavailable: GEMINI_API_KEY is not configured.');
     const response = await ai.models.generateContent({
@@ -136,6 +139,8 @@ const selfImprovementScanHandler = createSelfImprovementScanHandler({
     if (!output) throw new Error('JARVIS proposal engine returned an empty response.');
     return output;
   },
+}, {
+  createHistoryStore: createSupabaseSelfImprovementScanHistoryStore,
 });
 
 // Approval challenges are durable, user-scoped and one-time. These endpoints
