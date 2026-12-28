@@ -296,3 +296,20 @@ test("prevents proposer adapters from mutating diagnostic and source snapshots",
   assert.equal(originalFinding.title, finding.title);
   assert.deepEqual(originalFinding.affectedFiles, finding.affectedFiles);
 });
+
+
+test("prioritizes critical and high severity findings before the per-run cap", async () => {
+  const lowFindings = Array.from({ length: 30 }, (_, index) => ({
+    ...finding,
+    id: "low-" + index,
+    title: "Low issue " + index,
+    severity: "low" as const,
+  }));
+  const critical = { ...finding, id: "critical-regression", title: "Critical regression", severity: "critical" as const };
+  const high = { ...finding, id: "high-regression", title: "High regression", severity: "high" as const };
+  const harness = makeEngine({ findings: [...lowFindings, critical, high] });
+  const report = await harness.engine.run();
+  assert.equal(report.findingsScanned, 25);
+  assert.equal(report.proposals[0].finding.id, "critical-regression");
+  assert.equal(report.proposals[1].finding.id, "high-regression");
+});
