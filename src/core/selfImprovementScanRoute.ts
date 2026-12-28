@@ -46,7 +46,7 @@ export function createSelfImprovementScanHandler(
     const startedAt = now();
     if (dependencies.createHistoryStore) {
       const userId = res.locals.jarvisAuthUserId;
-      const bearer = /^Bearer (\\S+)$/i.exec(_req.header("authorization") ?? "");
+            const bearer = /^Bearer (\S+)$/i.exec(_req.header("authorization") ?? "");
       if (typeof userId !== "string" || !bearer || bearer[1].length > 8192) {
         res.status(401).json({ available: false, reason: "Verified account context is required for durable scan history.", executionEnabled: false });
         return;
