@@ -80,6 +80,7 @@ const MAX_FINDING_EVIDENCE_CHARS = 4_000;
 const MAX_SOURCE_PATH_CHARS = 240;
 const MAX_SOURCE_CHARS = 50_000;
 const MAX_REVISIONS = 2;
+const SEVERITY_PRIORITY: Record<SelfImprovementSeverity, number> = { critical: 4, high: 3, medium: 2, low: 1 };
 const PLAN_HASH_PATTERN = /^[a-f0-9]{64}$/;
 
 function freezeFinding(finding: SelfImprovementFinding): SelfImprovementFinding {
@@ -148,7 +149,17 @@ export class SelfImprovementEngine {
 
     // Bound work per run so a faulty diagnostics adapter cannot trigger an
     // unbounded sequence of AI proposal requests.
-    const boundedFindings = findings.slice(0, MAX_FINDINGS);
+    // Do not let a long tail of low-impact findings hide a critical regression.
+    // Preserve original order within equal severity for deterministic review.
+    const boundedFindings = findings
+      .map((finding, index) => ({ finding, index }))
+      .sort((left, right) => {
+        const leftPriority = left.finding && SEVERITY_PRIORITY[left.finding.severity] ? SEVERITY_PRIORITY[left.finding.severity] : 0;
+        const rightPriority = right.finding && SEVERITY_PRIORITY[right.finding.severity] ? SEVERITY_PRIORITY[right.finding.severity] : 0;
+        return rightPriority - leftPriority || left.index - right.index;
+      })
+      .slice(0, MAX_FINDINGS)
+      .map(item => item.finding);
     const proposals: SelfImprovementProposal[] = [];
     for (const finding of boundedFindings) {
       if (!finding || typeof finding !== "object" ||
