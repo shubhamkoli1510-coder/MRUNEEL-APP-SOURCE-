@@ -170,3 +170,41 @@ test("does not create a Supabase store when approval persistence is unconfigured
   assert.equal(call.output.body.executionEnabled, false);
   assert.equal(storeCreated, false);
 });
+
+
+test("rejects expired approval challenges and does not authorize execution", async () => {
+  const h = storeHarness();
+  let now = 1_700_000_000_000;
+  const handlers = createSelfImprovementApprovalHandlers(config, {
+    now: () => now,
+    createStore: () => h.store,
+  });
+  const created = harness({
+    phase: "test_execution", sourceCommitSha, dependencyPlanHash,
+    executionPlanHash, spendConsentMinorUnits: 0, ttlSeconds: 30,
+  });
+  await handlers.create(created.req, created.res);
+  assert.equal(created.output.status, 201);
+  now += 30_001;
+  const expired = harness({
+    id: created.output.body.id, token: created.output.body.token,
+    phase: "test_execution", sourceCommitSha, dependencyPlanHash, executionPlanHash,
+  });
+  await handlers.consume(expired.req, expired.res);
+  assert.equal(expired.output.status, 401);
+  assert.equal(expired.output.body.executionEnabled, false);
+});
+
+test("rejects approval challenges with expiry outside the bounded window", async () => {
+  const h = storeHarness();
+  const handlers = createSelfImprovementApprovalHandlers(config, {
+    createStore: () => h.store,
+  });
+  const call = harness({
+    phase: "test_execution", sourceCommitSha, dependencyPlanHash,
+    executionPlanHash, spendConsentMinorUnits: 0, ttlSeconds: 86_400,
+  });
+  await handlers.create(call.req, call.res);
+  assert.equal(call.output.status, 400);
+  assert.equal(h.created, undefined);
+});
