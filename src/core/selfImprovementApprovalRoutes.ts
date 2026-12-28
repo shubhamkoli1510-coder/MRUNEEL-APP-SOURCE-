@@ -95,12 +95,11 @@ export function createSelfImprovementApprovalHandlers(
         id: body.id,
         userId: auth.userId,
         token: body.token,
+        phase: body.phase,
+        sourceCommitSha: body.sourceCommitSha,
+        dependencyPlanHash: body.dependencyPlanHash,
+        executionPlanHash: body.executionPlanHash,
       }, auth.store, now());
-      // A mismatch burns the one-time token and can never authorize execution.
-      if (record.phase !== body.phase ||
-          record.sourceCommitSha !== String(body.sourceCommitSha ?? "").toLowerCase() ||
-          record.dependencyPlanHash !== String(body.dependencyPlanHash ?? "").toLowerCase() ||
-          record.executionPlanHash !== String(body.executionPlanHash ?? "").toLowerCase()) {
         res.status(409).json({ error: "Approval challenge does not match this exact source and plan.", executionEnabled: false });
         return;
       }
