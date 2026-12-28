@@ -11,6 +11,8 @@ const SOURCE_BRANCH = "feature/jarvis-self-improvement-autonomous-v1";
 export interface SelfImprovementScanRouteConfig {
   githubToken: string;
   generateText(prompt: string): Promise<string>;
+  projectUrl?: string;
+  publishableKey?: string;
 }
 
 export interface SelfImprovementScanRouteDependencies {
@@ -44,15 +46,15 @@ export function createSelfImprovementScanHandler(
     const startedAt = now();
     if (dependencies.createHistoryStore) {
       const userId = res.locals.jarvisAuthUserId;
-      const bearer = /^Bearer ([^\\s]+)$/i.exec(_req.header("authorization") ?? "");
+      const bearer = /^Bearer (\\S+)$/i.exec(_req.header("authorization") ?? "");
       if (typeof userId !== "string" || !bearer || bearer[1].length > 8192) {
         res.status(401).json({ available: false, reason: "Verified account context is required for durable scan history.", executionEnabled: false });
         return;
       }
       try {
         historyStore = dependencies.createHistoryStore({
-          projectUrl: (config as SelfImprovementScanRouteConfig & { projectUrl?: string }).projectUrl || "",
-          publishableKey: (config as SelfImprovementScanRouteConfig & { publishableKey?: string }).publishableKey || "",
+          projectUrl: config.projectUrl || "",
+          publishableKey: config.publishableKey || "",
           accessToken: bearer[1],
         });
       } catch {
