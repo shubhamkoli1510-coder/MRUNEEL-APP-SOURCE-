@@ -75,6 +75,9 @@ export async function runApprovedSandboxPlan(
   if (plan.request.networkPolicy !== "deny-all") {
     throw new Error("Sandbox network policy must be deny-all.");
   }
+  if (plan.dependencyPlanHash && !dependencySnapshotAttestation) {
+    throw new Error("A verified dependency snapshot bound to this exact plan is required.");
+  }
   if (dependencySnapshotAttestation &&
       (!plan.dependencyPlanHash || !isVerifiedDependencySnapshotAttestation(
         dependencySnapshotAttestation,
