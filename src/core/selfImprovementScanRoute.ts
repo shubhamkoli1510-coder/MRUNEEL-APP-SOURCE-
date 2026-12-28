@@ -38,6 +38,12 @@ export function createSelfImprovementScanHandler(
       res.status(503).json({ available: false, reason: "GitHub source access is not configured.", executionEnabled: false });
       return;
     }
+    const verifiedUserId = res.locals.jarvisAuthUserId;
+    const bearer = /^Bearer (\\S+)$/i.exec(_req.header("authorization") ?? "");
+    if (typeof verifiedUserId !== "string" || !bearer || bearer[1].length > 8192) {
+      res.status(401).json({ available: false, reason: "Verified account context is required.", executionEnabled: false });
+      return;
+    }
     if (scanInProgress) {
       res.status(409).json({ available: false, reason: "A JARVIS self-improvement scan is already running.", executionEnabled: false });
       return;
