@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { Request, Response } from "express";
+import { createSelfImprovementApprovalHandlers } from "./selfImprovementApprovalRoutes";
+import type { SelfImprovementApprovalRecord, SelfImprovementApprovalStore } from "./selfImprovementApprovalChallenge";
+
+const userId = "123e4567-e89b-12d3-a456-426614174000";
+const sourceCommitSha = "a".repeat(40);
+const dependencyPlanHash = "b".repeat(64);
+const executionPlanHash = "c".repeat(64);
+const token = "x".repeat(48);
+
+function harness(body: unknown, authorization = "Bearer verified-access-token") {
+  const output: { status: number; body?: any } = { status: 200 };
+  const req = {
+    body,
+    header: (name: string) => name.toLowerCase() === "authorization" ? authorization : undefined,
+  } as unknown as Request;
+  const res = {
+    locals: { jarvisAuthUserId: userId },
+    status(code: number) { output.status = code; return this; },
+    json(value: unknown) { output.body = value; return this; },
+  } as unknown as Response;
+  return { req, res, output };
+}
+
+function storeHarness() {
+  const records = new Map<string, SelfImprovementApprovalRecord>();
+  let created: SelfImprovementApprovalRecord | undefined;
+  const store: SelfImprovementApprovalStore = {
+    async create(record) { created = record; records.set(record.id, { ...record }); },
+    async consumePending(input) {
+      const record = records.get(input.id);
+      if (!record || record.userId !== input.userId || record.tokenHash !== input.tokenHash ||
+          record.consumedAt !== null || record.expiresAt <= input.now) return null;
+      const consumed = { ...record, consumedAt: input.now };
+      records.set(input.id, consumed);
+      return consumed;
+    },
+  };
+  return { store, records, get created() { return created; } };
+}
+
+const config = { projectUrl: "https://project.supabase.co", publishableKey: "sb_publishable_test", configured: true };
+
+test("creates a short-lived approval challenge using only verified user identity and bearer token", async () => {
+  const h = storeHarness();
+  let storeInput: any;
+  const handlers = createSelfImprovementApprovalHandlers(config, {
+    now: () => 1_700_000_000_000,
+    createStore(input) { storeInput = input; return h.store; },
+  });
+  const call = harness({ phase: "test_execution", sourceCommitSha, dependencyPlanHash, executionPlanHash, spendConsentMinorUnits: 0 });
+  await handlers.create(call.req, call.res);
+  assert.equal(call.output.status, 201);
+  assert.equal(storeInput.accessToken, "verified-access-token");
+  assert.equal(h.created?.userId, userId);
+  assert.equal(h.created?.spendConsentMinorUnits, 0);
+  assert.equal(call.output.body.executionEnabled, false);
+  assert.equal(typeof call.output.body.token, "string");
+});
+
+test("refuses nonzero sandbox spend because billing approval is not integrated", async () => {
+  const h = storeHarness();
+  const handlers = createSelfImprovementApprovalHandlers(config, { createStore: () => h.store });
+  const call = harness({ phase: "test_execution", sourceCommitSha, dependencyPlanHash, executionPlanHash, spendConsentMinorUnits: 1 });
+  await handlers.create(call.req, call.res);
+  assert.equal(call.output.status, 400);
+  assert.equal(h.created, undefined);
+});
+
+test("consumes only a challenge matching the exact approved source and plan hashes", async () => {
+  const h = storeHarness();
+  const handlers = createSelfImprovementApprovalHandlers(config, {
+    now: () => 1_700_000_000_000,
+    createStore: () => h.store,
+  });
+  const created = harness({ phase: "test_execution", sourceCommitSha, dependencyPlanHash, executionPlanHash, spendConsentMinorUnits: 0 });
+  await handlers.create(created.req, created.res);
+  const consumed = harness({
+    id: created.output.body.id, token: created.output.body.token,
+    phase: "test_execution", sourceCommitSha, dependencyPlanHash, executionPlanHash,
+  });
+  await handlers.consume(consumed.req, consumed.res);
+  assert.equal(consumed.output.status, 200);
+  assert.equal(consumed.output.body.approved, true);
+  assert.equal(consumed.output.body.executionEnabled, false);
+  assert.equal(consumed.output.body.sandboxCreated, false);
+});
+
+test("mismatched plan burns the one-time token and cannot be retried", async () => {
+  const h = storeHarness();
+  const handlers = createSelfImprovementApprovalHandlers(config, {
+    now: () => 1_700_000_000_000,
+    createStore: () => h.store,
+  });
+  const created = harness({ phase: "test_execution", sourceCommitSha, dependencyPlanHash, executionPlanHash, spendConsentMinorUnits: 0 });
+  await handlers.create(created.req, created.res);
+  const mismatch = harness({
+    id: created.output.body.id, token: created.output.body.token,
+    phase: "test_execution", sourceCommitSha, dependencyPlanHash, executionPlanHash: "d".repeat(64),
+  });
+  await handlers.consume(mismatch.req, mismatch.res);
+  assert.equal(mismatch.output.status, 409);
+  const replay = harness({
+    id: created.output.body.id, token: created.output.body.token,
+    phase: "test_execution", sourceCommitSha, dependencyPlanHash, executionPlanHash,
+  });
+  await handlers.consume(replay.req, replay.res);
+  assert.equal(replay.output.status, 401);
+});
+
+test("fails closed without verified user context or valid bearer token", async () => {
+  const h = storeHarness();
+  const handlers = createSelfImprovementApprovalHandlers(config, { createStore: () => h.store });
+  const missingBearer = harness({ spendConsentMinorUnits: 0 }, "");
+  await handlers.create(missingBearer.req, missingBearer.res);
+  assert.equal(missingBearer.output.status, 503);
+  const noUser = harness({ spendConsentMinorUnits: 0 });
+  (noUser.res as any).locals.jarvisAuthUserId = undefined;
+  await handlers.create(noUser.req, noUser.res);
+  assert.equal(noUser.output.status, 503);
+});
+
+test("rejects malformed approval data before persistence", async () => {
+  const h = storeHarness();
+  const handlers = createSelfImprovementApprovalHandlers(config, { createStore: () => h.store });
+  const call = harness({ phase: "unknown", sourceCommitSha: "main", dependencyPlanHash: "bad", executionPlanHash: "bad", spendConsentMinorUnits: 0 });
+  await handlers.create(call.req, call.res);
+  assert.equal(call.output.status, 400);
+  assert.equal(h.created, undefined);
+});
