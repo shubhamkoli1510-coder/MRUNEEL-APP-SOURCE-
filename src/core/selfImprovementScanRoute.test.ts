@@ -14,7 +14,7 @@ function responseHarness() {
   } as unknown as Response;
   return { res, output };
 }
-const request = {} as Request;
+const request = { header: () => undefined } as unknown as Request;
 
 function adapters(): SelfImprovementAdapters {
   return {
