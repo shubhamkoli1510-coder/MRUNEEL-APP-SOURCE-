@@ -17,11 +17,15 @@ export interface SelfImprovementApprovalRecord {
 
 export interface SelfImprovementApprovalStore {
   create(record: SelfImprovementApprovalRecord): Promise<void>;
-  /** Must atomically match pending state + owner + token hash + expiry, then consume once. */
+  /** Must atomically match pending state + owner + token + exact approved plan, then consume once. */
   consumePending(input: {
     id: string;
     userId: string;
     tokenHash: string;
+    phase: SelfImprovementApprovalPhase;
+    sourceCommitSha: string;
+    dependencyPlanHash: string;
+    executionPlanHash: string;
     now: number;
   }): Promise<SelfImprovementApprovalRecord | null>;
 }
@@ -92,7 +96,7 @@ export async function createSelfImprovementApproval(
 
 /** Atomically consumes an approval; invalid, expired, cross-user and replayed tokens fail closed. */
 export async function consumeSelfImprovementApproval(
-  input: { id: string; userId: string; token: string },
+  input: { id: string; userId: string; token: string; phase: SelfImprovementApprovalPhase; sourceCommitSha: string; dependencyPlanHash: string; executionPlanHash: string },
   store: SelfImprovementApprovalStore,
   now = Date.now(),
 ): Promise<SelfImprovementApprovalRecord> {
@@ -104,6 +108,10 @@ export async function consumeSelfImprovementApproval(
     id: input.id,
     userId: input.userId,
     tokenHash: sha256(input.token),
+    phase: input.phase,
+    sourceCommitSha: input.sourceCommitSha.toLowerCase(),
+    dependencyPlanHash: input.dependencyPlanHash.toLowerCase(),
+    executionPlanHash: input.executionPlanHash.toLowerCase(),
     now,
   });
   if (!record) throw new Error("Approval is invalid, expired, already used, or belongs to another user.");
