@@ -5,6 +5,8 @@ interface Readiness {
   assistant: string;
   engine: string;
   planningRoute: boolean;
+  planningRouteRequiresAuthentication?: boolean;
+  authenticationConfigured?: boolean;
   sourceSnapshot: boolean;
   sandboxConfigured: boolean;
   sandboxExecutionEnabled: boolean;
@@ -88,6 +90,8 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
             <div className="grid grid-cols-2 gap-2">
               {[
                 ['Planning API', readiness.planningRoute],
+                ['Supabase auth configured', Boolean(readiness.authenticationConfigured)],
+                ['Planning requires sign-in', Boolean(readiness.planningRouteRequiresAuthentication)],
                 ['Immutable source access', readiness.sourceSnapshot],
                 ['Sandbox configured', readiness.sandboxConfigured],
                 ['Sandbox execution', readiness.sandboxExecutionEnabled],
