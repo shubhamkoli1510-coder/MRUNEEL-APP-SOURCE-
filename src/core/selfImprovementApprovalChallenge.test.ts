@@ -18,7 +18,7 @@ class MemoryAtomicStore implements SelfImprovementApprovalStore {
   async create(record: SelfImprovementApprovalRecord) {
     this.records.set(record.id, record);
   }
-  async consumePending(input: { id: string; userId: string; tokenHash: string; now: number }) {
+  async consumePending(input: { id: string; userId: string; tokenHash: string; phase: "dependency_bootstrap" | "test_execution"; sourceCommitSha: string; dependencyPlanHash: string; executionPlanHash: string; now: number }) {
     // Model the database's atomic compare-and-consume operation under concurrent callers.
     const previous = this.consumeQueue;
     let release!: () => void;
@@ -26,8 +26,10 @@ class MemoryAtomicStore implements SelfImprovementApprovalStore {
     await previous;
     try {
       const record = this.records.get(input.id);
-      if (!record || record.userId !== input.userId || record.tokenHash !== input.tokenHash ||
-          record.expiresAt <= input.now || record.consumedAt !== null) return null;
+      if (!record || record.userId !== input.userId || record.tokenHash !== input.tokenHash || record.phase !== input.phase ||
+          record.sourceCommitSha !== input.sourceCommitSha ||
+          record.dependencyPlanHash !== input.dependencyPlanHash ||
+          record.executionPlanHash !== input.executionPlanHash || record.expiresAt <= input.now || record.consumedAt !== null) return null;
       const consumed = { ...record, consumedAt: input.now };
       this.records.set(input.id, consumed);
       return consumed;
@@ -54,7 +56,7 @@ test("issues a short-lived challenge bound to user, phase, source, both plans an
   assert.equal(saved.spendConsentMinorUnits, 0);
   assert.equal(saved.expiresAt, challenge.expiresAt);
   assert.notEqual(saved.tokenHash, challenge.token);
-  assert.equal(await consumeSelfImprovementApproval({ ...challenge, userId }, store, 2000).then(x => x.consumedAt), 2000);
+  assert.equal(await consumeSelfImprovementApproval({ ...challenge, userId, ...valid }, store, 2000).then(x => x.consumedAt), 2000);
 });
 
 test("rejects invalid inputs and excessive or too-short expiry", async () => {
@@ -69,20 +71,20 @@ test("rejects invalid inputs and excessive or too-short expiry", async () => {
 test("rejects cross-user, altered-token, expired and replayed challenges", async () => {
   const store = new MemoryAtomicStore();
   const challenge = await createSelfImprovementApproval(valid, store, 1000);
-  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, userId: "223e4567-e89b-12d3-a456-426614174000" }, store, 2000));
-  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, userId, token: challenge.token + "x" }, store, 2000));
-  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, userId, token: "short" }, store, 2000));
-  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, userId }, store, challenge.expiresAt));
+  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, ...valid, userId: "223e4567-e89b-12d3-a456-426614174000" }, store, 2000));
+  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, ...valid, userId, token: challenge.token + "x" }, store, 2000));
+  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, ...valid, userId, token: "short" }, store, 2000));
+  await assert.rejects(() => consumeSelfImprovementApproval({ ...challenge, ...valid, userId }, store, challenge.expiresAt));
   const next = await createSelfImprovementApproval(valid, store, 1000);
-  await consumeSelfImprovementApproval({ ...next, userId }, store, 2000);
-  await assert.rejects(() => consumeSelfImprovementApproval({ ...next, userId }, store, 2001));
+  await consumeSelfImprovementApproval({ ...next, ...valid, userId }, store, 2000);
+  await assert.rejects(() => consumeSelfImprovementApproval({ ...next, ...valid, userId }, store, 2001));
 });
 
 test("concurrent consumers can spend a challenge only once", async () => {
   const store = new MemoryAtomicStore();
   const challenge = await createSelfImprovementApproval(valid, store, 1000);
   const attempts = await Promise.allSettled([
-    consumeSelfImprovementApproval({ ...challenge, userId }, store, 2000),
+    consumeSelfImprovementApproval({ ...challenge, ...valid, userId }, store, 2000),
     consumeSelfImprovementApproval({ ...challenge, userId }, store, 2000),
   ]);
   assert.equal(attempts.filter(result => result.status === "fulfilled").length, 1);
