@@ -52,6 +52,25 @@ interface ScanHistoryItem {
   completedAt: number;
 }
 
+interface SandboxPlanResult {
+  valid: boolean;
+  approved: boolean;
+  status: string;
+  planHash: string;
+  dependencyPlanHash: string;
+  sourceRef: string;
+  commands: string[];
+  timeoutSeconds: number;
+  networkPolicy: string;
+  snapshotFileCount: number | null;
+  snapshotTotalBytes: number | null;
+  executionEnabled: false;
+  sandboxCreated: false;
+  commandsExecuted: false;
+  filesModified: false;
+  error?: string;
+}
+
 interface SelfImprovementPanelProps {
   isOpen: boolean;
   onClose: () => void;
@@ -70,6 +89,9 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [planLoading, setPlanLoading] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [planResult, setPlanResult] = useState<SandboxPlanResult | null>(null);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -118,6 +140,35 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
       setLoading(false);
     }
   }, []);
+
+  const prepareSandboxPlan = useCallback(async (proposal: { filesToChange: string[]; unifiedDiff: string }) => {
+    setPlanLoading(true);
+    setPlanError(null);
+    setPlanResult(null);
+    try {
+      if (!scanResult?.source?.commitSha) throw new Error('Pinned scan commit is missing.');
+      const accessToken = await jarvisCloudMemory.getAccessToken();
+      if (!accessToken) throw new Error('JARVIS account sign-in is required.');
+      const response = await fetch(API_BASE_URL + '/api/self-improvement/sandbox-plan', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + accessToken,
+        },
+        body: JSON.stringify({ sourceRef: scanResult.source.commitSha, proposal }),
+      });
+      const data = await response.json().catch(() => ({})) as SandboxPlanResult;
+      if (!response.ok || data.valid !== true || !data.planHash) {
+        throw new Error(data.error || ('Plan preparation returned HTTP ' + response.status + '.'));
+      }
+      setPlanResult(data);
+    } catch (cause) {
+      setPlanError(cause instanceof Error ? cause.message : 'JARVIS could not prepare a review-only plan.');
+    } finally {
+      setPlanLoading(false);
+    }
+  }, [scanResult]);
 
   const runScan = useCallback(async () => {
     setScanLoading(true);
@@ -240,6 +291,17 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
                   {proposal.errors.map((item, errorIndex) => <p key={errorIndex} className="mt-2 text-xs text-rose-300">{item}</p>)}
                 </article>
               ))}
+              {planError && <p role="alert" className="rounded-lg border border-rose-400/30 p-2 text-xs text-rose-200">{planError}</p>}
+              {planResult && (
+                <div className="rounded-lg border border-sky-400/25 bg-sky-400/5 p-3">
+                  <p className="text-xs font-semibold text-sky-200">Review-only plan prepared</p>
+                  <p className="mt-1 break-all text-[10px] text-slate-400">Plan SHA-256: {planResult.planHash}</p>
+                  <p className="mt-1 break-all text-[10px] text-slate-400">Dependency plan: {planResult.dependencyPlanHash}</p>
+                  <p className="mt-1 text-xs text-slate-300">Pinned commit {planResult.sourceRef.slice(0, 8)} • {planResult.snapshotFileCount ?? '—'} files • {planResult.timeoutSeconds}s test limit</p>
+                  <p className="mt-1 text-[10px] text-slate-400">Commands: {planResult.commands.join(' · ')}</p>
+                  <p className="mt-2 text-xs text-amber-200">Approval is still required. No sandbox was created, no command ran, and no repository file changed.</p>
+                </div>
+              )}
               <p className="flex items-center gap-2 text-[11px] text-slate-400"><ShieldCheck size={14} className="text-emerald-300" /> Read-only result. No code changes, sandbox, or deployment occurred.</p>
             </div>
           )}
