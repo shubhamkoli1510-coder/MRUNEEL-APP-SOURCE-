@@ -153,6 +153,9 @@ app.get('/api/self-improvement/readiness', (_req: Request, res: Response) => {
     engine: 'guarded-self-improvement',
     planningRoute: true,
     planningRouteRequiresAuthentication: true,
+    approvalChallengeRoutes: true,
+    approvalRoutesRequireAuthentication: true,
+    durableApprovalPersistenceConfigured: supabaseServerConfig.configured, 
     authenticationConfigured: supabaseServerConfig.configured,
     sourceSnapshot: Boolean(process.env.GITHUB_TOKEN),
     sandboxConfigured: sandbox.configured,
@@ -160,8 +163,8 @@ app.get('/api/self-improvement/readiness', (_req: Request, res: Response) => {
     automaticCodeApplication: false,
     approvalRequired: true,
     limitations: [
-      'Diagnostics, proposer and durable run-state adapters are not yet wired into the app runtime.',
-      'Sandbox execution remains disabled until separate explicit approval and spend consent.',
+      'Approval challenge creation and one-time consumption are wired to owner-scoped Supabase persistence; the diagnostics, source reader, proposer and sandbox validator are not yet composed into an end-to-end live self-improvement run.',
+      'Sandbox execution remains disabled; paid sandbox spend is explicitly rejected until billing and cost controls are integrated.',
       'Proposals are never applied, committed, merged or deployed by this endpoint.'
     ]
   });
