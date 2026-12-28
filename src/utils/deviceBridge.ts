@@ -45,8 +45,8 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.POST_NOTIFICATIONS',
     webApiStatus: 'prompt',
     isNativeOnly: false,
-    description: 'Allows user-visible app notifications when permission is granted; scheduled alarm and reminder delivery is not implemented yet.',
-    purpose: 'App status notifications; scheduled reminders are a future capability.'
+    description: 'Allows user-visible notifications when permission is granted; JARVIS can schedule inexact Android reminders, but delivery may be delayed by idle mode or battery policy.',
+    purpose: 'App status notifications and scheduled reminders; exact delivery time is not guaranteed.'
   },
   {
     id: 'perm-vibrate',
@@ -90,8 +90,8 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.SCHEDULE_EXACT_ALARM',
     webApiStatus: 'unsupported',
     isNativeOnly: true,
-    description: 'Android exact-alarm permission can support precise scheduling, but MRUNEEL does not currently implement its own AlarmManager scheduler.',
-    purpose: 'Reserved for a future native alarm and reminder scheduler; no guaranteed wakeup alarms today.'
+    description: 'JARVIS reminders currently use AlarmManager.setAndAllowWhileIdle rather than exact alarms; this permission is not required by the current inexact scheduler.',
+    purpose: 'Optional Android exact-alarm access is not currently used; reminder delivery remains inexact.'
   }
 ];
 
