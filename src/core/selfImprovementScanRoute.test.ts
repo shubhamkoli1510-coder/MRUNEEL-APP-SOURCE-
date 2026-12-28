@@ -69,3 +69,44 @@ test("returns an unavailable response if source resolution or diagnostics fails"
   assert.equal(h.output.body.available, false);
   assert.equal(h.output.body.sandboxCreated, false);
 });
+
+
+test("rejects an overlapping scan without resolving source or starting a second adapter set", async () => {
+  let signalStarted!: () => void;
+  let releaseSource!: (value: string) => void;
+  const started = new Promise<void>(resolve => { signalStarted = resolve; });
+  const delayedSource = new Promise<string>(resolve => { releaseSource = resolve; });
+  let sourceResolutions = 0;
+  let adapterCreations = 0;
+  const handler = createSelfImprovementScanHandler(
+    { githubToken: "github-token", generateText: async () => '{"findings":[]}' },
+    {
+      resolveRef: async () => {
+        sourceResolutions += 1;
+        signalStarted();
+        return delayedSource;
+      },
+      createAdapters: () => {
+        adapterCreations += 1;
+        return adapters();
+      },
+    },
+  );
+
+  const first = responseHarness();
+  const firstRun = handler(request, first.res);
+  await started;
+
+  const second = responseHarness();
+  await handler(request, second.res);
+  assert.equal(second.output.status, 409);
+  assert.equal(second.output.body.executionEnabled, false);
+  assert.equal(sourceResolutions, 1);
+  assert.equal(adapterCreations, 0);
+
+  releaseSource(sha);
+  await firstRun;
+  assert.equal(first.output.status, 200);
+  assert.equal(sourceResolutions, 1);
+  assert.equal(adapterCreations, 1);
+});
