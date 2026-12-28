@@ -7,6 +7,7 @@ import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
+import { createSupabaseAuthMiddleware } from './src/core/supabaseAuthMiddleware';
 
 dotenv.config();
 
@@ -113,7 +114,18 @@ app.get('/api/sandbox/readiness', (_req: Request, res: Response) => {
 // Self-improvement sandbox planning is read-only: it pins source and returns a reviewable plan.
 // It never creates a Sandbox, runs commands, writes files, or applies a proposal.
 const selfImprovementPlanHandler = createSelfImprovementSandboxPlanHandler({});
-app.post('/api/self-improvement/sandbox-plan', rateLimit(3, 60_000, 'Self-improvement planning limit reached. Try again shortly.'), selfImprovementPlanHandler);
+const selfImprovementAuth = createSupabaseAuthMiddleware({
+  projectUrl: process.env.VITE_SUPABASE_URL || '',
+  publishableKey: process.env.VITE_SUPABASE_ANON_KEY || '',
+});
+// Require a live, server-verified Supabase session before fetching a repository snapshot.
+// This endpoint is read-only, but snapshot planning is still an authenticated operation.
+app.post(
+  '/api/self-improvement/sandbox-plan',
+  rateLimit(3, 60_000, 'Self-improvement planning limit reached. Try again shortly.'),
+  selfImprovementAuth,
+  selfImprovementPlanHandler,
+);
 
 app.get('/api/self-improvement/readiness', (_req: Request, res: Response) => {
   const sandbox = getRenderSandboxReadiness();
@@ -121,6 +133,8 @@ app.get('/api/self-improvement/readiness', (_req: Request, res: Response) => {
     assistant: 'JARVIS',
     engine: 'guarded-self-improvement',
     planningRoute: true,
+    planningRouteRequiresAuthentication: true,
+    authenticationConfigured: Boolean(process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_ANON_KEY),
     sourceSnapshot: Boolean(process.env.GITHUB_TOKEN),
     sandboxConfigured: sandbox.configured,
     sandboxExecutionEnabled: false,
