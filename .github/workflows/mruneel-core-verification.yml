@@ -16,6 +16,7 @@ on:
       - feature/mruneel-render-sandbox-adapter-phase1
       - feature/jarvis-autonomous-agent-runtime-v1
       - feature/jarvis-core-unified-orchestrator-phase1
+      - feature/jarvis-core-unified-orchestrator-phase1
       - feature/jarvis-self-improvement-autonomous-v1
   pull_request:
     branches:
