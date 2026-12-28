@@ -17,6 +17,18 @@ export interface SupabaseServerConfig {
  * compatibility with existing deployments; these values must be publishable
  * client keys only, never a service-role or secret key.
  */
+function isPrivilegedSupabaseKey(key: string): boolean {
+  if (/^sb_secret_/i.test(key) || /^service_role$/i.test(key)) return true;
+  const payload = key.split('.')[1];
+  if (!payload) return false;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { role?: unknown };
+    return claims.role === 'service_role';
+  } catch {
+    return false;
+  }
+}
+
 export function getSupabaseServerConfig(
   env: SupabaseServerEnvironment = process.env,
 ): SupabaseServerConfig {
@@ -29,7 +41,7 @@ export function getSupabaseServerConfig(
   ).trim();
   const validUrl = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(projectUrl);
   const validKey = publishableKey.length > 0 && publishableKey.length <= 4096 &&
-    !/^service_role$/i.test(publishableKey) && !/secret/i.test(publishableKey);
+    !isPrivilegedSupabaseKey(publishableKey);
   return {
     projectUrl: validUrl ? projectUrl : '',
     publishableKey: validKey ? publishableKey : '',
