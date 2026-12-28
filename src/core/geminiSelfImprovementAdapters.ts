@@ -1,8 +1,6 @@
 import type { CodingLabProposalReview, CodingLabSourceFile } from "./codingLabApproval";
-import type {
-  SelfImprovementAdapters,
-  SelfImprovementFinding,
-} from "./selfImprovementRuntime";
+import type { SelfImprovementAdapters } from "./selfImprovementRuntime";
+import type { SelfImprovementFinding } from "./selfImprovementEngine";
 import { fetchImmutableGitRepositorySnapshot } from "./immutableGitRepositorySnapshot";
 
 const MAX_DIAGNOSTIC_SOURCE_CHARS = 60_000;
