@@ -1,4 +1,6 @@
 import type { Request, Response } from "express";
+import { randomUUID } from "node:crypto";
+import type { SelfImprovementScanHistoryStore } from "./supabaseSelfImprovementScanHistoryStore";
 import { SelfImprovementEngine } from "./selfImprovementEngine";
 import { createGeminiSelfImprovementAdapters } from "./geminiSelfImprovementAdapters";
 import { resolveImmutableGitRef } from "./resolveImmutableGitRef";
@@ -14,6 +16,8 @@ export interface SelfImprovementScanRouteConfig {
 export interface SelfImprovementScanRouteDependencies {
   resolveRef?: typeof resolveImmutableGitRef;
   createAdapters?: typeof createGeminiSelfImprovementAdapters;
+  createHistoryStore?: (input: { projectUrl: string; publishableKey: string; accessToken: string }) => SelfImprovementScanHistoryStore;
+  now?: () => number;
 }
 
 let scanInProgress = false;
@@ -25,6 +29,7 @@ export function createSelfImprovementScanHandler(
 ) {
   const resolveRef = dependencies.resolveRef ?? resolveImmutableGitRef;
   const createAdapters = dependencies.createAdapters ?? createGeminiSelfImprovementAdapters;
+  const now = dependencies.now ?? Date.now;
 
   return async (_req: Request, res: Response): Promise<void> => {
     if (!config.githubToken?.trim()) {
@@ -34,6 +39,26 @@ export function createSelfImprovementScanHandler(
     if (scanInProgress) {
       res.status(409).json({ available: false, reason: "A JARVIS self-improvement scan is already running.", executionEnabled: false });
       return;
+    }
+    let historyStore: SelfImprovementScanHistoryStore | undefined;
+    const startedAt = now();
+    if (dependencies.createHistoryStore) {
+      const userId = res.locals.jarvisAuthUserId;
+      const bearer = /^Bearer ([^\\s]+)$/i.exec(_req.header("authorization") ?? "");
+      if (typeof userId !== "string" || !bearer || bearer[1].length > 8192) {
+        res.status(401).json({ available: false, reason: "Verified account context is required for durable scan history.", executionEnabled: false });
+        return;
+      }
+      try {
+        historyStore = dependencies.createHistoryStore({
+          projectUrl: (config as SelfImprovementScanRouteConfig & { projectUrl?: string }).projectUrl || "",
+          publishableKey: (config as SelfImprovementScanRouteConfig & { publishableKey?: string }).publishableKey || "",
+          accessToken: bearer[1],
+        });
+      } catch {
+        res.status(503).json({ available: false, reason: "Durable scan history is not configured.", executionEnabled: false });
+        return;
+      }
     }
     scanInProgress = true;
     try {
@@ -51,6 +76,23 @@ export function createSelfImprovementScanHandler(
         adapters.validator,
       ).run();
 
+      if (historyStore) {
+        try {
+          await historyStore.create({
+            id: randomUUID(),
+            userId: String(res.locals.jarvisAuthUserId),
+            sourceCommitSha: sourceRef,
+            status: report.status,
+            findingsScanned: report.findingsScanned,
+            proposalCount: report.proposals.length,
+            startedAt,
+            completedAt: now(),
+          });
+        } catch {
+          res.status(503).json({ available: false, reason: "Scan finished, but durable history could not be saved; result withheld to avoid claiming an audited run.", executionEnabled: false, filesModified: false, sandboxCreated: false });
+          return;
+        }
+      }
       res.json({
         available: true,
         assistant: "JARVIS",
@@ -70,6 +112,7 @@ export function createSelfImprovementScanHandler(
             errors: item.errors,
           })),
         },
+        historyPersisted: Boolean(historyStore),
         readOnly: true,
         executionEnabled: false,
         filesModified: false,
