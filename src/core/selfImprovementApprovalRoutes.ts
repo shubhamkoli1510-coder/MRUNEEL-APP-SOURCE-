@@ -23,7 +23,7 @@ export function createSelfImprovementApprovalHandlers(
 
   function context(req: Request, res: Response) {
     const userId = res.locals.jarvisAuthUserId;
-    const match = /^Bearer ([^\\s]+)$/i.exec(req.header("authorization") ?? "");
+    const match = /^Bearer ([^\s]+)$/i.exec(req.header("authorization") ?? "");
     if (!config.configured || typeof userId !== "string" || !match || match[1].length > 8192) {
       return null;
     }
