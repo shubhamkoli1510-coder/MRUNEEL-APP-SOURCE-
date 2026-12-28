@@ -105,3 +105,19 @@ test("a mismatched source or plan cannot consume a valid approval token", async 
   }, store, 2001);
   assert.equal(accepted.consumedAt, 2001);
 });
+
+
+test("rejects malformed phase, source SHA and plan hashes before store access", async () => {
+  const store = new MemoryAtomicStore();
+  const challenge = await createSelfImprovementApproval(valid, store, 1000);
+  await assert.rejects(() => consumeSelfImprovementApproval({
+    ...challenge, ...valid, userId, phase: "unknown" as any,
+  }, store, 2000));
+  await assert.rejects(() => consumeSelfImprovementApproval({
+    ...challenge, ...valid, userId, sourceCommitSha: "main",
+  }, store, 2000));
+  await assert.rejects(() => consumeSelfImprovementApproval({
+    ...challenge, ...valid, userId, dependencyPlanHash: "bad",
+  }, store, 2000));
+  assert.equal(store.records.get(challenge.id)?.consumedAt, null);
+});
