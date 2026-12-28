@@ -103,6 +103,10 @@ export function createSupabaseSelfImprovementApprovalStore(
         id: `eq.${input.id}`,
         user_id: `eq.${input.userId}`,
         token_hash: `eq.${input.tokenHash}`,
+        phase: `eq.${input.phase}`,
+        source_commit_sha: `eq.${input.sourceCommitSha}`,
+        dependency_plan_hash: `eq.${input.dependencyPlanHash}`,
+        execution_plan_hash: `eq.${input.executionPlanHash}`,
         consumed_at: "is.null",
         expires_at: `gt.${new Date(input.now).toISOString()}`,
       });
@@ -113,7 +117,10 @@ export function createSupabaseSelfImprovementApprovalStore(
       if (rows.length !== 1) throw new Error("Supabase approval consume returned multiple records.");
       const record = toRecord(rows[0]);
       if (record.id !== input.id || record.userId !== input.userId ||
-          record.tokenHash !== input.tokenHash || record.consumedAt !== input.now) {
+          record.tokenHash !== input.tokenHash || record.phase !== input.phase ||
+          record.sourceCommitSha !== input.sourceCommitSha ||
+          record.dependencyPlanHash !== input.dependencyPlanHash ||
+          record.executionPlanHash !== input.executionPlanHash || record.consumedAt !== input.now) {
         throw new Error("Supabase approval consume returned a mismatched record.");
       }
       return record;
