@@ -9,12 +9,13 @@ const sha = "a".repeat(40);
 function responseHarness() {
   const output: { status: number; body?: any } = { status: 200 };
   const res = {
+    locals: { jarvisAuthUserId: "123e4567-e89b-12d3-a456-426614174000" },
     status(code: number) { output.status = code; return this; },
     json(body: unknown) { output.body = body; return this; },
   } as unknown as Response;
   return { res, output };
 }
-const request = { header: () => undefined } as unknown as Request;
+const request = { header: (name: string) => name.toLowerCase() === "authorization" ? "Bearer verified-user-token" : undefined } as unknown as Request;
 
 function adapters(): SelfImprovementAdapters {
   return {
