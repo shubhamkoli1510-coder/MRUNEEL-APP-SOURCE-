@@ -101,7 +101,10 @@ export async function consumeSelfImprovementApproval(
   now = Date.now(),
 ): Promise<SelfImprovementApprovalRecord> {
   if (!/^[a-f0-9]{32}$/i.test(input.id) || !UUID.test(input.userId) ||
-      typeof input.token !== "string" || input.token.length < 40 || input.token.length > 128) {
+      typeof input.token !== "string" || input.token.length < 40 || input.token.length > 128 ||
+      (input.phase !== "dependency_bootstrap" && input.phase !== "test_execution") ||
+      !COMMIT.test(input.sourceCommitSha) ||
+      !HASH.test(input.dependencyPlanHash) || !HASH.test(input.executionPlanHash)) {
     throw new Error("Invalid approval challenge.");
   }
   const record = await store.consumePending({
