@@ -67,7 +67,9 @@ test("atomically consumes only the matching owner, hash and unexpired pending ch
     return new Response(JSON.stringify([row(new Date(now).toISOString())]), { status: 200 });
   });
   const result = await store.consumePending({
-    id: baseRecord.id, userId, tokenHash: baseRecord.tokenHash, now,
+    id: baseRecord.id, userId, tokenHash: baseRecord.tokenHash, phase: baseRecord.phase,
+    sourceCommitSha: baseRecord.sourceCommitSha, dependencyPlanHash: baseRecord.dependencyPlanHash,
+    executionPlanHash: baseRecord.executionPlanHash, now,
   });
   assert.equal(result?.id, baseRecord.id);
   assert.equal(result?.userId, userId);
@@ -76,6 +78,10 @@ test("atomically consumes only the matching owner, hash and unexpired pending ch
   assert.equal(url.searchParams.get("id"), "eq." + baseRecord.id);
   assert.equal(url.searchParams.get("user_id"), "eq." + userId);
   assert.equal(url.searchParams.get("token_hash"), "eq." + baseRecord.tokenHash);
+  assert.equal(url.searchParams.get("phase"), "eq." + baseRecord.phase);
+  assert.equal(url.searchParams.get("source_commit_sha"), "eq." + baseRecord.sourceCommitSha);
+  assert.equal(url.searchParams.get("dependency_plan_hash"), "eq." + baseRecord.dependencyPlanHash);
+  assert.equal(url.searchParams.get("execution_plan_hash"), "eq." + baseRecord.executionPlanHash);
   assert.equal(url.searchParams.get("consumed_at"), "is.null");
   assert.equal(url.searchParams.get("expires_at"), "gt." + new Date(now).toISOString());
   assert.equal(capturedInit?.method, "PATCH");
@@ -86,7 +92,9 @@ test("returns null when no pending challenge matches the atomic consume filter",
   const store = createSupabaseSelfImprovementApprovalStore(config, async () =>
     new Response("[]", { status: 200 }));
   const result = await store.consumePending({
-    id: baseRecord.id, userId, tokenHash: baseRecord.tokenHash, now: 1_700_000_000_000,
+    id: baseRecord.id, userId, tokenHash: baseRecord.tokenHash, phase: baseRecord.phase,
+    sourceCommitSha: baseRecord.sourceCommitSha, dependencyPlanHash: baseRecord.dependencyPlanHash,
+    executionPlanHash: baseRecord.executionPlanHash, now: 1_700_000_000_000,
   });
   assert.equal(result, null);
 });
