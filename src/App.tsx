@@ -49,6 +49,7 @@ import { AndroidApkExportModal } from './components/AndroidApkExportModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CodingLab } from './components/CodingLab';
 import { LocalBrainPanel } from './components/LocalBrainPanel';
+import { SelfImprovementPanel } from './components/SelfImprovementPanel';
 
 interface NativeWakeWordPlugin {
   start(): Promise<void>;
@@ -111,6 +112,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showCodingLab, setShowCodingLab] = useState<boolean>(false);
   const [showLocalBrain, setShowLocalBrain] = useState<boolean>(false);
+  const [showSelfImprovement, setShowSelfImprovement] = useState<boolean>(false);
   const [localBrainStatus, setLocalBrainStatus] = useState<LocalBrainStatus | null>(null);
 
   // Conversation Log
@@ -1009,7 +1011,7 @@ userProfile: {
         {/* Bottom Feature Navigation Deck */}
         <nav
           aria-label="Assistant Modules"
-          className="w-full grid grid-cols-7 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
+          className="w-full grid grid-cols-8 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
         >
           {/* 1. Camera Vision Scanner */}
           <button
@@ -1071,6 +1073,16 @@ userProfile: {
             <span className="text-[9px] text-sky-300/90 font-mono mt-1">LOCAL AI</span>
           </button>
 
+          {/* Self-improvement readiness and safety status */}
+          <button
+            onClick={() => { soundFx.playKeyClick(); setShowSelfImprovement(true); }}
+            aria-label="Open JARVIS Self-Improvement status"
+            className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-zinc-950/80 border border-sky-500/30 hover:border-sky-400 active:scale-95 transition-all cursor-pointer group"
+          >
+            <Sparkles className="w-4 h-4 text-sky-300 group-hover:scale-110 transition-transform" />
+            <span className="text-[9px] text-sky-200/90 font-mono mt-1">SELF AI</span>
+          </button>
+
           {/* Settings & Personal Memory */}
           <button
             onClick={() => { soundFx.playKeyClick(); setShowSettings(true); }}
@@ -1119,6 +1131,7 @@ userProfile: {
 
       <CodingLab isOpen={showCodingLab} onClose={() => setShowCodingLab(false)} />
       <LocalBrainPanel isOpen={showLocalBrain} onClose={() => setShowLocalBrain(false)} />
+      <SelfImprovementPanel isOpen={showSelfImprovement} onClose={() => setShowSelfImprovement(false)} />
     </div>
   );
 }
