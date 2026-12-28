@@ -130,7 +130,7 @@ export function createSelfImprovementScanHandler(
     } catch (error) {
       res.status(502).json({
         available: false,
-        reason: error instanceof Error ? error.message : "Self-improvement scan failed.",
+        reason: "Self-improvement scan failed. No code was changed and no sandbox was created.",
         executionEnabled: false,
         filesModified: false,
         sandboxCreated: false,
