@@ -96,6 +96,8 @@ export function buildSandboxExecutionPlan(
     commands: requestResult.request.commands,
     timeoutSeconds: requestResult.request.timeoutSeconds,
     networkPolicy: requestResult.request.networkPolicy,
+    snapshotManifestSha256: input.snapshotManifestSha256 ?? null,
+    dependencyPlanHash: input.dependencyPlanHash ?? null,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
   });
   const planHash = createHash("sha256").update(canonicalPlan).digest("hex");
