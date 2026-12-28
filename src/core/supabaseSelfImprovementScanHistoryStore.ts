@@ -66,11 +66,15 @@ export function createSupabaseSelfImprovementScanHistoryStore(
       });
     },
     async create(record) {
-      if (!/^[0-9a-f-]{36}$/i.test(record.userId) ||
+      if (!/^[0-9a-f-]{36}$/i.test(record.id) ||
+          !/^[0-9a-f-]{36}$/i.test(record.userId) ||
           !/^[a-f0-9]{40}$/i.test(record.sourceCommitSha) ||
+          !["healthy", "proposals_ready", "attention_required", "failed"].includes(record.status) ||
           !Number.isInteger(record.findingsScanned) || record.findingsScanned < 0 ||
           !Number.isInteger(record.proposalCount) || record.proposalCount < 0 ||
           !Number.isFinite(record.startedAt) || !Number.isFinite(record.completedAt) ||
+          !Number.isFinite(new Date(record.startedAt).getTime()) ||
+          !Number.isFinite(new Date(record.completedAt).getTime()) ||
           record.completedAt < record.startedAt) {
         throw new Error("Invalid self-improvement scan history record.");
       }
