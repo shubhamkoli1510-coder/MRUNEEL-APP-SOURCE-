@@ -142,7 +142,7 @@ public class AndroidDeviceActionsPlugin extends Plugin {
     public void requestSystemAlarm(PluginCall call) {
         Integer hour = call.getInt("hour");
         Integer minute = call.getInt("minute");
-        String label = call.getString("label", "MRUNEEL alarm");
+        String label = call.getString("label", "JARVIS alarm");
         if (hour == null || minute == null || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
             call.reject("Alarm time must be valid 24-hour hour/minute values");
             return;
@@ -207,7 +207,7 @@ public class AndroidDeviceActionsPlugin extends Plugin {
     @PermissionCallback
     private void reminderNotificationPermissionCallback(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
-            call.reject("Notification permission was not granted; reminder remains saved locally but no alert was scheduled");
+            call.reject("Notification permission was not granted; the reminder was not saved or scheduled.");
             return;
         }
         scheduleReminderNow(call);
