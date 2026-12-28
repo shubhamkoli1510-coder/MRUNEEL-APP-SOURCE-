@@ -156,7 +156,7 @@ app.post(
 // Self-improvement scan is authenticated and read-only: AI findings/proposals are returned for review only.
 app.post(
   '/api/self-improvement/scan',
-  rateLimit(2, 60_000, 'Self-improvement scan limit reached. Try again shortly.'),
+  rateLimit(1, 300_000, 'Self-improvement scan limit reached. Try again in five minutes.'),
   selfImprovementAuth,
   selfImprovementScanHandler,
 );
