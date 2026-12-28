@@ -94,6 +94,13 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
   const [planResult, setPlanResult] = useState<SandboxPlanResult | null>(null);
 
   const loadHistory = useCallback(async () => {
+    // Avoid a doomed token refresh/request when the user has not signed in.
+    if (!jarvisCloudMemory.getAccount()) {
+      setScanHistory([]);
+      setHistoryError(null);
+      setHistoryLoading(false);
+      return;
+    }
     setHistoryLoading(true);
     setHistoryError(null);
     try {
