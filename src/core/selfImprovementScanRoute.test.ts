@@ -48,6 +48,42 @@ test("runs a pinned read-only scan and reports that no code or sandbox was chang
   assert.equal(h.output.body.sandboxCreated, false);
 });
 
+test("rejects missing or malformed bearer tokens before resolving source", async () => {
+  for (const authorization of [undefined, "Bearer ", "Basic token", "Bearer token with-spaces"]) {
+    const h = responseHarness();
+    let resolved = false;
+    const invalidRequest = {
+      header(name: string) { return name.toLowerCase() === "authorization" ? authorization : undefined; },
+    } as unknown as Request;
+    const handler = createSelfImprovementScanHandler(
+      { githubToken: "github-token", generateText: async () => '{"findings":[]}' },
+      {
+        resolveRef: async () => { resolved = true; return sha; },
+        createAdapters: () => adapters(),
+      },
+    );
+    await handler(invalidRequest, h.res);
+    assert.equal(h.output.status, 401);
+    assert.equal(resolved, false);
+  }
+});
+
+test("rejects an absent verified account identity before resolving source", async () => {
+  const h = responseHarness();
+  (h.res as any).locals = {};
+  let resolved = false;
+  const handler = createSelfImprovementScanHandler(
+    { githubToken: "github-token", generateText: async () => '{"findings":[]}' },
+    {
+      resolveRef: async () => { resolved = true; return sha; },
+      createAdapters: () => adapters(),
+    },
+  );
+  await handler(request, h.res);
+  assert.equal(h.output.status, 401);
+  assert.equal(resolved, false);
+});
+
 test("fails closed when GitHub source access is not configured", async () => {
   const handler = createSelfImprovementScanHandler(
     { githubToken: "", generateText: async () => '{"findings":[]}' },
