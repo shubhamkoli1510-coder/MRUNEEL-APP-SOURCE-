@@ -42,6 +42,16 @@ interface ScanResult {
   executionEnabled?: boolean;
 }
 
+interface ScanHistoryItem {
+  id: string;
+  sourceCommitSha: string;
+  status: string;
+  findingsScanned: number;
+  proposalCount: number;
+  startedAt: number;
+  completedAt: number;
+}
+
 interface SelfImprovementPanelProps {
   isOpen: boolean;
   onClose: () => void;
@@ -57,6 +67,34 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
   const [scanLoading, setScanLoading] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const accessToken = await jarvisCloudMemory.getAccessToken();
+      if (!accessToken) {
+        setScanHistory([]);
+        return;
+      }
+      const response = await fetch(API_BASE_URL + '/api/self-improvement/scan-history?limit=20', {
+        method: 'GET',
+        headers: { Accept: 'application/json', Authorization: 'Bearer ' + accessToken },
+      });
+      const data = await response.json().catch(() => ({})) as { available?: boolean; history?: ScanHistoryItem[]; reason?: string };
+      if (!response.ok || data.available !== true || !Array.isArray(data.history)) {
+        throw new Error(data.reason || ('Scan history returned HTTP ' + response.status + '.'));
+      }
+      setScanHistory(data.history);
+    } catch (cause) {
+      setHistoryError(cause instanceof Error ? cause.message : 'Could not load JARVIS scan history.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -100,17 +138,18 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
       if (!response.ok) throw new Error(data.reason || data.message || `Self-improvement scan returned HTTP ${response.status}. The updated backend may not be deployed yet.`);
       if (data.available !== true || !data.report) throw new Error(data.reason || 'JARVIS could not prepare a reviewable scan.');
       setScanResult(data);
+      void loadHistory();
     } catch (cause) {
       setScanError(cause instanceof Error ? cause.message : 'JARVIS self-improvement scan failed.');
     } finally {
       setScanLoading(false);
       setAccount(jarvisCloudMemory.getAccount());
     }
-  }, []);
+  }, [loadHistory]);
 
   useEffect(() => {
-    if (isOpen) void refresh();
-  }, [isOpen, refresh]);
+    if (isOpen) { void refresh(); void loadHistory(); }
+  }, [isOpen, refresh, loadHistory]);
 
   if (!isOpen) return null;
 
@@ -204,6 +243,29 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
               <p className="flex items-center gap-2 text-[11px] text-slate-400"><ShieldCheck size={14} className="text-emerald-300" /> Read-only result. No code changes, sandbox, or deployment occurred.</p>
             </div>
           )}
+        </div>
+
+        <div className="mt-5 rounded-xl border border-slate-700 bg-slate-900/60 p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-200">JARVIS Scan History</h3>
+            <button onClick={() => void loadHistory()} disabled={historyLoading || !account} className="rounded-lg border border-slate-600 px-2 py-1 text-xs text-slate-300 disabled:opacity-40">
+              {historyLoading ? 'Loading…' : 'Refresh history'}
+            </button>
+          </div>
+          {historyError && <p role="alert" className="mb-2 text-xs text-rose-300">{historyError}</p>}
+          {!account && <p className="text-xs text-amber-300">History पाहण्यासाठी JARVIS account sign in आवश्यक आहे.</p>}
+          {account && !historyLoading && scanHistory.length === 0 && !historyError && <p className="text-xs text-slate-400">अजून कोणताही जतन केलेला scan उपलब्ध नाही.</p>}
+          <div className="space-y-2">
+            {scanHistory.map(item => (
+              <article key={item.id} className="rounded-lg border border-slate-700/80 bg-black/20 p-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-200">{item.status.replaceAll('_', ' ')}</span>
+                  <span className="text-[10px] text-slate-500">{new Date(item.completedAt).toLocaleString()}</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">{item.findingsScanned} findings • {item.proposalCount} proposals • {item.sourceCommitSha.slice(0, 8)}</p>
+              </article>
+            ))}
+          </div>
         </div>
 
         <p className="mt-4 flex items-center gap-2 text-xs text-slate-400"><ShieldCheck size={14} className="text-emerald-300" /> Sensitive actions and code application remain approval-gated.</p>
