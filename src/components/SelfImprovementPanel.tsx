@@ -183,6 +183,10 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
     setScanResult(null);
     try {
       const accessToken = await jarvisCloudMemory.getAccessToken();
+      if (!accessToken) {
+        setAccount(jarvisCloudMemory.getAccount());
+        throw new Error('JARVIS account sign-in expired. Sign in again in Settings → Cloud Memory.');
+      }
       const response = await fetch(`${API_BASE_URL}/api/self-improvement/scan`, {
         method: 'POST',
         headers: {
