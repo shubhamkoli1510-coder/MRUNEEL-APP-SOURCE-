@@ -8,6 +8,7 @@ export interface TaskAdapter {
 }
 export interface ExecutePlanInput {
   plan: TaskPlan;
+  stepId?: string;
   adapter?: TaskAdapter;
   approved?: boolean;
 }
@@ -20,8 +21,8 @@ export interface ExecutePlanResult {
 
 /** Executes exactly one adapter step, never the full plan. Approval is explicit per call. */
 export async function executePlanStep(input: ExecutePlanInput): Promise<ExecutePlanResult> {
-  const { plan, adapter, approved = false } = input;
-  const step = plan.steps.find((candidate) => candidate.id === "execute");
+  const { plan, adapter, approved = false, stepId = "execute" } = input;
+  const step = plan.steps.find((candidate) => candidate.id === stepId);
   if (!step) return { status: "blocked", executionStarted: false, summary: "Plan has no executable step." };
   if ((step.requiresApproval || adapter?.risk !== "low") && !approved) {
     return { status: "blocked", executionStarted: false, stepId: step.id, summary: "Explicit approval is required; adapter was not called." };

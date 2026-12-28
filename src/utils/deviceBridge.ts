@@ -45,8 +45,8 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.POST_NOTIFICATIONS',
     webApiStatus: 'prompt',
     isNativeOnly: false,
-    description: 'Allows user-visible app notifications when permission is granted; scheduled alarm and reminder delivery is not implemented yet.',
-    purpose: 'App status notifications; scheduled reminders are a future capability.'
+    description: 'Allows user-visible notifications when permission is granted; JARVIS can schedule inexact Android reminders, but delivery may be delayed by idle mode or battery policy.',
+    purpose: 'App status notifications and scheduled reminders; exact delivery time is not guaranteed.'
   },
   {
     id: 'perm-vibrate',
@@ -90,8 +90,8 @@ export const ANDROID_PERMISSIONS_CATALOG: AndroidPermissionStatus[] = [
     androidManifestKey: 'android.permission.SCHEDULE_EXACT_ALARM',
     webApiStatus: 'unsupported',
     isNativeOnly: true,
-    description: 'Android exact-alarm permission can support precise scheduling, but MRUNEEL does not currently implement its own AlarmManager scheduler.',
-    purpose: 'Reserved for a future native alarm and reminder scheduler; no guaranteed wakeup alarms today.'
+    description: 'JARVIS reminders currently use AlarmManager.setAndAllowWhileIdle rather than exact alarms; this permission is not required by the current inexact scheduler.',
+    purpose: 'Optional Android exact-alarm access is not currently used; reminder delivery remains inexact.'
   }
 ];
 
@@ -174,19 +174,29 @@ class DeviceBridge {
             video: { facingMode: 'environment' }
           });
           const track = stream.getVideoTracks()[0];
+          if (!track) {
+            stream.getTracks().forEach(item => item.stop());
+            return false;
+          }
           this.torchTrack = track;
         }
 
-        // Apply torch constraint if supported
-        const imageCaptureTrack = this.torchTrack as MediaStreamTrack & {
-          applyConstraints: (c: Record<string, unknown>) => Promise<void>;
+        // Do not claim success unless the active camera explicitly reports torch support.
+        const imageCaptureTrack = this.torchTrack as unknown as {
+          stop: () => void;
+          applyConstraints?: (c: Record<string, unknown>) => Promise<void>;
+          getCapabilities?: () => { torch?: boolean };
         };
-
-        if (imageCaptureTrack && imageCaptureTrack.applyConstraints) {
-          await imageCaptureTrack.applyConstraints({
-            advanced: [{ torch: true }]
-          });
+        if (!imageCaptureTrack.applyConstraints || imageCaptureTrack.getCapabilities?.().torch !== true) {
+          imageCaptureTrack.stop();
+          this.torchTrack = null;
+          this.isTorchOn = false;
+          return false;
         }
+
+        await imageCaptureTrack.applyConstraints({
+          advanced: [{ torch: true }]
+        });
         this.isTorchOn = true;
         return true;
       } else {
@@ -206,9 +216,18 @@ class DeviceBridge {
         return false;
       }
     } catch {
-      // Toggle state simulator for environments without hardware torch
-      this.isTorchOn = desired;
-      return this.isTorchOn;
+      // Never report a simulated torch state as a real hardware result.
+      // If enabling failed after opening the camera, release the track.
+      if (this.torchTrack) {
+        try {
+          this.torchTrack.stop();
+        } catch {
+          // Best-effort cleanup only.
+        }
+        this.torchTrack = null;
+      }
+      this.isTorchOn = false;
+      return false;
     }
   }
 

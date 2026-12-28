@@ -5,7 +5,6 @@
 
 const PIN_STORAGE_KEY = 'mruneel_pin_hash';
 const LOCKOUT_KEY = 'mruneel_lockout_until';
-const DEFAULT_PIN = '1234';
 
 // Simple fast SHA-256 equivalent hash using Web Crypto API or fallback
 export async function hashPin(pin: string): Promise<string> {
@@ -28,15 +27,17 @@ export async function hashPin(pin: string): Promise<string> {
 }
 
 export async function verifyPin(enteredPin: string): Promise<boolean> {
-  const currentHash = localStorage.getItem(PIN_STORAGE_KEY);
-  const enteredHash = await hashPin(enteredPin);
-
-  if (!currentHash) {
-    // Check against default PIN 1234
-    const defaultHash = await hashPin(DEFAULT_PIN);
-    return enteredHash === defaultHash;
+  // Never accept a shared/default PIN. App Lock is valid only after the user
+  // explicitly creates a personal PIN in Settings.
+  let currentHash: string | null;
+  try {
+    currentHash = localStorage.getItem(PIN_STORAGE_KEY);
+  } catch {
+    return false;
   }
+  if (!currentHash) return false;
 
+  const enteredHash = await hashPin(enteredPin);
   return enteredHash === currentHash;
 }
 

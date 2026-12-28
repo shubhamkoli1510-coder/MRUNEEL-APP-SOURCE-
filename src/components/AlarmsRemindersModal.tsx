@@ -58,7 +58,7 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
     if (!alarmTime) return;
     soundFx.playAffirmative();
     deviceBridge.vibrate(50);
-    const label = alarmLabel.trim() || (language === 'mr-IN' ? 'मृणील गजर' : 'MRUNEEL Alarm');
+    const label = alarmLabel.trim() || (language === 'mr-IN' ? 'JARVIS गजर' : 'JARVIS Alarm');
     const newAlarm = MemoryManager.addAlarm(alarmTime, label);
     setAlarms(MemoryManager.getAlarms());
     setAlarmLabel('');
@@ -71,29 +71,29 @@ export const AlarmsRemindersModal: React.FC<AlarmsRemindersModalProps> = ({
           : (language === 'mr-IN' ? 'गजराची विनंती पाठवली.' : 'Alarm request sent.'));
       } catch {
         setAlarmStatus(language === 'mr-IN'
-          ? 'MRUNEEL मध्ये वेळ सेव्ह झाली; Android Clock मध्ये गजर वेगळा सेट करा.'
-          : 'Time saved in MRUNEEL; set the alarm separately in Android Clock.');
+          ? 'JARVIS मध्ये वेळ सेव्ह झाली; Android Clock मध्ये गजर वेगळा सेट करा.'
+          : 'Time saved in JARVIS; set the alarm separately in Android Clock.');
       }
     } else {
       setAlarmStatus(language === 'mr-IN'
-        ? 'वेळ MRUNEEL मध्ये सेव्ह झाली; system alarm साठी Clock app वापरा.'
-        : 'Time saved in MRUNEEL; use your Clock app to create a system alarm.');
+        ? 'वेळ JARVIS मध्ये सेव्ह झाली; system alarm साठी Clock app वापरा.'
+        : 'Time saved in JARVIS; use your Clock app to create a system alarm.');
     }
-    deviceBridge.sendNotification('MRUNEEL Alarm Saved', `${label} saved in MRUNEEL for ${newAlarm.time}.`);
+    deviceBridge.sendNotification('JARVIS Alarm Saved', `${label} saved in JARVIS for ${newAlarm.time}.`);
   };
 
   const handleToggleAlarm = (id: string) => {
     soundFx.playKeyClick();
     MemoryManager.toggleAlarm(id);
     setAlarms(MemoryManager.getAlarms());
-    setAlarmStatus(language === 'mr-IN' ? 'फक्त MRUNEEL यादी बदलली. आधी तयार केलेला system alarm Clock app मध्ये वेगळा बदला.' : 'Only the MRUNEEL list changed. Manage an already-created system alarm separately in Clock.');
+    setAlarmStatus(language === 'mr-IN' ? 'फक्त JARVIS यादी बदलली. आधी तयार केलेला system alarm Clock app मध्ये वेगळा बदला.' : 'Only the JARVIS list changed. Manage an already-created system alarm separately in Clock.');
   };
 
   const handleDeleteAlarm = (id: string) => {
     soundFx.playKeyClick();
     MemoryManager.deleteAlarm(id);
     setAlarms(MemoryManager.getAlarms());
-    setAlarmStatus(language === 'mr-IN' ? 'MRUNEEL मधून नोंद हटवली. Android Clock मधील गजर तिथेच जाऊन हटवा.' : 'Entry removed from MRUNEEL. Delete the actual Android Clock alarm separately in Clock.');
+    setAlarmStatus(language === 'mr-IN' ? 'JARVIS मधून नोंद हटवली. Android Clock मधील गजर तिथेच जाऊन हटवा.' : 'Entry removed from JARVIS. Delete the actual Android Clock alarm separately in Clock.');
   };
 
   const testAlarmSound = () => {

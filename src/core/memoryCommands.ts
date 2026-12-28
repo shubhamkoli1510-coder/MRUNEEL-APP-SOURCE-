@@ -1,6 +1,6 @@
 import { MemoryStore, type MemoryStorageAdapter } from "./memoryStore";
 
-export type MemoryCommandResult = { handled: false } | { handled: true; response: string; action: "saved" | "listed" | "cleared" | "blocked" | "empty" };
+export type MemoryCommandResult = { handled: false } | { handled: true; response: string; action: "saved" | "listed" | "cleared" | "blocked" | "empty" | "approval_required" };
 const SENSITIVE_HINTS = /\b(password|passcode|pin|otp|token|api key|secret|bank account|card number|credit card|debit card|passport|aadhaar|identity|address|exact location|political|religion|sexual|caste|race|medical|diagnosis|medicine|health|salary|income|financial)\b|पासवर्ड|पिन|ओटीपी|आरोग्य|औषध|बँक|पगार|आधार|पत्ता|धर्म|जात|राजकीय|वैद्यकीय/i;
 
 /** Create a browser-backed memory store only when local storage exists; never sync to cloud. */
@@ -20,14 +20,15 @@ export function getApprovedLocalMemoryContext(): string {
 }
 
 /** Handles only explicit remember/recall/forget phrasing. No implicit background saving. */
-export function handleMemoryCommand(text: string, store: MemoryStore | null, language: "mr-IN" | "en-US" = "mr-IN"): MemoryCommandResult {
+export function handleMemoryCommand(text: string, store: MemoryStore | null, language: "mr-IN" | "en-US" = "mr-IN", approvedDestructiveAction = false): MemoryCommandResult {
   const input = text.trim();
   if (!input) return { handled: false };
   const isMarathi = language === "mr-IN";
   if (/^(forget all memories|clear all memories|delete all memories|सगळ्या आठवणी पुस|सर्व आठवणी पुस)/i.test(input)) {
     if (!store) return { handled: true, action: "blocked", response: isMarathi ? "या डिव्हाइसवर local memory उपलब्ध नाही." : "Local memory is unavailable on this device." };
+    if (!approvedDestructiveAction) return { handled: true, action: "approval_required", response: isMarathi ? "सर्व स्थानिक आठवणी कायमच्या पुसायच्या आहेत का? ही कृती पूर्ववत करता येणार नाही. पुढे जाण्यासाठी OK दाब." : "Delete ALL local memories permanently? This cannot be undone. Select OK to confirm." };
     store.clear();
-    return { handled: true, action: "cleared", response: isMarathi ? "स्थानिक MRUNEEL आठवणी पुसल्या." : "Local MRUNEEL memories cleared." };
+    return { handled: true, action: "cleared", response: isMarathi ? "स्थानिक JARVIS आठवणी पुसल्या." : "Local JARVIS memories cleared." };
   }
   const searchMatch = input.match(/^(?:search memory|find memory|शोध आठवण|मेमरी शोध)\s*[:,-]?\s*(.+)$/i);
   if (searchMatch) {
@@ -41,6 +42,7 @@ export function handleMemoryCommand(text: string, store: MemoryStore | null, lan
   if (forgetMatch) {
     const query = forgetMatch[1].trim();
     if (!store || !query) return { handled: true, action: "empty", response: isMarathi ? "कोणती आठवण पुसायची ते सांग." : "Specify which memory to remove." };
+    if (!approvedDestructiveAction) return { handled: true, action: "approval_required", response: isMarathi ? `“${query}” शी जुळणाऱ्या स्थानिक आठवणी पुसायच्या आहेत का? पुढे जाण्यासाठी OK दाब.` : `Delete local memories matching “${query}”? Select OK to confirm.` };
     const matches = store.search(query).filter((record) => record.sensitivity === "ordinary");
     matches.forEach((record) => store.delete(record.id));
     return { handled: true, action: matches.length ? "cleared" : "empty", response: matches.length

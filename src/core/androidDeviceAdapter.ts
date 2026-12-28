@@ -15,7 +15,7 @@ const supportedApps = new Set(["whatsapp", "youtube", "chrome", "maps", "phone",
 /** Adapter is dependency-injected for tests and only recognizes existing offline allowlisted intents. */
 export function createAndroidDeviceAdapter(port: AndroidActionPort): TaskAdapter {
   return {
-    id: "android-device-allowlist",
+    id: "device_bridge",
     risk: "medium",
     async execute(request): Promise<AdapterResult> {
       if (!port.isAndroid()) return { ok: false, summary: "Native Android adapter unavailable on this platform." };

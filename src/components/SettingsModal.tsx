@@ -23,6 +23,7 @@ import { soundFx } from '../utils/audioSynthesizer';
 import { deviceBridge } from '../utils/deviceBridge';
 import { androidSettings } from '../utils/androidSettings';
 import { androidDeviceActions } from '../utils/androidDeviceActions';
+import { CloudMemoryPanel } from './CloudMemoryPanel';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -250,6 +251,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
+              {/* JARVIS online intelligence provider */}
+              <div className="p-3.5 rounded-xl hud-panel space-y-2">
+                <div className="font-bold text-amber-300 font-mono">JARVIS AI Provider</div>
+                <p className="text-[11px] text-amber-500/70">JARVIS ही मुख्य assistant identity राहील. Provider फक्त backend intelligence engine आहे.</p>
+                <select
+                  value={settings.aiProviderPreference || 'auto'}
+                  onChange={e => handleSettingChange('aiProviderPreference', e.target.value as NonNullable<AssistantSettings['aiProviderPreference']>)}
+                  className="w-full bg-black/80 border border-amber-500/30 rounded-lg px-3 py-2 text-amber-200 focus:outline-none focus:border-amber-400"
+                >
+                  <option value="auto">Automatic — Gemini, then OpenAI fallback</option>
+                  <option value="gemini">Gemini preferred — OpenAI fallback</option>
+                  <option value="openai">OpenAI preferred — use OpenAI backend</option>
+                </select>
+              </div>
+
               {/* Toggles */}
               <div className="p-3.5 rounded-xl hud-panel space-y-3">
                 <div className="font-bold text-amber-300 font-mono">सहाय्यक स्विचेस (System Toggles)</div>
@@ -314,6 +330,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="w-5 h-5 accent-amber-500 cursor-pointer shrink-0"
                 />
               </div>
+
+              <div className="p-3 rounded-xl border border-sky-500/30 bg-black/60 text-xs text-amber-200 flex items-center justify-between gap-3">
+                <div>
+                  <strong className="text-sky-300">Supabase Cloud Memory Sync परवानगी</strong>
+                  <p className="mt-1 text-[11px] text-amber-400/70">ही परवानगी Cloud AI sharing पासून स्वतंत्र आहे. Default OFF; ON केल्यावरच Preference/Routine स्मृती cloud मध्ये sync करता येतील.</p>
+                </div>
+                <input type="checkbox" checked={!!settings.cloudMemorySyncConsent}
+                  onChange={e => handleSettingChange('cloudMemorySyncConsent', e.target.checked)}
+                  aria-label="Allow Supabase cloud memory sync"
+                  className="w-5 h-5 accent-sky-500 cursor-pointer shrink-0" />
+              </div>
+              <CloudMemoryPanel consent={!!settings.cloudMemorySyncConsent} memories={memories} />
 
               {/* Add Memory Form */}
               <form onSubmit={handleAddMemory} className="p-3 rounded-xl hud-panel space-y-2">
