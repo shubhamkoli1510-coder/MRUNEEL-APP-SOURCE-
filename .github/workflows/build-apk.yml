@@ -14,6 +14,7 @@ concurrency:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout Source Code
@@ -61,7 +62,7 @@ jobs:
         working-directory: android
         env:
           MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
-        run: gradle assembleRelease --stacktrace --info
+        run: set -o pipefail; gradle assembleRelease --stacktrace --info 2>&1 | tee gradle-build.log
 
       - name: Verify Release APK Signature and Alignment
         working-directory: android
