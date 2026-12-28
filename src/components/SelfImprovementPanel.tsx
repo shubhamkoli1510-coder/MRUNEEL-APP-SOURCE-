@@ -180,7 +180,7 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
           ) : (
             <p className="mb-3 text-xs text-amber-300">आधी Settings मधील JARVIS Cloud Memory मध्ये sign in कर. फक्त account verification लागते; Cloud Memory Sync ON करण्याची गरज नाही.</p>
           )}
-          <button onClick={() => void runScan()} disabled={scanLoading || !account} className="w-full rounded-lg bg-sky-500/20 px-3 py-3 text-sm font-semibold text-sky-100 hover:bg-sky-500/30 disabled:opacity-40">
+          <button onClick={() => void runScan()} disabled={scanLoading || !account || !readiness?.selfImprovementScanRoute || !readiness.proposalEngineConfigured} className="w-full rounded-lg bg-sky-500/20 px-3 py-3 text-sm font-semibold text-sky-100 hover:bg-sky-500/30 disabled:opacity-40">
             {scanLoading ? 'JARVIS source तपासत आहे…' : 'Run JARVIS self-improvement scan'}
           </button>
           {scanError && <p role="alert" className="mt-3 rounded-lg border border-rose-400/30 p-3 text-xs text-rose-200">{scanError}</p>}
