@@ -7,6 +7,7 @@ import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
+import { createSelfImprovementApprovalHandlers } from './src/core/selfImprovementApprovalRoutes';
 import { createSupabaseAuthMiddleware } from './src/core/supabaseAuthMiddleware';
 import { getSupabaseServerConfig } from './src/core/supabaseServerConfig';
 
@@ -120,6 +121,22 @@ const selfImprovementAuth = createSupabaseAuthMiddleware({
   projectUrl: supabaseServerConfig.projectUrl,
   publishableKey: supabaseServerConfig.publishableKey,
 });
+
+// Approval challenges are durable, user-scoped and one-time. These endpoints
+// only issue/verify approval records; they do not create or execute sandboxes.
+const selfImprovementApprovalHandlers = createSelfImprovementApprovalHandlers(supabaseServerConfig);
+app.post(
+  '/api/self-improvement/approval-challenges',
+  rateLimit(5, 60_000, 'Approval challenge limit reached. Try again shortly.'),
+  selfImprovementAuth,
+  selfImprovementApprovalHandlers.create,
+);
+app.post(
+  '/api/self-improvement/approval-challenges/consume',
+  rateLimit(10, 60_000, 'Approval verification limit reached. Try again shortly.'),
+  selfImprovementAuth,
+  selfImprovementApprovalHandlers.consume,
+);
 // Require a live, server-verified Supabase session before fetching a repository snapshot.
 // This endpoint is read-only, but snapshot planning is still an authenticated operation.
 app.post(
