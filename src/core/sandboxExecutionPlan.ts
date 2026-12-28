@@ -14,6 +14,7 @@ export interface SandboxExecutionPlanInput {
   files: SandboxInputFile[];
   timeoutSeconds: number;
   networkPolicy: "deny-all";
+  sourceIdentity?: { repository: string; ref: string };
   /** Optional immutable repository inventory and dependency bootstrap bindings. */
   snapshotManifestSha256?: string;
   dependencyPlanHash?: string;
@@ -29,6 +30,7 @@ export interface SandboxExecutionPlan {
   planHash: string | null;
   snapshotManifestSha256?: string;
   dependencyPlanHash?: string;
+  sourceIdentity?: { repository: string; ref: string };
   errors: string[];
   request: SandboxJobRequest | null;
   files: SandboxInputFile[];
@@ -96,6 +98,7 @@ export function buildSandboxExecutionPlan(
     commands: requestResult.request.commands,
     timeoutSeconds: requestResult.request.timeoutSeconds,
     networkPolicy: requestResult.request.networkPolicy,
+    sourceIdentity: input.sourceIdentity ?? null,
     snapshotManifestSha256: input.snapshotManifestSha256 ?? null,
     dependencyPlanHash: input.dependencyPlanHash ?? null,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
@@ -113,6 +116,7 @@ export function buildSandboxExecutionPlan(
     planHash,
     ...(input.snapshotManifestSha256 ? { snapshotManifestSha256: input.snapshotManifestSha256 } : {}),
     ...(input.dependencyPlanHash ? { dependencyPlanHash: input.dependencyPlanHash } : {}),
+    ...(input.sourceIdentity ? { sourceIdentity: input.sourceIdentity } : {}),
     errors: [],
     request: requestResult.request,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
