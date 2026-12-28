@@ -105,6 +105,7 @@ test("returns an unavailable response if source resolution or diagnostics fails"
   assert.equal(h.output.status, 502);
   assert.equal(h.output.body.available, false);
   assert.equal(h.output.body.sandboxCreated, false);
+  assert.equal(JSON.stringify(h.output.body).includes("GitHub unavailable"), false);
 });
 
 
