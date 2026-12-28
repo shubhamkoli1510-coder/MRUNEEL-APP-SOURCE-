@@ -141,11 +141,15 @@ test("rejects invalid project snapshots before building a plan", async () => {
   assert.equal(h.calls.build, 0);
 });
 
-test("fails closed when the pinned snapshot fetch fails", async () => {
+test("fails closed without leaking provider errors when the pinned snapshot fetch fails", async () => {
   const h = harness({ fetchError: true });
   await h.handler(h.req, h.response as Response);
-  assert.equal(h.response.statusCode, 400);
+  assert.equal(h.response.statusCode, 502);
   assert.equal(h.response.body.executionEnabled, false);
+  assert.equal(h.response.body.sandboxCreated, false);
+  assert.equal(h.response.body.commandsExecuted, false);
+  assert.equal(h.response.body.filesModified, false);
+  assert.doesNotMatch(h.response.body.error, /snapshot unavailable/);
   assert.equal(h.calls.build, 0);
 });
 
