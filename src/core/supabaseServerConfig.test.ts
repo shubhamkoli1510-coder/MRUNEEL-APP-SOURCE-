@@ -29,6 +29,13 @@ test('fails closed for invalid project URLs and missing keys', () => {
   assert.equal(getSupabaseServerConfig({ SUPABASE_URL: 'https://evil.example.com', SUPABASE_PUBLISHABLE_KEY: 'key' }).configured, false);
 });
 
+test('rejects service-role JWTs and Supabase secret keys', () => {
+  const payload = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url');
+  const serviceRoleJwt = `header.${payload}.signature`;
+  assert.equal(getSupabaseServerConfig({ SUPABASE_URL: 'https://project.supabase.co', SUPABASE_PUBLISHABLE_KEY: serviceRoleJwt }).configured, false);
+  assert.equal(getSupabaseServerConfig({ SUPABASE_URL: 'https://project.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_secret_do_not_use' }).configured, false);
+});
+
 test('rejects obviously privileged or oversized keys', () => {
   assert.equal(getSupabaseServerConfig({ SUPABASE_URL: 'https://project.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'service_role' }).configured, false);
   assert.equal(getSupabaseServerConfig({ SUPABASE_URL: 'https://project.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'x'.repeat(4097) }).configured, false);
