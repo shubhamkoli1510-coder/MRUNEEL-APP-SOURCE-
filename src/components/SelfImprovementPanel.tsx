@@ -289,6 +289,15 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
                   {proposal.risks.length > 0 && <p className="mt-2 text-xs text-amber-200">Risks: {proposal.risks.join(' • ')}</p>}
                   {proposal.unifiedDiff && <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-black/60 p-2 text-[10px] text-emerald-200">{proposal.unifiedDiff.slice(0, 10_000)}</pre>}
                   {proposal.errors.map((item, errorIndex) => <p key={errorIndex} className="mt-2 text-xs text-rose-300">{item}</p>)}
+                  {proposal.unifiedDiff && proposal.filesToChange.length > 0 && (
+                    <button
+                      onClick={() => void prepareSandboxPlan({ filesToChange: proposal.filesToChange, unifiedDiff: proposal.unifiedDiff! })}
+                      disabled={planLoading}
+                      className="mt-3 w-full rounded-lg border border-sky-400/30 px-3 py-2 text-xs font-semibold text-sky-200 disabled:opacity-40"
+                    >
+                      {planLoading ? 'Pinned source plan तयार होत आहे…' : 'Prepare review-only sandbox plan'}
+                    </button>
+                  )}
                 </article>
               ))}
               {planError && <p role="alert" className="rounded-lg border border-rose-400/30 p-2 text-xs text-rose-200">{planError}</p>}
