@@ -85,7 +85,7 @@ test("concurrent consumers can spend a challenge only once", async () => {
   const challenge = await createSelfImprovementApproval(valid, store, 1000);
   const attempts = await Promise.allSettled([
     consumeSelfImprovementApproval({ ...challenge, ...valid, userId }, store, 2000),
-    consumeSelfImprovementApproval({ ...challenge, userId }, store, 2000),
+    consumeSelfImprovementApproval({ ...challenge, ...valid, userId }, store, 2000),
   ]);
   assert.equal(attempts.filter(result => result.status === "fulfilled").length, 1);
   assert.equal(attempts.filter(result => result.status === "rejected").length, 1);
