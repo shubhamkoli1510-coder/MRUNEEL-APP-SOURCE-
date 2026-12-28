@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { Activity, RefreshCw, ShieldCheck, X, ScanSearch } from 'lucide-react';
+import { jarvisCloudMemory } from '../utils/supabaseCloudMemory';
 
 interface Readiness {
   assistant: string;
@@ -7,12 +8,37 @@ interface Readiness {
   planningRoute: boolean;
   planningRouteRequiresAuthentication?: boolean;
   authenticationConfigured?: boolean;
+  approvalChallengeRoutes?: boolean;
+  selfImprovementScanRoute?: boolean;
+  proposalEngineConfigured?: boolean;
   sourceSnapshot: boolean;
   sandboxConfigured: boolean;
   sandboxExecutionEnabled: boolean;
   automaticCodeApplication: boolean;
   approvalRequired: boolean;
   limitations: string[];
+}
+
+interface ScanResult {
+  available: boolean;
+  source?: { commitSha: string; branch: string };
+  report?: {
+    status: string;
+    findingsScanned: number;
+    proposals: Array<{
+      finding: { title: string; severity: string; evidence: string };
+      status: string;
+      summary: string | null;
+      filesToChange: string[];
+      risks: string[];
+      testsToRun: string[];
+      unifiedDiff: string | null;
+      errors: string[];
+    }>;
+  };
+  message?: string;
+  reason?: string;
+  executionEnabled?: boolean;
 }
 
 interface SelfImprovementPanelProps {
@@ -26,10 +52,15 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [account, setAccount] = useState(() => jarvisCloudMemory.getAccount());
+  const [scanLoading, setScanLoading] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setAccount(jarvisCloudMemory.getAccount());
     try {
       const response = await fetch(`${API_BASE_URL}/api/self-improvement/readiness`, {
         method: 'GET',
@@ -49,6 +80,33 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
     }
   }, []);
 
+  const runScan = useCallback(async () => {
+    setScanLoading(true);
+    setScanError(null);
+    setScanResult(null);
+    try {
+      const accessToken = await jarvisCloudMemory.getAccessToken();
+      const response = await fetch(`${API_BASE_URL}/api/self-improvement/scan`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({}),
+      });
+      const data = await response.json().catch(() => ({})) as ScanResult;
+      if (!response.ok) throw new Error(data.reason || data.message || `Self-improvement scan returned HTTP ${response.status}. The updated backend may not be deployed yet.`);
+      if (data.available !== true || !data.report) throw new Error(data.reason || 'JARVIS could not prepare a reviewable scan.');
+      setScanResult(data);
+    } catch (cause) {
+      setScanError(cause instanceof Error ? cause.message : 'JARVIS self-improvement scan failed.');
+    } finally {
+      setScanLoading(false);
+      setAccount(jarvisCloudMemory.getAccount());
+    }
+  }, []);
+
   useEffect(() => {
     if (isOpen) void refresh();
   }, [isOpen, refresh]);
@@ -65,14 +123,14 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
             <Activity className="h-6 w-6 text-sky-300" />
             <div>
               <h2 id="self-improvement-title" className="text-lg font-semibold tracking-wide">JARVIS SELF-IMPROVEMENT</h2>
-              <p className="text-xs text-slate-400">Diagnostics • Proposals • Safe validation</p>
+              <p className="text-xs text-slate-400">Diagnostics • AI proposals • Approval-gated validation</p>
             </div>
           </div>
           <button onClick={onClose} aria-label="Close self-improvement panel" className="rounded-lg p-2 text-slate-400 hover:bg-slate-800"><X size={18} /></button>
         </header>
 
         <div className="mb-4 rounded-xl border border-amber-400/25 bg-amber-400/5 p-3 text-sm text-amber-100">
-          This panel reports backend readiness only. It does not claim that JARVIS is autonomously learning, editing its code, or applying changes.
+          Scan फक्त source वाचतो आणि review साठी proposals तयार करतो. तो code बदलत नाही, commit करत नाही किंवा sandbox चालवत नाही.
         </div>
 
         <div className="mb-4 flex items-center justify-between">
@@ -91,12 +149,12 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
               {[
                 ['Planning API', readiness.planningRoute],
                 ['Supabase auth configured', Boolean(readiness.authenticationConfigured)],
-                ['Planning requires sign-in', Boolean(readiness.planningRouteRequiresAuthentication)],
-                ['Immutable source access', readiness.sourceSnapshot],
+                ['Approval storage API', Boolean(readiness.approvalChallengeRoutes)],
+                ['Read-only scan API', Boolean(readiness.selfImprovementScanRoute)],
+                ['AI + source access', Boolean(readiness.proposalEngineConfigured)],
                 ['Sandbox configured', readiness.sandboxConfigured],
                 ['Sandbox execution', readiness.sandboxExecutionEnabled],
                 ['Automatic code application', readiness.automaticCodeApplication],
-                ['Approval required', readiness.approvalRequired],
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-lg border border-slate-700 bg-slate-900/80 p-3">
                   <div className="mb-1 text-xs text-slate-400">{label}</div>
@@ -112,10 +170,41 @@ export function SelfImprovementPanel({ isOpen, onClose }: SelfImprovementPanelPr
                 </ul>
               </div>
             )}
-            <p className="mt-4 flex items-center gap-2 text-xs text-slate-400"><ShieldCheck size={14} className="text-emerald-300" /> Sensitive actions and code application remain approval-gated.</p>
           </>
         )}
 
+        <div className="mt-5 rounded-xl border border-sky-400/20 bg-slate-900/60 p-3">
+          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-sky-200"><ScanSearch size={16} /> Read-only self-improvement scan</div>
+          {account ? (
+            <p className="mb-3 text-xs text-slate-400">Signed in as {account.email}. Sign-in token is used only to verify your JARVIS API request; cloud memory sync consent is not required and no memories are uploaded.</p>
+          ) : (
+            <p className="mb-3 text-xs text-amber-300">आधी Settings मधील JARVIS Cloud Memory मध्ये sign in कर. फक्त account verification लागते; Cloud Memory Sync ON करण्याची गरज नाही.</p>
+          )}
+          <button onClick={() => void runScan()} disabled={scanLoading || !account} className="w-full rounded-lg bg-sky-500/20 px-3 py-3 text-sm font-semibold text-sky-100 hover:bg-sky-500/30 disabled:opacity-40">
+            {scanLoading ? 'JARVIS source तपासत आहे…' : 'Run JARVIS self-improvement scan'}
+          </button>
+          {scanError && <p role="alert" className="mt-3 rounded-lg border border-rose-400/30 p-3 text-xs text-rose-200">{scanError}</p>}
+          {scanResult?.report && (
+            <div className="mt-3 space-y-3">
+              <p className="text-xs text-emerald-300">Scan complete • {scanResult.report.findingsScanned} findings • Commit {scanResult.source?.commitSha.slice(0, 8)}</p>
+              {scanResult.report.proposals.length === 0 && <p className="text-xs text-slate-300">या scan मध्ये review करण्यासारखा सुरक्षित बदल सापडला नाही.</p>}
+              {scanResult.report.proposals.map((proposal, index) => (
+                <article key={`${proposal.finding.title}-${index}`} className="rounded-lg border border-slate-700 bg-black/30 p-3">
+                  <div className="text-sm font-semibold text-slate-100">{proposal.finding.title}</div>
+                  <div className="mt-1 text-[11px] uppercase tracking-wide text-amber-300">{proposal.finding.severity} • {proposal.status}</div>
+                  <p className="mt-2 text-xs text-slate-400">{proposal.summary || proposal.finding.evidence}</p>
+                  {proposal.filesToChange.length > 0 && <p className="mt-2 text-xs text-sky-200">Files: {proposal.filesToChange.join(', ')}</p>}
+                  {proposal.risks.length > 0 && <p className="mt-2 text-xs text-amber-200">Risks: {proposal.risks.join(' • ')}</p>}
+                  {proposal.unifiedDiff && <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-black/60 p-2 text-[10px] text-emerald-200">{proposal.unifiedDiff.slice(0, 10_000)}</pre>}
+                  {proposal.errors.map((item, errorIndex) => <p key={errorIndex} className="mt-2 text-xs text-rose-300">{item}</p>)}
+                </article>
+              ))}
+              <p className="flex items-center gap-2 text-[11px] text-slate-400"><ShieldCheck size={14} className="text-emerald-300" /> Read-only result. No code changes, sandbox, or deployment occurred.</p>
+            </div>
+          )}
+        </div>
+
+        <p className="mt-4 flex items-center gap-2 text-xs text-slate-400"><ShieldCheck size={14} className="text-emerald-300" /> Sensitive actions and code application remain approval-gated.</p>
         <button onClick={onClose} className="mt-5 w-full rounded-xl bg-sky-500/15 px-4 py-3 text-sm font-semibold text-sky-100 hover:bg-sky-500/25">Close</button>
       </section>
     </div>
