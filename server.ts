@@ -9,6 +9,7 @@ import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
 import { createSelfImprovementApprovalHandlers } from './src/core/selfImprovementApprovalRoutes';
 import { createSelfImprovementScanHandler } from './src/core/selfImprovementScanRoute';
+import { createSelfImprovementScanHistoryHandler } from './src/core/selfImprovementScanHistoryRoute';
 import { createSupabaseSelfImprovementScanHistoryStore } from './src/core/supabaseSelfImprovementScanHistoryStore';
 import { createSupabaseAuthMiddleware } from './src/core/supabaseAuthMiddleware';
 import { getSupabaseServerConfig } from './src/core/supabaseServerConfig';
@@ -124,6 +125,11 @@ const selfImprovementAuth = createSupabaseAuthMiddleware({
   publishableKey: supabaseServerConfig.publishableKey,
 });
 
+const selfImprovementScanHistoryHandler = createSelfImprovementScanHistoryHandler({
+  projectUrl: supabaseServerConfig.projectUrl,
+  publishableKey: supabaseServerConfig.publishableKey,
+}, createSupabaseSelfImprovementScanHistoryStore);
+
 const selfImprovementScanHandler = createSelfImprovementScanHandler({
   githubToken: process.env.GITHUB_TOKEN || '',
   projectUrl: supabaseServerConfig.projectUrl,
@@ -157,6 +163,12 @@ app.post(
   rateLimit(10, 60_000, 'Approval verification limit reached. Try again shortly.'),
   selfImprovementAuth,
   selfImprovementApprovalHandlers.consume,
+);
+app.get(
+  '/api/self-improvement/scan-history',
+  rateLimit(30, 60_000, 'Scan history limit reached. Try again shortly.'),
+  selfImprovementAuth,
+  selfImprovementScanHistoryHandler,
 );
 // Self-improvement scan is authenticated and read-only: AI findings/proposals are returned for review only.
 app.post(
