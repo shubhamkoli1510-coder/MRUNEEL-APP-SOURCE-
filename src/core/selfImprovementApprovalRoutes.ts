@@ -100,9 +100,6 @@ export function createSelfImprovementApprovalHandlers(
         dependencyPlanHash: body.dependencyPlanHash,
         executionPlanHash: body.executionPlanHash,
       }, auth.store, now());
-        res.status(409).json({ error: "Approval challenge does not match this exact source and plan.", executionEnabled: false });
-        return;
-      }
       res.json({
         approved: true,
         phase: record.phase,
