@@ -8,6 +8,7 @@ import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
 import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
 import { createSelfImprovementApprovalHandlers } from './src/core/selfImprovementApprovalRoutes';
+import { createSelfImprovementScanHandler } from './src/core/selfImprovementScanRoute';
 import { createSupabaseAuthMiddleware } from './src/core/supabaseAuthMiddleware';
 import { getSupabaseServerConfig } from './src/core/supabaseServerConfig';
 
@@ -122,6 +123,21 @@ const selfImprovementAuth = createSupabaseAuthMiddleware({
   publishableKey: supabaseServerConfig.publishableKey,
 });
 
+const selfImprovementScanHandler = createSelfImprovementScanHandler({
+  githubToken: process.env.GITHUB_TOKEN || '',
+  generateText: async (prompt) => {
+    if (!ai) throw new Error('JARVIS proposal engine is unavailable: GEMINI_API_KEY is not configured.');
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+      config: { temperature: 0.1 },
+    });
+    const output = response.text?.trim();
+    if (!output) throw new Error('JARVIS proposal engine returned an empty response.');
+    return output;
+  },
+});
+
 // Approval challenges are durable, user-scoped and one-time. These endpoints
 // only issue/verify approval records; they do not create or execute sandboxes.
 const selfImprovementApprovalHandlers = createSelfImprovementApprovalHandlers(supabaseServerConfig);
@@ -136,6 +152,13 @@ app.post(
   rateLimit(10, 60_000, 'Approval verification limit reached. Try again shortly.'),
   selfImprovementAuth,
   selfImprovementApprovalHandlers.consume,
+);
+// Self-improvement scan is authenticated and read-only: AI findings/proposals are returned for review only.
+app.post(
+  '/api/self-improvement/scan',
+  rateLimit(2, 60_000, 'Self-improvement scan limit reached. Try again shortly.'),
+  selfImprovementAuth,
+  selfImprovementScanHandler,
 );
 // Require a live, server-verified Supabase session before fetching a repository snapshot.
 // This endpoint is read-only, but snapshot planning is still an authenticated operation.
@@ -155,6 +178,9 @@ app.get('/api/self-improvement/readiness', (_req: Request, res: Response) => {
     planningRouteRequiresAuthentication: true,
     approvalChallengeRoutes: true,
     approvalRoutesRequireAuthentication: true,
+    selfImprovementScanRoute: true,
+    scanRouteRequiresAuthentication: true,
+    proposalEngineConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GITHUB_TOKEN),
     durableApprovalPersistenceConfigured: supabaseServerConfig.configured, 
     authenticationConfigured: supabaseServerConfig.configured,
     sourceSnapshot: Boolean(process.env.GITHUB_TOKEN),
@@ -163,7 +189,7 @@ app.get('/api/self-improvement/readiness', (_req: Request, res: Response) => {
     automaticCodeApplication: false,
     approvalRequired: true,
     limitations: [
-      'Approval challenge creation and one-time consumption are wired to owner-scoped Supabase persistence; the diagnostics, source reader, proposer and sandbox validator are not yet composed into an end-to-end live self-improvement run.',
+      'Authenticated read-only scan now composes immutable GitHub source snapshots, Gemini diagnostics and bounded diff-validated proposals. Sandbox validation/execution and automatic code application remain disabled.',
       'Sandbox execution remains disabled; paid sandbox spend is explicitly rejected until billing and cost controls are integrated.',
       'Proposals are never applied, committed, merged or deployed by this endpoint.'
     ]
