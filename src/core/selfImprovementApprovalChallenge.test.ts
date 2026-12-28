@@ -91,3 +91,17 @@ test("concurrent consumers can spend a challenge only once", async () => {
   assert.equal(attempts.filter(result => result.status === "rejected").length, 1);
   assert.equal(store.records.get(challenge.id)?.consumedAt, 2000);
 });
+
+
+test("a mismatched source or plan cannot consume a valid approval token", async () => {
+  const store = new MemoryAtomicStore();
+  const challenge = await createSelfImprovementApproval(valid, store, 1000);
+  await assert.rejects(() => consumeSelfImprovementApproval({
+    ...challenge, ...valid, userId, executionPlanHash: "d".repeat(64),
+  }, store, 2000));
+  assert.equal(store.records.get(challenge.id)?.consumedAt, null);
+  const accepted = await consumeSelfImprovementApproval({
+    ...challenge, ...valid, userId,
+  }, store, 2001);
+  assert.equal(accepted.consumedAt, 2001);
+});
