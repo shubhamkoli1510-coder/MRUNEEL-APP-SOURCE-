@@ -19,6 +19,7 @@ export type SelfImprovementRunResult =
   | { available: false; reason: string };
 
 let adapters: SelfImprovementAdapters | null = null;
+let runInProgress = false;
 
 /**
  * Runtime composition point for the self-improvement engine.
@@ -44,16 +45,31 @@ export async function runSelfImprovement(): Promise<SelfImprovementRunResult> {
       reason: "Self-improvement adapters are not configured. No source files were read and no AI proposal or sandbox test was started.",
     };
   }
-  const engine = new SelfImprovementEngine(
-    current.diagnostics,
-    current.sources,
-    current.proposer,
-    current.validator,
-  );
-  return { available: true, report: await engine.run() };
+  // Prevent duplicate concurrent scans from multiplying source reads and AI
+  // proposal requests when a UI is double-tapped or multiple API requests race.
+  if (runInProgress) {
+    return {
+      available: false,
+      reason: "A self-improvement scan is already running. No additional source reads, AI proposals, or sandbox tests were started.",
+    };
+  }
+
+  runInProgress = true;
+  try {
+    const engine = new SelfImprovementEngine(
+      current.diagnostics,
+      current.sources,
+      current.proposer,
+      current.validator,
+    );
+    return { available: true, report: await engine.run() };
+  } finally {
+    runInProgress = false;
+  }
 }
 
 /** Test isolation only; production callers should use configureSelfImprovement's disposer. */
 export function resetSelfImprovementForTests(): void {
   adapters = null;
+  runInProgress = false;
 }
