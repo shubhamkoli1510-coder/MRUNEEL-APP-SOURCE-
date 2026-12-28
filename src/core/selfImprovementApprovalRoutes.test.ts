@@ -130,3 +130,43 @@ test("rejects malformed approval data before persistence", async () => {
   assert.equal(call.output.status, 400);
   assert.equal(h.created, undefined);
 });
+
+
+test("ignores caller-supplied user identifiers and binds the challenge to verified auth context", async () => {
+  const h = storeHarness();
+  const handlers = createSelfImprovementApprovalHandlers(config, {
+    now: () => 1_700_000_000_000,
+    createStore: () => h.store,
+  });
+  const call = harness({
+    userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    phase: "dependency_bootstrap",
+    sourceCommitSha,
+    dependencyPlanHash,
+    executionPlanHash,
+    spendConsentMinorUnits: 0,
+  });
+  await handlers.create(call.req, call.res);
+  assert.equal(call.output.status, 201);
+  assert.equal(h.created?.userId, userId);
+  assert.notEqual(h.created?.userId, call.req.body.userId);
+});
+
+test("does not create a Supabase store when approval persistence is unconfigured", async () => {
+  let storeCreated = false;
+  const handlers = createSelfImprovementApprovalHandlers(
+    { ...config, configured: false },
+    { createStore: () => { storeCreated = true; return storeHarness().store; } },
+  );
+  const call = harness({
+    phase: "test_execution",
+    sourceCommitSha,
+    dependencyPlanHash,
+    executionPlanHash,
+    spendConsentMinorUnits: 0,
+  });
+  await handlers.create(call.req, call.res);
+  assert.equal(call.output.status, 503);
+  assert.equal(call.output.body.executionEnabled, false);
+  assert.equal(storeCreated, false);
+});
