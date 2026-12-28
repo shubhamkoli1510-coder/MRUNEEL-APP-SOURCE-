@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import { createCodingAgentDraftPR } from './src/core/codingAgentGitHub';
 import { getRenderSandboxReadiness } from './src/core/renderSandboxAdapter';
 import { capabilitySummary, listCapabilities } from './src/core/jarvisParity';
+import { createSelfImprovementSandboxPlanHandler } from './src/core/selfImprovementSandboxPlanRoute';
 
 dotenv.config();
 
@@ -106,6 +107,30 @@ app.get('/api/sandbox/readiness', (_req: Request, res: Response) => {
     missing: readiness.missing,
     executionEnabled: false,
     message: 'Readiness check only; no Sandbox is created or executed.',
+  });
+});
+
+// Self-improvement sandbox planning is read-only: it pins source and returns a reviewable plan.
+// It never creates a Sandbox, runs commands, writes files, or applies a proposal.
+const selfImprovementPlanHandler = createSelfImprovementSandboxPlanHandler({});
+app.post('/api/self-improvement/sandbox-plan', rateLimit(3, 60_000, 'Self-improvement planning limit reached. Try again shortly.'), selfImprovementPlanHandler);
+
+app.get('/api/self-improvement/readiness', (_req: Request, res: Response) => {
+  const sandbox = getRenderSandboxReadiness();
+  res.json({
+    assistant: 'JARVIS',
+    engine: 'guarded-self-improvement',
+    planningRoute: true,
+    sourceSnapshot: Boolean(process.env.GITHUB_TOKEN),
+    sandboxConfigured: sandbox.configured,
+    sandboxExecutionEnabled: false,
+    automaticCodeApplication: false,
+    approvalRequired: true,
+    limitations: [
+      'Diagnostics, proposer and durable run-state adapters are not yet wired into the app runtime.',
+      'Sandbox execution remains disabled until separate explicit approval and spend consent.',
+      'Proposals are never applied, committed, merged or deployed by this endpoint.'
+    ]
   });
 });
 
