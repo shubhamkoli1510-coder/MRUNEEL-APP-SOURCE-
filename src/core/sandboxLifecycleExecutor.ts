@@ -1,4 +1,5 @@
 import type { SandboxExecutionPlan } from "./sandboxExecutionPlan";
+import { isVerifiedDependencySnapshotAttestation, type DependencySnapshotAttestation } from "./sandboxDependencyBootstrapExecutor";
 import type { SandboxLifecyclePolicyResult } from "./sandboxLifecyclePolicy";
 
 export type SandboxExecEvent =
@@ -9,6 +10,8 @@ export interface SandboxLifecycleDriver {
   create(input: {
     timeoutSeconds: number;
     networkPolicy: { type: "deny-all" };
+    snapshotId?: string;
+    sandboxGroupId?: string;
   }): Promise<{ id: string }>;
   waitUntilRunning(id: string, options: { timeoutMs: number }): Promise<unknown>;
   upload(id: string, remotePath: string, data: Uint8Array): Promise<unknown>;
@@ -31,6 +34,7 @@ export interface SandboxLifecycleRunOptions {
   plan: SandboxExecutionPlan;
   policy: SandboxLifecyclePolicyResult;
   driver: SandboxLifecycleDriver;
+  dependencySnapshotAttestation?: DependencySnapshotAttestation;
 }
 
 /** Shell-quotes one value for the SDK's bash -c execution model. */
@@ -57,7 +61,7 @@ function withDeadline<T>(promise: Promise<T>, timeoutMs: number, label: string):
 export async function runApprovedSandboxPlan(
   options: SandboxLifecycleRunOptions,
 ): Promise<SandboxLifecycleRunResult> {
-  const { plan, policy, driver } = options;
+  const { plan, policy, driver, dependencySnapshotAttestation } = options;
   if (!plan.valid || !plan.approved || plan.status !== "approved-plan-only" ||
       !plan.request || !plan.planHash) {
     throw new Error("Sandbox execution requires explicit approval for the exact plan hash.");
@@ -70,6 +74,16 @@ export async function runApprovedSandboxPlan(
   }
   if (plan.request.networkPolicy !== "deny-all") {
     throw new Error("Sandbox network policy must be deny-all.");
+  }
+  if (plan.dependencyPlanHash && !dependencySnapshotAttestation) {
+    throw new Error("A verified dependency snapshot bound to this exact plan is required.");
+  }
+  if (dependencySnapshotAttestation &&
+      (!plan.dependencyPlanHash || !isVerifiedDependencySnapshotAttestation(
+        dependencySnapshotAttestation,
+        plan.dependencyPlanHash,
+      ))) {
+    throw new Error("A verified dependency snapshot bound to this exact plan is required.");
   }
 
   let sandboxId: string | null = null;
@@ -85,6 +99,10 @@ export async function runApprovedSandboxPlan(
     const sandbox = await driver.create({
       timeoutSeconds: plan.request.timeoutSeconds,
       networkPolicy: { type: "deny-all" },
+      ...(dependencySnapshotAttestation ? {
+        snapshotId: dependencySnapshotAttestation.snapshotId,
+        sandboxGroupId: dependencySnapshotAttestation.sandboxGroupId,
+      } : {}),
     });
     if (!sandbox || typeof sandbox.id !== "string" || !sandbox.id.trim()) {
       throw new Error("Render did not return a usable Sandbox ID.");

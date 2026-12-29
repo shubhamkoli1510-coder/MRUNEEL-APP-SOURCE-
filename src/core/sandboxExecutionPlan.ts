@@ -14,6 +14,10 @@ export interface SandboxExecutionPlanInput {
   files: SandboxInputFile[];
   timeoutSeconds: number;
   networkPolicy: "deny-all";
+  sourceIdentity?: { repository: string; ref: string };
+  /** Optional immutable repository inventory and dependency bootstrap bindings. */
+  snapshotManifestSha256?: string;
+  dependencyPlanHash?: string;
   /** Must equal the hash returned by a prior review of this exact plan. */
   approvedPlanHash?: string;
 }
@@ -24,6 +28,9 @@ export interface SandboxExecutionPlan {
   executionEnabled: false;
   status: "invalid" | "review-required" | "approved-plan-only";
   planHash: string | null;
+  snapshotManifestSha256?: string;
+  dependencyPlanHash?: string;
+  sourceIdentity?: { repository: string; ref: string };
   errors: string[];
   request: SandboxJobRequest | null;
   files: SandboxInputFile[];
@@ -91,6 +98,9 @@ export function buildSandboxExecutionPlan(
     commands: requestResult.request.commands,
     timeoutSeconds: requestResult.request.timeoutSeconds,
     networkPolicy: requestResult.request.networkPolicy,
+    sourceIdentity: input.sourceIdentity ?? null,
+    snapshotManifestSha256: input.snapshotManifestSha256 ?? null,
+    dependencyPlanHash: input.dependencyPlanHash ?? null,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),
   });
   const planHash = createHash("sha256").update(canonicalPlan).digest("hex");
@@ -104,6 +114,9 @@ export function buildSandboxExecutionPlan(
     executionEnabled: false,
     status: approved ? "approved-plan-only" : "review-required",
     planHash,
+    ...(input.snapshotManifestSha256 ? { snapshotManifestSha256: input.snapshotManifestSha256 } : {}),
+    ...(input.dependencyPlanHash ? { dependencyPlanHash: input.dependencyPlanHash } : {}),
+    ...(input.sourceIdentity ? { sourceIdentity: input.sourceIdentity } : {}),
     errors: [],
     request: requestResult.request,
     files: safeFiles.map((file) => ({ path: file.path, content: file.content })),

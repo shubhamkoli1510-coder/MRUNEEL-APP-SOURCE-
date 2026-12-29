@@ -89,3 +89,26 @@ In particular:
 ## Definition of done
 
 A capability is **implemented** only when its adapter is connected, permissions are correct, automated tests pass, real-device behavior is verified where applicable, and the result is truthfully surfaced to the user. A UI label, registry entry, model response, or successful compile alone is not proof of a working capability.
+
+
+## Self-improvement engine — guarded autonomy
+
+JARVIS has a dedicated self-improvement engine in `src/core/selfImprovementEngine.ts` and a composition boundary in `src/core/selfImprovementRuntime.ts`.
+
+### Improvement cycle
+
+1. Collect bounded, evidence-backed findings from trusted diagnostics; reject malformed findings and protected source paths.
+2. Read an immutable source snapshot pinned to a 40-character commit SHA. Never send secrets, credentials, environment files, signing material, or protected paths to a proposer.
+3. Ask the configured specialist model for a reviewable patch proposal. JARVIS owns the workflow and final decision; model output is untrusted data.
+4. Validate the unified diff structurally against the exact source snapshot. Retry a bounded number of revisions; reject malformed or out-of-scope diffs.
+5. Bind sandbox validation to a SHA-256 plan hash. The sandbox validator must independently reconstruct the exact plan, deny network egress during tests, confirm cleanup, and return the same plan hash.
+6. A passing sandbox result moves the proposal to `awaiting_approval`; it does not apply code, commit, merge, deploy, or release.
+7. Any later code application must be a separate, explicit, auditable approval and must remain reviewable and reversible. Production/security/permission/signing changes always require human approval.
+
+### Current implementation boundary
+
+- The engine and runtime composition point are added and covered by focused tests.
+- The runtime fails closed until trusted diagnostics, immutable source reader, proposer, and sandbox validator adapters are configured.
+- The engine itself never writes repository files or changes the running app. It prepares proposals and validates only after exact sandbox-plan approval.
+- This PR does not claim the app has a fully autonomous self-modifying loop yet. Server/UI adapter wiring, durable run state, sandbox billing consent, and end-to-end real Render validation remain follow-up work.
+- Self-improvement cannot change or disable its own approval policy, security controls, credentials, or release gates.

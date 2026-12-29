@@ -2,18 +2,19 @@ name: Build Android APK (JARVIS)
 
 on:
   push:
-    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/native-wakeword-bridge, feature/autonomous-coding-lab, feature/mruneel-jarvis-parity-foundation-phase1, feature/mruneel-diff-hunk-boundary-guard-phase1, feature/mruneel-local-brain-port-current, feature/jarvis-autonomous-agent-runtime-v1, feature/jarvis-core-unified-orchestrator-phase1 ]
+    branches: [ main, master, feature/cloud-ai-fallback, feature/mruneel-blue-jarvis-new-install, feature/native-wakeword-bridge, feature/autonomous-coding-lab, feature/mruneel-jarvis-parity-foundation-phase1, feature/mruneel-diff-hunk-boundary-guard-phase1, feature/mruneel-local-brain-port-current, feature/jarvis-autonomous-agent-runtime-v1, feature/jarvis-core-unified-orchestrator-phase1, feature/jarvis-self-improvement-autonomous-v1 ]
   pull_request:
     branches: [ feature/native-wakeword-bridge, feature/mruneel-safe-launchers-phase1, feature/jarvis-autonomous-agent-runtime-v1 ]
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout Source Code
@@ -61,7 +62,7 @@ jobs:
         working-directory: android
         env:
           MRUNEEL_KEYSTORE_PASSWORD: ${{ secrets.MRUNEEL_KEYSTORE_PASSWORD }}
-        run: gradle assembleRelease --stacktrace --info
+        run: set -o pipefail; gradle assembleRelease --stacktrace --info 2>&1 | tee gradle-build.log
 
       - name: Verify Release APK Signature and Alignment
         working-directory: android

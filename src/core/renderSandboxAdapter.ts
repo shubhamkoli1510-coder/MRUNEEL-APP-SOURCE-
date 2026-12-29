@@ -57,6 +57,7 @@ export function createRenderSandboxDriver(client: Render): SandboxLifecycleDrive
       const sandbox = await client.sandboxes.create({
         timeoutSeconds: input.timeoutSeconds,
         networkPolicy: input.networkPolicy,
+        ...(input.snapshotId && input.sandboxGroupId ? { snapshotId: input.snapshotId, sandboxGroupId: input.sandboxGroupId } : {}),
         wait: false,
       });
       return { id: sandbox.id };

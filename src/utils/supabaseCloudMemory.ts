@@ -82,6 +82,12 @@ export const jarvisCloudMemory = {
     return session?.user?.email ? { email: session.user.email } : null;
   },
 
+  /** Returns a refreshed, verified Supabase access token for authenticated JARVIS APIs. */
+  async getAccessToken(): Promise<string> {
+    const session = await freshSession();
+    return session.access_token;
+  },
+
   async signIn(email: string, password: string): Promise<void> {
     const data = await authRequest('token?grant_type=password', { email: email.trim(), password });
     if (!data.access_token || !data.refresh_token || !data.user?.id) {

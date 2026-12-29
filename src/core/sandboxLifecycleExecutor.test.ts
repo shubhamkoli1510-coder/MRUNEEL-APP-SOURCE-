@@ -56,6 +56,26 @@ test("refuses execution while the lifecycle policy keeps execution disabled", as
   assert.deepEqual(calls, []);
 });
 
+
+test("refuses dependency-bound plans without a verified snapshot before calling driver", async () => {
+  const input = {
+    commands: ["npm run test:sandbox-policy"],
+    files: [{ path: "src/core/example.ts", content: "ok" }],
+    timeoutSeconds: 30,
+    networkPolicy: "deny-all" as const,
+    dependencyPlanHash: "a".repeat(64),
+  };
+  const review = buildSandboxExecutionPlan(input);
+  const plan = buildSandboxExecutionPlan({ ...input, approvedPlanHash: review.planHash ?? undefined });
+  const policy = { ...buildSandboxLifecyclePolicy(plan), executionEnabled: true };
+  const { driver, calls } = mockDriver();
+  await assert.rejects(
+    runApprovedSandboxPlan({ plan, policy, driver }),
+    /verified dependency snapshot/i,
+  );
+  assert.deepEqual(calls, []);
+});
+
 test("runs approved plan in safe order and always terminates", async () => {
   const { plan, policy } = approvedPlan();
   const { driver, calls } = mockDriver();

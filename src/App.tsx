@@ -49,6 +49,7 @@ import { AndroidApkExportModal } from './components/AndroidApkExportModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CodingLab } from './components/CodingLab';
 import { LocalBrainPanel } from './components/LocalBrainPanel';
+import { SelfImprovementPanel } from './components/SelfImprovementPanel';
 
 interface NativeWakeWordPlugin {
   start(): Promise<void>;
@@ -111,6 +112,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showCodingLab, setShowCodingLab] = useState<boolean>(false);
   const [showLocalBrain, setShowLocalBrain] = useState<boolean>(false);
+  const [showSelfImprovement, setShowSelfImprovement] = useState<boolean>(false);
   const [localBrainStatus, setLocalBrainStatus] = useState<LocalBrainStatus | null>(null);
 
   // Conversation Log
@@ -377,8 +379,8 @@ export default function App() {
     // All local device/memory actions pass through Unified Core and explicit approval.
     if (['TOGGLE_TORCH', 'CHECK_BATTERY', 'ADD_NOTE', 'SET_REMINDER', 'OPEN_CAMERA', 'LOCK_SYSTEM'].includes(deviceIntent.type)) {
       const approvalPrompt = language === 'mr-IN'
-        ? `ही स्थानिक कृती करायची आहे का?\\n\\n${queryText.trim()}\\n\\nOK दाबल्यावरच JARVIS कृती करेल.`
-        : `Allow JARVIS to perform this local phone action?\\n\\n${queryText.trim()}\\n\\nSelect OK to approve this exact action.`;
+        ? `ही स्थानिक कृती करायची आहे का?\n\n${queryText.trim()}\n\nOK दाबल्यावरच JARVIS कृती करेल.`
+        : `Allow JARVIS to perform this local phone action?\n\n${queryText.trim()}\n\nSelect OK to approve this exact action.`;
       if (!window.confirm(approvalPrompt)) {
         const cancelledText = language === 'mr-IN' ? 'ठीक आहे. मंजुरी न मिळाल्यामुळे कोणतीही कृती केली नाही.' : 'Cancelled. No action was performed.';
         setMessages(prev => [...prev, { id: `bot-${Date.now()}`, sender: 'mruneel', text: cancelledText, language, timestamp: Date.now(), actionsTaken: ['User declined; Unified Core did not execute an adapter'] }]);
@@ -575,15 +577,10 @@ userProfile: {
       return;
     }
 
-    // Dual-Core Strategy: Check if Offline or Online
-    const isOnline = navigator.onLine && !settings.offlineFirstMode;
-
-    if (!isOnline) {
-    // Local Brain first: after safety gates, memory commands, device actions and research routing.
-    // The model runs on-device only; no prompt is sent to a remote provider in this path.
+    // Prefer JARVIS's own on-device model for ordinary conversation even while online.
+    // Remote AI providers are fallback-only when the user has not installed/initialized
+    // the local model. Research-intent requests were handled above and remain source-grounded.
     try {
-      // The native LiteRT-LM bridge accepts at most 12,000 characters.
-      // Preserve the complete current message and trim only older local context.
       if (queryText.length <= 12_000 && await localBrainAdapter.isAvailable()) {
         const localContext = [MemoryManager.getMemoriesForPrompt(), getApprovedLocalMemoryContext(), relevantLocalMemoryContext].filter(Boolean).join('\n');
         const perceptionContext = visionSnapshot
@@ -593,8 +590,6 @@ userProfile: {
         const boundedContext = localContext.slice(0, contextBudget);
         const localPrompt = `${boundedContext ? `Personal context (private, local only):\n${boundedContext}\n\n` : ''}${perceptionContext}User message: ${queryText}`;
         const localDraft = await localBrainAdapter.generate(localPrompt);
-        // JARVIS remains the final-response layer: ask the local engine to review its
-        // own draft against the user's request, remove unsupported claims, and answer naturally.
         const localAnswer = localDraft.trim()
           ? await localBrainAdapter.generate(
               `JARVIS FINAL RESPONSE REVIEW. You are the single user-facing JARVIS assistant. Review the draft against the original request, correct errors, remove unsupported claims, and never claim unverified actions or live facts. Reply in the user's language. Return only the final answer.\n\nOriginal request:\n${queryText.slice(0, 1400)}\n\nDraft to review:\n${localDraft.slice(0, 1800)}`
@@ -612,10 +607,14 @@ userProfile: {
         }
       }
     } catch (error) {
-      console.warn('JARVIS Local Brain unavailable; continuing with existing provider routing:', error);
+      console.warn('JARVIS Local Brain unavailable; continuing with configured fallback routing:', error);
     }
 
-      // Execute Autonomous Offline Engine with conversational & emotional intelligence
+    // Deterministic local tools remain available without a network connection.
+    const isOnline = navigator.onLine && !settings.offlineFirstMode;
+
+    if (!isOnline) {
+    // Execute Autonomous Offline Engine with conversational & emotional intelligence
       const offlineResult = parseOfflineCommand(queryText, language, {
         batteryLevel: telemetry.batteryLevel,
         isCharging: telemetry.isCharging,
@@ -1009,7 +1008,7 @@ userProfile: {
         {/* Bottom Feature Navigation Deck */}
         <nav
           aria-label="Assistant Modules"
-          className="w-full grid grid-cols-7 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
+          className="w-full grid grid-cols-8 gap-1 mt-2.5 pt-2 border-t border-amber-500/20 bg-black/80 backdrop-blur-md rounded-xl p-1 select-none"
         >
           {/* 1. Camera Vision Scanner */}
           <button
@@ -1071,6 +1070,16 @@ userProfile: {
             <span className="text-[9px] text-sky-300/90 font-mono mt-1">LOCAL AI</span>
           </button>
 
+          {/* Self-improvement readiness and safety status */}
+          <button
+            onClick={() => { soundFx.playKeyClick(); setShowSelfImprovement(true); }}
+            aria-label="Open JARVIS Self-Improvement status"
+            className="flex flex-col items-center justify-center py-2 px-1 rounded-lg bg-zinc-950/80 border border-sky-500/30 hover:border-sky-400 active:scale-95 transition-all cursor-pointer group"
+          >
+            <Sparkles className="w-4 h-4 text-sky-300 group-hover:scale-110 transition-transform" />
+            <span className="text-[9px] text-sky-200/90 font-mono mt-1">SELF AI</span>
+          </button>
+
           {/* Settings & Personal Memory */}
           <button
             onClick={() => { soundFx.playKeyClick(); setShowSettings(true); }}
@@ -1119,6 +1128,7 @@ userProfile: {
 
       <CodingLab isOpen={showCodingLab} onClose={() => setShowCodingLab(false)} />
       <LocalBrainPanel isOpen={showLocalBrain} onClose={() => setShowLocalBrain(false)} />
+      <SelfImprovementPanel isOpen={showSelfImprovement} onClose={() => setShowSelfImprovement(false)} />
     </div>
   );
 }
